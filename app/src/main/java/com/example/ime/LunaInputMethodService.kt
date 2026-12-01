@@ -1,5 +1,7 @@
 package com.example.ime
 
+import android.content.ClipDescription
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.inputmethodservice.InputMethodService
@@ -37,6 +39,12 @@ class LunaInputMethodService : InputMethodService() {
     private lateinit var dictionary: EnglishDictionary
     private lateinit var hapticHelper: HapticHelper
     private lateinit var controller: KeyboardController
+
+    private var clipboardManager: ClipboardManager? = null
+    private var lastObservedClipboardText: String? = null
+    private val clipChangedListener = ClipboardManager.OnPrimaryClipChangedListener {
+        syncSystemClipboard()
+    }
 
     private val preferencesFlow = MutableStateFlow(KeyboardPreferences())
     private var rootComposeView: ComposeView? = null
@@ -85,6 +93,11 @@ class LunaInputMethodService : InputMethodService() {
             },
         )
 
+        clipboardManager = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        runCatching {
+            clipboardManager?.addPrimaryClipChangedListener(clipChangedListener)
+        }
+
         serviceScope.launch(Dispatchers.IO) {
             dictionary.loadFromResources(applicationContext)
         }
@@ -93,6 +106,9 @@ class LunaInputMethodService : InputMethodService() {
             settingsRepository.preferencesFlow.collect { prefs ->
                 preferencesFlow.value = prefs
                 controller.updatePreferences(prefs)
+                if (lastObservedClipboardText == null && prefs.clipboardHistory.isNotEmpty()) {
+                    lastObservedClipboardText = prefs.clipboardHistory.first()
+                }
             }
         }
     }
@@ -127,6 +143,21 @@ class LunaInputMethodService : InputMethodService() {
                         onSuggestionSelected = controller::onSuggestionSelected,
                         onPageSelected = controller::onPageSelected,
                         onEmojiSelected = controller::onEmojiSelected,
+                        onQuickPastePressed = controller::onQuickPastePressed,
+                        onDismissQuickPaste = controller::onDismissQuickPaste,
+                        onClipboardItemSelected = controller::onClipboardItemSelected,
+                        onDeleteClipboardClip = { clip ->
+                            controller.onClipboardClipRemoved(clip)
+                            serviceScope.launch {
+                                settingsRepository.removeClipboardClip(clip)
+                            }
+                        },
+                        onClearClipboardHistory = {
+                            controller.onClipboardCleared()
+                            serviceScope.launch {
+                                settingsRepository.clearClipboardHistory()
+                            }
+                        },
                         onMoveCursor = controller::onMoveCursor,
                         onGlobePressed = controller::onGlobePressed,
                         onSettingsPressed = controller::onSettingsPressed,
@@ -161,11 +192,13 @@ class LunaInputMethodService : InputMethodService() {
             runCatching { (imm?.enabledInputMethodList?.size ?: 0) > 1 }.getOrDefault(false)
         }
         controller.onStartInput(editorInfo, showGlobeKey = showGlobe)
+        syncSystemClipboard()
     }
 
     override fun onWindowShown() {
         super.onWindowShown()
         lifecycleOwner.onStartResume()
+        syncSystemClipboard()
     }
 
     override fun onWindowHidden() {
@@ -179,9 +212,39 @@ class LunaInputMethodService : InputMethodService() {
     }
 
     override fun onDestroy() {
+        runCatching {
+            clipboardManager?.removePrimaryClipChangedListener(clipChangedListener)
+        }
         lifecycleOwner.onDestroy()
         serviceScope.cancel()
         rootComposeView = null
         super.onDestroy()
+    }
+
+    private fun syncSystemClipboard() {
+        val manager = clipboardManager ?: return
+        runCatching {
+            if (!manager.hasPrimaryClip()) return
+            val clip = manager.primaryClip ?: return
+            if (clip.itemCount == 0) return
+
+            // Respect sensitive password clipboard flag on Android 13+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val isSensitive = clip.description.extras?.getBoolean(
+                    ClipDescription.EXTRA_IS_SENSITIVE,
+                    false,
+                ) == true
+                if (isSensitive) return
+            }
+
+            val text = clip.getItemAt(0)?.coerceToText(applicationContext)?.toString()
+            if (!text.isNullOrBlank() && text != lastObservedClipboardText) {
+                lastObservedClipboardText = text
+                controller.onClipboardCopied(text)
+                serviceScope.launch {
+                    settingsRepository.addClipboardClip(text)
+                }
+            }
+        }
     }
 }

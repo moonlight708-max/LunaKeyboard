@@ -77,6 +77,8 @@ data class KeyboardUiState(
     val shiftState: ShiftState = ShiftState.OFF,
     val suggestions: List<SuggestionItem> = emptyList(),
     val recentEmojis: List<String> = EmojiCatalog.defaultRecent,
+    val clipboardHistory: List<String> = emptyList(),
+    val quickPasteClip: String? = null,
     val imeAction: ImeActionType = ImeActionType.ENTER,
     val isPasswordField: Boolean = false,
     val showGlobeKey: Boolean = false,
@@ -104,6 +106,7 @@ class KeyboardController(
     fun updatePreferences(newPreferences: KeyboardPreferences) {
         preferences = newPreferences
         dictionary.syncCustomWords(newPreferences.customWords)
+        _uiState.update { it.copy(clipboardHistory = newPreferences.clipboardHistory) }
         refreshSuggestions()
     }
 
@@ -386,6 +389,67 @@ class KeyboardController(
             val updatedRecents = (listOf(emoji) + state.recentEmojis.filter { it != emoji }).take(16)
             state.copy(recentEmojis = updatedRecents)
         }
+    }
+
+    fun onClipboardCopied(text: String) {
+        if (text.isBlank()) return
+        _uiState.update { state ->
+            val updated = (listOf(text) + state.clipboardHistory.filter { it != text }).take(20)
+            state.copy(
+                clipboardHistory = updated,
+                quickPasteClip = text,
+            )
+        }
+    }
+
+    fun onQuickPastePressed() {
+        val clip = _uiState.value.quickPasteClip ?: return
+        pasteText(clip)
+        _uiState.update { it.copy(quickPasteClip = null) }
+    }
+
+    fun onDismissQuickPaste() {
+        _uiState.update { it.copy(quickPasteClip = null) }
+    }
+
+    fun onClipboardItemSelected(text: String) {
+        pasteText(text)
+        _uiState.update {
+            it.copy(
+                quickPasteClip = null,
+                currentPage = KeyboardPage.QWERTY,
+            )
+        }
+    }
+
+    fun onClipboardClipRemoved(text: String) {
+        _uiState.update { state ->
+            state.copy(
+                clipboardHistory = state.clipboardHistory.filter { it != text },
+                quickPasteClip = if (state.quickPasteClip == text) null else state.quickPasteClip,
+            )
+        }
+    }
+
+    fun onClipboardCleared() {
+        _uiState.update {
+            it.copy(
+                clipboardHistory = emptyList(),
+                quickPasteClip = null,
+            )
+        }
+    }
+
+    private fun pasteText(text: String) {
+        lastAutoCorrection = null
+        if (composingWord.isNotEmpty()) {
+            imeConnection.commitText(composingWord.toString(), 1)
+            composingWord.clear()
+            currentAutoCorrectWord = null
+            refreshSuggestions()
+        }
+        imeConnection.commitText(text, 1)
+        evaluateAutoCap()
     }
 
     fun onMoveCursor(steps: Int) {

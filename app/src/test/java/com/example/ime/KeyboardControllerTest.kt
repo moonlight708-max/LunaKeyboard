@@ -5,9 +5,14 @@ import android.view.inputmethod.EditorInfo
 import com.example.data.KeyboardPreferences
 import com.example.dictionary.EnglishDictionary
 import com.example.ime.model.ImeActionType
+import com.example.ime.model.KeySpec
+import com.example.ime.model.KeyboardLayouts
 import com.example.ime.model.KeyboardPage
 import com.example.ime.model.ShiftState
+import com.example.ime.model.SpecialKeyType
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -151,5 +156,48 @@ class KeyboardControllerTest {
         currentTime = 1200L
         controller.onShiftPressed()
         assertEquals(ShiftState.CAPS_LOCK, controller.uiState.value.shiftState)
+    }
+
+    @Test
+    fun `clipboard copy triggers quick paste bar and supports paste, remove, and clear`() {
+        controller.onClipboardCopied("Hello Luna")
+        assertEquals("Hello Luna", controller.uiState.value.quickPasteClip)
+        assertEquals(listOf("Hello Luna"), controller.uiState.value.clipboardHistory)
+
+        controller.onQuickPastePressed()
+        assertEquals("Hello Luna", connection.buffer.toString())
+        assertNull(controller.uiState.value.quickPasteClip)
+
+        controller.onClipboardCopied("Second clip")
+        assertEquals("Second clip", controller.uiState.value.quickPasteClip)
+        controller.onDismissQuickPaste()
+        assertNull(controller.uiState.value.quickPasteClip)
+
+        controller.onPageSelected(KeyboardPage.CLIPBOARD)
+        controller.onClipboardItemSelected("Second clip")
+        assertEquals("Hello LunaSecond clip", connection.buffer.toString())
+        assertEquals(KeyboardPage.QWERTY, controller.uiState.value.currentPage)
+
+        controller.onClipboardClipRemoved("Hello Luna")
+        assertEquals(listOf("Second clip"), controller.uiState.value.clipboardHistory)
+
+        controller.onClipboardCleared()
+        assertTrue(controller.uiState.value.clipboardHistory.isEmpty())
+    }
+
+    @Test
+    fun `keyboard key rows contain no duplicate emoji button`() {
+        val allPages = listOf(
+            KeyboardLayouts.qwertyRows(showNumberRow = true, showGlobeKey = true),
+            KeyboardLayouts.qwertyRows(showNumberRow = false, showGlobeKey = false),
+            KeyboardLayouts.symbolsPrimaryRows,
+            KeyboardLayouts.symbolsSecondaryRows,
+        )
+        allPages.forEach { rows ->
+            val hasEmojiActionKey = rows.flatten().any { spec ->
+                spec is KeySpec.ActionKey && spec.type == SpecialKeyType.EMOJI
+            }
+            assertFalse(hasEmojiActionKey)
+        }
     }
 }

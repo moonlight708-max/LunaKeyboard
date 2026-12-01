@@ -16,4 +16,5 @@ data class KeyboardPreferences(
     val autoCapEnabled: Boolean = true,
     val doubleSpacePeriod: Boolean = true,
     val customWords: Set<String> = emptySet(),
+    val clipboardHistory: List<String> = emptyList(),
 )

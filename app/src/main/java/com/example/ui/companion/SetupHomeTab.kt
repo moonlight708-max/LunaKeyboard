@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.TextFields
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -39,7 +40,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -430,6 +436,34 @@ private fun LiveSandboxCard(
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val wordCount = sandboxText.trim().split(Regex("\\s+")).count { it.isNotEmpty() }
+    var showClearConfirmDialog by remember { mutableStateOf(false) }
+
+    if (showClearConfirmDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearConfirmDialog = false },
+            title = { Text("Delete text?") },
+            text = { Text("Are you sure you want to delete all text in the test box?") },
+            dismissButton = {
+                TextButton(
+                    onClick = { showClearConfirmDialog = false },
+                    modifier = Modifier.testTag("cancel_clear_sandbox_button"),
+                ) {
+                    Text("Cancel")
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showClearConfirmDialog = false
+                        onClearSandbox()
+                    },
+                    modifier = Modifier.testTag("confirm_clear_sandbox_button"),
+                ) {
+                    Text("Delete", color = colorScheme.error)
+                }
+            },
+        )
+    }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -483,7 +517,7 @@ private fun LiveSandboxCard(
                     }
                     if (sandboxText.isNotEmpty()) {
                         IconButton(
-                            onClick = onClearSandbox,
+                            onClick = { showClearConfirmDialog = true },
                             modifier = Modifier.testTag("clear_sandbox_button"),
                         ) {
                             Icon(

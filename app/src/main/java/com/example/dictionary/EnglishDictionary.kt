@@ -88,11 +88,7 @@ class EnglishDictionary {
     fun suggest(rawInput: String, maxResults: Int = 3): SuggestionResult {
         if (rawInput.isBlank()) {
             return SuggestionResult(
-                suggestions = listOf(
-                    SuggestionItem("I"),
-                    SuggestionItem("The"),
-                    SuggestionItem("Hey"),
-                ),
+                suggestions = emptyList(),
                 autoCorrectWord = null,
             )
         }

@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.Dialpad
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Vibration
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -32,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -148,6 +150,7 @@ fun StudioTab(
 ) {
     val colorScheme = MaterialTheme.colorScheme
     var previewText by remember { mutableStateOf("Luna Keyboard ") }
+    var showClearPreviewConfirm by remember { mutableStateOf(false) }
 
     val previewConnection = remember {
         StudioPreviewConnection { previewText = it }
@@ -165,6 +168,29 @@ fun StudioTab(
 
     val previewUiState by previewController.uiState.collectAsState()
     val view = LocalView.current
+
+    if (showClearPreviewConfirm) {
+        AlertDialog(
+            onDismissRequest = { showClearPreviewConfirm = false },
+            title = { Text("Delete text?") },
+            text = { Text("Are you sure you want to clear the preview text?") },
+            dismissButton = {
+                TextButton(onClick = { showClearPreviewConfirm = false }) {
+                    Text("Cancel")
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showClearPreviewConfirm = false
+                        previewConnection.clear()
+                    },
+                ) {
+                    Text("Delete", color = colorScheme.error)
+                }
+            },
+        )
+    }
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -204,7 +230,7 @@ fun StudioTab(
                     }
                     if (previewText.isNotEmpty()) {
                         IconButton(
-                            onClick = { previewConnection.clear() },
+                            onClick = { showClearPreviewConfirm = true },
                             modifier = Modifier.testTag("studio_clear_preview"),
                         ) {
                             Icon(
@@ -233,6 +259,11 @@ fun StudioTab(
                             onSuggestionSelected = previewController::onSuggestionSelected,
                             onPageSelected = previewController::onPageSelected,
                             onEmojiSelected = previewController::onEmojiSelected,
+                            onQuickPastePressed = previewController::onQuickPastePressed,
+                            onDismissQuickPaste = previewController::onDismissQuickPaste,
+                            onClipboardItemSelected = previewController::onClipboardItemSelected,
+                            onDeleteClipboardClip = previewController::onClipboardClipRemoved,
+                            onClearClipboardHistory = previewController::onClipboardCleared,
                             onMoveCursor = previewController::onMoveCursor,
                             onGlobePressed = {},
                             onSettingsPressed = {},

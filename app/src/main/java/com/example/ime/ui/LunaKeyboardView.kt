@@ -24,6 +24,8 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardReturn
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.EmojiEmotions
 import androidx.compose.material.icons.filled.KeyboardCapslock
 import androidx.compose.material.icons.filled.KeyboardTab
@@ -88,6 +90,11 @@ fun LunaKeyboardView(
     onSuggestionSelected: (SuggestionItem) -> Unit,
     onPageSelected: (KeyboardPage) -> Unit,
     onEmojiSelected: (String) -> Unit,
+    onQuickPastePressed: () -> Unit = {},
+    onDismissQuickPaste: () -> Unit = {},
+    onClipboardItemSelected: (String) -> Unit = {},
+    onDeleteClipboardClip: (String) -> Unit = {},
+    onClearClipboardHistory: () -> Unit = {},
     onMoveCursor: (Int) -> Unit = {},
     onGlobePressed: () -> Unit,
     onSettingsPressed: () -> Unit,
@@ -119,12 +126,29 @@ fun LunaKeyboardView(
                     onTapHaptic()
                     onSuggestionSelected(it)
                 },
+                onQuickPastePressed = {
+                    onTapHaptic()
+                    onQuickPastePressed()
+                },
+                onDismissQuickPaste = {
+                    onTapHaptic()
+                    onDismissQuickPaste()
+                },
                 onToggleEmoji = {
                     onTapHaptic()
                     val nextPage = if (uiState.currentPage == KeyboardPage.EMOJI) {
                         KeyboardPage.QWERTY
                     } else {
                         KeyboardPage.EMOJI
+                    }
+                    onPageSelected(nextPage)
+                },
+                onToggleClipboard = {
+                    onTapHaptic()
+                    val nextPage = if (uiState.currentPage == KeyboardPage.CLIPBOARD) {
+                        KeyboardPage.QWERTY
+                    } else {
+                        KeyboardPage.CLIPBOARD
                     }
                     onPageSelected(nextPage)
                 },
@@ -136,74 +160,88 @@ fun LunaKeyboardView(
 
             HorizontalDivider(thickness = 0.5.dp, color = colors.divider)
 
-            if (uiState.currentPage == KeyboardPage.EMOJI) {
-                EmojiPickerPanel(
-                    recentEmojis = uiState.recentEmojis,
-                    onEmojiSelected = onEmojiSelected,
-                    onBackspace = onBackspacePressed,
-                    onReturnToAbc = { onPageSelected(KeyboardPage.QWERTY) },
-                    onTapFeedback = onTapHaptic,
-                )
-            } else {
-                val rows = remember(
-                    uiState.currentPage,
-                    preferences.showNumberRow,
-                    uiState.showGlobeKey,
-                ) {
-                    when (uiState.currentPage) {
-                        KeyboardPage.QWERTY -> KeyboardLayouts.qwertyRows(
-                            showNumberRow = preferences.showNumberRow,
-                            showGlobeKey = uiState.showGlobeKey,
-                        )
-                        KeyboardPage.SYMBOLS_PRIMARY -> KeyboardLayouts.symbolsPrimaryRows
-                        KeyboardPage.SYMBOLS_SECONDARY -> KeyboardLayouts.symbolsSecondaryRows
-                        KeyboardPage.EMOJI -> emptyList()
-                    }
+            when (uiState.currentPage) {
+                KeyboardPage.EMOJI -> {
+                    EmojiPickerPanel(
+                        recentEmojis = uiState.recentEmojis,
+                        onEmojiSelected = onEmojiSelected,
+                        onBackspace = onBackspacePressed,
+                        onReturnToAbc = { onPageSelected(KeyboardPage.QWERTY) },
+                        onTapFeedback = onTapHaptic,
+                    )
                 }
+                KeyboardPage.CLIPBOARD -> {
+                    ClipboardPanel(
+                        items = uiState.clipboardHistory,
+                        onClipSelected = onClipboardItemSelected,
+                        onDeleteClip = onDeleteClipboardClip,
+                        onClearAll = onClearClipboardHistory,
+                        onBackspace = onBackspacePressed,
+                        onReturnToAbc = { onPageSelected(KeyboardPage.QWERTY) },
+                        onTapFeedback = onTapHaptic,
+                    )
+                }
+                else -> {
+                    val rows = remember(
+                        uiState.currentPage,
+                        preferences.showNumberRow,
+                        uiState.showGlobeKey,
+                    ) {
+                        when (uiState.currentPage) {
+                            KeyboardPage.QWERTY -> KeyboardLayouts.qwertyRows(
+                                showNumberRow = preferences.showNumberRow,
+                                showGlobeKey = uiState.showGlobeKey,
+                            )
+                            KeyboardPage.SYMBOLS_PRIMARY -> KeyboardLayouts.symbolsPrimaryRows
+                            KeyboardPage.SYMBOLS_SECONDARY -> KeyboardLayouts.symbolsSecondaryRows
+                            KeyboardPage.EMOJI, KeyboardPage.CLIPBOARD -> emptyList()
+                        }
+                    }
 
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 4.dp, vertical = 6.dp),
-                    verticalArrangement = Arrangement.spacedBy(7.dp),
-                ) {
-                    rows.forEachIndexed { rowIndex, rowKeys ->
-                        val isCompactRow2 = uiState.currentPage == KeyboardPage.QWERTY &&
-                            ((preferences.showNumberRow && rowIndex == 2) ||
-                                (!preferences.showNumberRow && rowIndex == 1))
-                        val isNumberRow = (uiState.currentPage == KeyboardPage.QWERTY &&
-                            preferences.showNumberRow && rowIndex == 0) ||
-                            (uiState.currentPage == KeyboardPage.SYMBOLS_PRIMARY && rowIndex == 0)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp, vertical = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(7.dp),
+                    ) {
+                        rows.forEachIndexed { rowIndex, rowKeys ->
+                            val isCompactRow2 = uiState.currentPage == KeyboardPage.QWERTY &&
+                                ((preferences.showNumberRow && rowIndex == 2) ||
+                                    (!preferences.showNumberRow && rowIndex == 1))
+                            val isNumberRow = (uiState.currentPage == KeyboardPage.QWERTY &&
+                                preferences.showNumberRow && rowIndex == 0) ||
+                                (uiState.currentPage == KeyboardPage.SYMBOLS_PRIMARY && rowIndex == 0)
 
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = if (isCompactRow2) 16.dp else 0.dp),
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            rowKeys.forEach { keySpec ->
-                                KeyButton(
-                                    keySpec = keySpec,
-                                    shiftState = uiState.shiftState,
-                                    imeAction = uiState.imeAction,
-                                    isNumberRow = isNumberRow,
-                                    keyPopupEnabled = preferences.keyPopupEnabled,
-                                    rootCoordinatesProvider = { rootCoordinates },
-                                    onShowPreview = { activeKeyPopup = it },
-                                    onShowLongPress = { longPressPopup = it },
-                                    onTapHaptic = onTapHaptic,
-                                    onLongPressHaptic = onLongPressHaptic,
-                                    onCharCommitted = onCharTyped,
-                                    onSpacePressed = onSpacePressed,
-                                    onBackspacePressed = onBackspacePressed,
-                                    onShiftPressed = onShiftPressed,
-                                    onEnterPressed = onEnterPressed,
-                                    onPageSelected = onPageSelected,
-                                    onMoveCursor = onMoveCursor,
-                                    onGlobePressed = onGlobePressed,
-                                    modifier = Modifier.weight(keySpec.weight),
-                                )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = if (isCompactRow2) 16.dp else 0.dp),
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                rowKeys.forEach { keySpec ->
+                                    KeyButton(
+                                        keySpec = keySpec,
+                                        shiftState = uiState.shiftState,
+                                        imeAction = uiState.imeAction,
+                                        isNumberRow = isNumberRow,
+                                        keyPopupEnabled = preferences.keyPopupEnabled,
+                                        rootCoordinatesProvider = { rootCoordinates },
+                                        onShowPreview = { activeKeyPopup = it },
+                                        onShowLongPress = { longPressPopup = it },
+                                        onTapHaptic = onTapHaptic,
+                                        onLongPressHaptic = onLongPressHaptic,
+                                        onCharCommitted = onCharTyped,
+                                        onSpacePressed = onSpacePressed,
+                                        onBackspacePressed = onBackspacePressed,
+                                        onShiftPressed = onShiftPressed,
+                                        onEnterPressed = onEnterPressed,
+                                        onPageSelected = onPageSelected,
+                                        onMoveCursor = onMoveCursor,
+                                        onGlobePressed = onGlobePressed,
+                                        modifier = Modifier.weight(keySpec.weight),
+                                    )
+                                }
                             }
                         }
                     }
@@ -227,7 +265,10 @@ fun LunaKeyboardView(
 private fun SuggestionAndToolbarStrip(
     uiState: KeyboardUiState,
     onSuggestionSelected: (SuggestionItem) -> Unit,
+    onQuickPastePressed: () -> Unit,
+    onDismissQuickPaste: () -> Unit,
     onToggleEmoji: () -> Unit,
+    onToggleClipboard: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     val colors = LocalLunaKeyboardColors.current
@@ -243,7 +284,7 @@ private fun SuggestionAndToolbarStrip(
         IconButton(
             onClick = onToggleEmoji,
             modifier = Modifier
-                .size(40.dp)
+                .size(38.dp)
                 .testTag("strip_emoji_button"),
         ) {
             Icon(
@@ -255,6 +296,24 @@ private fun SuggestionAndToolbarStrip(
                     colors.modifierKeyText
                 },
                 modifier = Modifier.size(20.dp),
+            )
+        }
+
+        IconButton(
+            onClick = onToggleClipboard,
+            modifier = Modifier
+                .size(38.dp)
+                .testTag("strip_clipboard_button"),
+        ) {
+            Icon(
+                imageVector = Icons.Filled.ContentPaste,
+                contentDescription = stringResource(R.string.cd_clipboard),
+                tint = if (uiState.currentPage == KeyboardPage.CLIPBOARD) {
+                    colors.accentKeyBackground
+                } else {
+                    colors.modifierKeyText
+                },
+                modifier = Modifier.size(19.dp),
             )
         }
 
@@ -274,7 +333,7 @@ private fun SuggestionAndToolbarStrip(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-        } else {
+        } else if (uiState.suggestions.isNotEmpty()) {
             Row(
                 modifier = Modifier
                     .weight(1f)
@@ -313,12 +372,58 @@ private fun SuggestionAndToolbarStrip(
                     }
                 }
             }
+        } else if (uiState.quickPasteClip != null) {
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 4.dp)
+                    .height(32.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(colors.suggestionAutoCorrectBackground)
+                    .clickable(onClick = onQuickPastePressed)
+                    .padding(start = 10.dp, end = 4.dp)
+                    .testTag("quick_paste_bar"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.ContentPaste,
+                    contentDescription = null,
+                    tint = colors.accentKeyBackground,
+                    modifier = Modifier.size(15.dp),
+                )
+                Text(
+                    text = uiState.quickPasteClip.replace('\n', ' '),
+                    color = colors.suggestionText,
+                    fontFamily = InterFontFamily,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(
+                    onClick = onDismissQuickPaste,
+                    modifier = Modifier
+                        .size(26.dp)
+                        .testTag("dismiss_quick_paste_button"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Close,
+                        contentDescription = "Dismiss paste",
+                        tint = colors.keyHintText,
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
+            }
+        } else {
+            Spacer(modifier = Modifier.weight(1f))
         }
 
         IconButton(
             onClick = onOpenSettings,
             modifier = Modifier
-                .size(40.dp)
+                .size(38.dp)
                 .testTag("strip_settings_button"),
         ) {
             Icon(

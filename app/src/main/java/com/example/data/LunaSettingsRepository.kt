@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import org.json.JSONArray
 
 private val Context.lunaDataStore: DataStore<Preferences> by preferencesDataStore(
     name = "luna_keyboard_preferences"
@@ -28,6 +29,7 @@ class LunaSettingsRepository(private val context: Context) {
         val AUTO_CAP_ENABLED = booleanPreferencesKey("auto_cap_enabled")
         val DOUBLE_SPACE_PERIOD = booleanPreferencesKey("double_space_period")
         val CUSTOM_WORDS = stringSetPreferencesKey("custom_words")
+        val CLIPBOARD_HISTORY = stringPreferencesKey("clipboard_history_json")
     }
 
     val preferencesFlow: Flow<KeyboardPreferences> = context.lunaDataStore.data.map { prefs ->
@@ -44,6 +46,7 @@ class LunaSettingsRepository(private val context: Context) {
             autoCapEnabled = prefs[Keys.AUTO_CAP_ENABLED] ?: true,
             doubleSpacePeriod = prefs[Keys.DOUBLE_SPACE_PERIOD] ?: true,
             customWords = prefs[Keys.CUSTOM_WORDS] ?: emptySet(),
+            clipboardHistory = decodeClipboardHistory(prefs[Keys.CLIPBOARD_HISTORY]),
         )
     }
 
@@ -93,5 +96,47 @@ class LunaSettingsRepository(private val context: Context) {
             val current = prefs[Keys.CUSTOM_WORDS] ?: emptySet()
             prefs[Keys.CUSTOM_WORDS] = current - word
         }
+    }
+
+    suspend fun addClipboardClip(text: String) {
+        if (text.isBlank()) return
+        context.lunaDataStore.edit { prefs ->
+            val current = decodeClipboardHistory(prefs[Keys.CLIPBOARD_HISTORY])
+            val updated = (listOf(text) + current.filter { it != text }).take(20)
+            prefs[Keys.CLIPBOARD_HISTORY] = encodeClipboardHistory(updated)
+        }
+    }
+
+    suspend fun removeClipboardClip(text: String) {
+        context.lunaDataStore.edit { prefs ->
+            val current = decodeClipboardHistory(prefs[Keys.CLIPBOARD_HISTORY])
+            val updated = current.filter { it != text }
+            prefs[Keys.CLIPBOARD_HISTORY] = encodeClipboardHistory(updated)
+        }
+    }
+
+    suspend fun clearClipboardHistory() {
+        context.lunaDataStore.edit { prefs ->
+            prefs[Keys.CLIPBOARD_HISTORY] = "[]"
+        }
+    }
+
+    private fun decodeClipboardHistory(json: String?): List<String> {
+        if (json.isNullOrBlank()) return emptyList()
+        return runCatching {
+            val arr = JSONArray(json)
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val item = arr.optString(i)
+                    if (item.isNotEmpty()) add(item)
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun encodeClipboardHistory(items: List<String>): String {
+        val arr = JSONArray()
+        items.forEach { arr.put(it) }
+        return arr.toString()
     }
 }

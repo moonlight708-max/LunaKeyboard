@@ -70,14 +70,12 @@ object KeyboardLayouts {
         showGlobeKey: Boolean,
     ): List<List<KeySpec>> {
         val bottomRow = buildList {
-            add(KeySpec.ActionKey("sym", SpecialKeyType.SYMBOLS_PRIMARY, label = "?123", weight = 1.35f))
-            add(KeySpec.CharKey("comma", ",", ",", longPressChars = listOf(",", ";", ":", "'", "\""), weight = 0.9f))
+            add(KeySpec.ActionKey("sym", SpecialKeyType.SYMBOLS_PRIMARY, label = "?123", weight = 1.4f))
             if (showGlobeKey) {
                 add(KeySpec.ActionKey("globe", SpecialKeyType.GLOBE, weight = 0.95f))
-            } else {
-                add(KeySpec.ActionKey("emoji", SpecialKeyType.EMOJI, weight = 0.95f))
             }
-            add(KeySpec.ActionKey("space", SpecialKeyType.SPACE, label = "English", weight = if (showGlobeKey) 4.1f else 4.2f))
+            add(KeySpec.CharKey("comma", ",", ",", longPressChars = listOf(",", ";", ":", "'", "\""), weight = 0.95f))
+            add(KeySpec.ActionKey("space", SpecialKeyType.SPACE, label = "English", weight = if (showGlobeKey) 4.25f else 5.2f))
             add(
                 KeySpec.CharKey(
                     id = "period",
@@ -88,7 +86,7 @@ object KeyboardLayouts {
                     weight = 0.95f,
                 )
             )
-            add(KeySpec.ActionKey("enter", SpecialKeyType.ENTER, weight = 1.45f))
+            add(KeySpec.ActionKey("enter", SpecialKeyType.ENTER, weight = 1.5f))
         }
 
         return buildList {
@@ -128,8 +126,7 @@ object KeyboardLayouts {
         listOf(
             KeySpec.ActionKey("abc1", SpecialKeyType.ABC, label = "ABC", weight = 1.45f),
             KeySpec.CharKey("comma_sym", ",", ",", weight = 1f),
-            KeySpec.ActionKey("emoji_sym", SpecialKeyType.EMOJI, weight = 1f),
-            KeySpec.ActionKey("space_sym", SpecialKeyType.SPACE, label = "English", weight = 4.0f),
+            KeySpec.ActionKey("space_sym", SpecialKeyType.SPACE, label = "English", weight = 5.0f),
             KeySpec.CharKey("dot_sym", ".", ".", longPressChars = listOf(".", "…"), weight = 1f),
             KeySpec.ActionKey("enter_sym", SpecialKeyType.ENTER, weight = 1.55f),
         ),
@@ -174,8 +171,7 @@ object KeyboardLayouts {
         listOf(
             KeySpec.ActionKey("abc2", SpecialKeyType.ABC, label = "ABC", weight = 1.45f),
             KeySpec.CharKey("lt", "<", "<"),
-            KeySpec.ActionKey("emoji_sym2", SpecialKeyType.EMOJI, weight = 1f),
-            KeySpec.ActionKey("space_sym2", SpecialKeyType.SPACE, label = "English", weight = 4.0f),
+            KeySpec.ActionKey("space_sym2", SpecialKeyType.SPACE, label = "English", weight = 5.0f),
             KeySpec.CharKey("gt", ">", ">"),
             KeySpec.ActionKey("enter_sym2", SpecialKeyType.ENTER, weight = 1.55f),
         ),

@@ -1,0 +1,382 @@
+package com.example.ime.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Backspace
+import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.R
+import com.example.ui.theme.InterFontFamily
+import com.example.ui.theme.LocalLunaKeyboardColors
+import com.example.ui.theme.PlusJakartaSansFamily
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+private sealed interface ClipboardDeletePrompt {
+    data class SingleItem(val text: String) : ClipboardDeletePrompt
+    data object ClearAll : ClipboardDeletePrompt
+}
+
+@Composable
+fun ClipboardPanel(
+    items: List<String>,
+    onClipSelected: (String) -> Unit,
+    onDeleteClip: (String) -> Unit,
+    onClearAll: () -> Unit,
+    onBackspace: (Boolean) -> Unit,
+    onReturnToAbc: () -> Unit,
+    onTapFeedback: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalLunaKeyboardColors.current
+    val scope = rememberCoroutineScope()
+    var pendingDeletePrompt by remember { mutableStateOf<ClipboardDeletePrompt?>(null) }
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(colors.deckBackground),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 6.dp),
+        ) {
+            // Header row
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.ContentPaste,
+                        contentDescription = null,
+                        tint = colors.accentKeyBackground,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = "Clipboard",
+                        color = colors.keyText,
+                        fontFamily = PlusJakartaSansFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 14.sp,
+                    )
+                }
+
+                if (items.isNotEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(colors.modifierKeyBackground)
+                            .clickable {
+                                onTapFeedback()
+                                pendingDeletePrompt = ClipboardDeletePrompt.ClearAll
+                            }
+                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                            .testTag("clipboard_clear_all_button"),
+                    ) {
+                        Text(
+                            text = "Clear all",
+                            color = colors.modifierKeyText,
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 12.sp,
+                        )
+                    }
+                }
+            }
+
+            // Clipboard List
+            if (items.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(200.dp)
+                        .padding(horizontal = 24.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.ContentPaste,
+                            contentDescription = null,
+                            tint = colors.keyHintText,
+                            modifier = Modifier.size(28.dp),
+                        )
+                        Text(
+                            text = "Clipboard is empty",
+                            color = colors.keyText,
+                            fontFamily = PlusJakartaSansFamily,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 14.sp,
+                        )
+                        Text(
+                            text = "Copy any text to save it here for 1-tap pasting.",
+                            color = colors.keyHintText,
+                            fontFamily = InterFontFamily,
+                            fontSize = 12.sp,
+                        )
+                    }
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(200.dp)
+                        .padding(horizontal = 8.dp),
+                    contentPadding = PaddingValues(vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    items(items, key = { it }) { clip ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(colors.keyBackground)
+                                .border(0.5.dp, colors.divider, RoundedCornerShape(12.dp))
+                                .clickable {
+                                    onTapFeedback()
+                                    onClipSelected(clip)
+                                }
+                                .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp)
+                                .testTag("clipboard_item"),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = clip,
+                                color = colors.keyText,
+                                fontFamily = InterFontFamily,
+                                fontSize = 13.sp,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            IconButton(
+                                onClick = {
+                                    onTapFeedback()
+                                    pendingDeletePrompt = ClipboardDeletePrompt.SingleItem(clip)
+                                },
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .testTag("clipboard_delete_item_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.DeleteOutline,
+                                    contentDescription = "Delete clip",
+                                    tint = colors.keyHintText,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Bottom Bar: ABC + Backspace
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .height(44.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(colors.modifierKeyBackground)
+                        .clickable {
+                            onTapFeedback()
+                            onReturnToAbc()
+                        }
+                        .padding(horizontal = 20.dp)
+                        .testTag("clipboard_abc_button"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "ABC",
+                        color = colors.modifierKeyText,
+                        fontFamily = PlusJakartaSansFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 15.sp,
+                    )
+                }
+
+                val currentOnBackspace by rememberUpdatedState(onBackspace)
+                val currentTapFeedback by rememberUpdatedState(onTapFeedback)
+                var backspacePressed by remember { mutableStateOf(false) }
+
+                Box(
+                    modifier = Modifier
+                        .height(44.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(
+                            if (backspacePressed) colors.modifierKeyPressedBackground else colors.modifierKeyBackground
+                        )
+                        .pointerInput(Unit) {
+                            awaitEachGesture {
+                                awaitFirstDown(requireUnconsumed = false)
+                                backspacePressed = true
+                                currentTapFeedback()
+                                currentOnBackspace(false)
+                                val repeatJob = scope.launch {
+                                    delay(380L)
+                                    while (true) {
+                                        currentOnBackspace(true)
+                                        delay(55L)
+                                    }
+                                }
+                                waitForUpOrCancellation()
+                                repeatJob.cancel()
+                                backspacePressed = false
+                            }
+                        }
+                        .padding(horizontal = 22.dp)
+                        .testTag("clipboard_backspace_button"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.Backspace,
+                        contentDescription = stringResource(R.string.cd_backspace),
+                        tint = colors.modifierKeyText,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        }
+
+        // In-panel confirmation overlay when deleting text from clipboard
+        val prompt = pendingDeletePrompt
+        if (prompt != null) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(Color.Black.copy(alpha = 0.52f))
+                    .clickable(enabled = false) {},
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth(0.86f)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(colors.popupBackground)
+                        .border(1.dp, colors.popupBorder, RoundedCornerShape(18.dp))
+                        .padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        text = if (prompt is ClipboardDeletePrompt.ClearAll) {
+                            "Clear all clipboard items?"
+                        } else {
+                            "Delete this copied text?"
+                        },
+                        color = colors.popupText,
+                        fontFamily = PlusJakartaSansFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp,
+                    )
+                    Text(
+                        text = if (prompt is ClipboardDeletePrompt.SingleItem) {
+                            "\"${prompt.text.take(60)}${if (prompt.text.length > 60) "…" else ""}\""
+                        } else {
+                            "Are you sure you want to remove all saved clipboard items?"
+                        },
+                        color = colors.keyHintText,
+                        fontFamily = InterFontFamily,
+                        fontSize = 13.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                onTapFeedback()
+                                pendingDeletePrompt = null
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(42.dp)
+                                .testTag("clipboard_cancel_delete_button"),
+                        ) {
+                            Text("Cancel", color = colors.popupText)
+                        }
+                        Button(
+                            onClick = {
+                                onTapFeedback()
+                                when (prompt) {
+                                    is ClipboardDeletePrompt.SingleItem -> onDeleteClip(prompt.text)
+                                    ClipboardDeletePrompt.ClearAll -> onClearAll()
+                                }
+                                pendingDeletePrompt = null
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFFEF4444),
+                                contentColor = Color.White,
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(42.dp)
+                                .testTag("clipboard_confirm_delete_button"),
+                        ) {
+                            Text("Delete")
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

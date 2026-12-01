@@ -2,6 +2,7 @@ package com.example.dictionary
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -19,6 +20,17 @@ class EnglishDictionaryTest {
                 "tomorrow", "definitely", "because", "don't", "I'm",
             )
         )
+    }
+
+    @Test
+    fun `blank input returns no starter suggestions`() {
+        val emptyResult = dictionary.suggest("")
+        assertTrue(emptyResult.suggestions.isEmpty())
+        assertNull(emptyResult.autoCorrectWord)
+
+        val spaceResult = dictionary.suggest("   ")
+        assertTrue(spaceResult.suggestions.isEmpty())
+        assertNull(spaceResult.autoCorrectWord)
     }
 
     @Test
