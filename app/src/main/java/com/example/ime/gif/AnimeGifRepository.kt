@@ -126,7 +126,7 @@ object AnimeGifRepository {
                 if (conn.responseCode !in 200..299) {
                     error("GIF download HTTP ${conn.responseCode}")
                 }
-                val tempFile = File(dir, "tmp_$hash.gif")
+                val tempFile = File.createTempFile("tmp_$hash", ".gif", dir)
                 conn.inputStream.use { input ->
                     tempFile.outputStream().use { output ->
                         input.copyTo(output)
@@ -223,8 +223,8 @@ object AnimeGifRepository {
 
     private fun trimOldGifCache(dir: File) {
         val files = dir.listFiles()?.sortedByDescending { it.lastModified() } ?: return
-        if (files.size > 24) {
-            files.drop(24).forEach { runCatching { it.delete() } }
+        if (files.size > 48) {
+            files.drop(48).forEach { runCatching { it.delete() } }
         }
     }
 

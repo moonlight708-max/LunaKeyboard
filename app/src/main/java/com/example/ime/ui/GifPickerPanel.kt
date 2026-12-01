@@ -1,6 +1,14 @@
 package com.example.ime.ui
 
+import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
+import android.graphics.Movie
+import android.graphics.drawable.AnimatedImageDrawable
+import android.graphics.drawable.Drawable
 import android.os.Build
+import android.widget.ImageView
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,6 +43,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -48,6 +57,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -57,11 +70,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.ImageLoader
-import coil.compose.SubcomposeAsyncImage
-import coil.decode.GifDecoder
-import coil.decode.ImageDecoderDecoder
-import coil.request.ImageRequest
+import androidx.compose.ui.viewinterop.AndroidView
 import com.example.R
 import com.example.ime.gif.AnimeGifCatalog
 import com.example.ime.gif.AnimeGifItem
@@ -69,8 +78,11 @@ import com.example.ime.gif.AnimeGifRepository
 import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.LocalLunaKeyboardColors
 import com.example.ui.theme.PlusJakartaSansFamily
+import com.example.ui.theme.rememberFrameClockSeconds
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun GifPickerPanel(
@@ -83,21 +95,7 @@ fun GifPickerPanel(
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalLunaKeyboardColors.current
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
-
-    val gifImageLoader = remember(context) {
-        ImageLoader.Builder(context)
-            .components {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    add(ImageDecoderDecoder.Factory())
-                } else {
-                    add(GifDecoder.Factory())
-                }
-            }
-            .crossfade(true)
-            .build()
-    }
 
     // Tab 0 = Recent, Tab 1..N = AnimeGifCatalog.categories
     var selectedTabIndex by remember { mutableIntStateOf(1) }
@@ -343,27 +341,12 @@ fun GifPickerPanel(
                                     }
                                     .testTag("gif_item_${gifItem.tag}"),
                             ) {
-                                SubcomposeAsyncImage(
-                                    model = ImageRequest.Builder(context)
-                                        .data(gifItem.url)
-                                        .crossfade(true)
-                                        .build(),
-                                    imageLoader = gifImageLoader,
+                                AnimatedGifThumbnail(
+                                    gifUrl = gifItem.url,
                                     contentDescription = gifItem.title,
-                                    contentScale = ContentScale.Crop,
+                                    accentColor = colors.accentKeyBackground,
+                                    fallbackColor = colors.keyHintText,
                                     modifier = Modifier.fillMaxSize(),
-                                    loading = {
-                                        Box(
-                                            modifier = Modifier.fillMaxSize(),
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            CircularProgressIndicator(
-                                                color = colors.accentKeyBackground,
-                                                strokeWidth = 2.dp,
-                                                modifier = Modifier.size(20.dp),
-                                            )
-                                        }
-                                    },
                                 )
 
                                 Box(
@@ -543,5 +526,154 @@ private fun GifSubTagChip(
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             fontSize = 11.sp,
         )
+    }
+}
+
+private sealed interface GifThumbState {
+    data object Loading : GifThumbState
+    data class DrawableReady(val drawable: Drawable) : GifThumbState
+    @Suppress("DEPRECATION")
+    data class MovieReady(val movie: Movie) : GifThumbState
+    data class BitmapReady(val bitmap: ImageBitmap) : GifThumbState
+    data object Error : GifThumbState
+}
+
+@Composable
+private fun AnimatedGifThumbnail(
+    gifUrl: String,
+    contentDescription: String,
+    accentColor: Color,
+    fallbackColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    var thumbState by remember(gifUrl) { mutableStateOf<GifThumbState>(GifThumbState.Loading) }
+
+    LaunchedEffect(gifUrl) {
+        thumbState = GifThumbState.Loading
+        val fileResult = AnimeGifRepository.downloadGifToShareCache(context, gifUrl)
+        val decoded = fileResult.mapCatching { file ->
+            withContext(Dispatchers.IO) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    val source = ImageDecoder.createSource(file)
+                    val drawable = ImageDecoder.decodeDrawable(source) { decoder, info, _ ->
+                        val maxDim = maxOf(info.size.width, info.size.height)
+                        if (maxDim > 340) {
+                            val ratio = 340f / maxDim.toFloat()
+                            decoder.setTargetSize(
+                                (info.size.width * ratio).toInt().coerceAtLeast(1),
+                                (info.size.height * ratio).toInt().coerceAtLeast(1),
+                            )
+                        }
+                    }
+                    GifThumbState.DrawableReady(drawable)
+                } else {
+                    @Suppress("DEPRECATION")
+                    val movie = Movie.decodeFile(file.absolutePath)
+                    if (movie != null && movie.width() > 0 && movie.height() > 0) {
+                        GifThumbState.MovieReady(movie)
+                    } else {
+                        val bmp = BitmapFactory.decodeFile(file.absolutePath)
+                            ?: error("Unable to decode GIF")
+                        GifThumbState.BitmapReady(bmp.asImageBitmap())
+                    }
+                }
+            }
+        }
+        thumbState = decoded.getOrElse { GifThumbState.Error }
+    }
+
+    when (val state = thumbState) {
+        GifThumbState.Loading -> {
+            Box(
+                modifier = modifier,
+                contentAlignment = Alignment.Center,
+            ) {
+                CircularProgressIndicator(
+                    color = accentColor,
+                    strokeWidth = 2.dp,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+        is GifThumbState.DrawableReady -> {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                DisposableEffect(state.drawable) {
+                    onDispose {
+                        (state.drawable as? AnimatedImageDrawable)?.stop()
+                    }
+                }
+            }
+            AndroidView(
+                factory = { ctx ->
+                    ImageView(ctx).apply {
+                        scaleType = ImageView.ScaleType.CENTER_CROP
+                        clipToOutline = true
+                    }
+                },
+                update = { imageView ->
+                    imageView.contentDescription = contentDescription
+                    if (imageView.drawable !== state.drawable) {
+                        imageView.setImageDrawable(state.drawable)
+                    }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        (state.drawable as? AnimatedImageDrawable)?.let { anim ->
+                            if (!anim.isRunning) anim.start()
+                        }
+                    }
+                },
+                onRelease = { imageView ->
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        (imageView.drawable as? AnimatedImageDrawable)?.stop()
+                    }
+                    imageView.setImageDrawable(null)
+                },
+                modifier = modifier,
+            )
+        }
+        is GifThumbState.MovieReady -> {
+            val timeSeconds by rememberFrameClockSeconds(active = true)
+            Canvas(modifier = modifier) {
+                @Suppress("DEPRECATION")
+                val movie = state.movie
+                val duration = movie.duration().takeIf { it > 0 } ?: 1000
+                val relTime = ((timeSeconds * 1000f).toInt() % duration).coerceAtLeast(0)
+                movie.setTime(relTime)
+                val mw = movie.width().toFloat().coerceAtLeast(1f)
+                val mh = movie.height().toFloat().coerceAtLeast(1f)
+                val scale = maxOf(size.width / mw, size.height / mh)
+                val dx = (size.width - mw * scale) * 0.5f
+                val dy = (size.height - mh * scale) * 0.5f
+                drawIntoCanvas { canvas ->
+                    canvas.nativeCanvas.save()
+                    canvas.nativeCanvas.clipRect(0f, 0f, size.width, size.height)
+                    canvas.nativeCanvas.translate(dx, dy)
+                    canvas.nativeCanvas.scale(scale, scale)
+                    movie.draw(canvas.nativeCanvas, 0f, 0f)
+                    canvas.nativeCanvas.restore()
+                }
+            }
+        }
+        is GifThumbState.BitmapReady -> {
+            Image(
+                bitmap = state.bitmap,
+                contentDescription = contentDescription,
+                contentScale = ContentScale.Crop,
+                modifier = modifier,
+            )
+        }
+        GifThumbState.Error -> {
+            Box(
+                modifier = modifier,
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.GifBox,
+                    contentDescription = contentDescription,
+                    tint = fallbackColor,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        }
     }
 }
