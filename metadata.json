@@ -1,0 +1,6 @@
+{
+  "name": "Luna Keyboard",
+  "description": "English-only Android system keyboard with adaptive Luna dark and light themes, top number row, long-press symbols, word suggestions, autocorrect, and emoji picker.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

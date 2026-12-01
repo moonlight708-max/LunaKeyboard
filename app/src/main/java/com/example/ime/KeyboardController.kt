@@ -1,0 +1,460 @@
+package com.example.ime
+
+import android.text.InputType
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
+import com.example.data.KeyboardPreferences
+import com.example.dictionary.EnglishDictionary
+import com.example.dictionary.SuggestionItem
+import com.example.ime.model.EmojiCatalog
+import com.example.ime.model.ImeActionType
+import com.example.ime.model.KeyboardPage
+import com.example.ime.model.ShiftState
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+
+interface ImeConnection {
+    fun commitText(text: CharSequence, newCursorPosition: Int): Boolean
+    fun setComposingText(text: CharSequence, newCursorPosition: Int): Boolean
+    fun finishComposingText(): Boolean
+    fun deleteSurroundingTextInCodePoints(beforeLength: Int, afterLength: Int): Boolean
+    fun getTextBeforeCursor(n: Int, flags: Int): CharSequence?
+    fun getSelectedText(flags: Int): CharSequence?
+    fun getCursorCapsMode(reqModes: Int): Int
+    fun performEditorAction(editorAction: Int): Boolean
+    fun sendEnterKeyEvent()
+}
+
+class AndroidImeConnection(
+    private val inputConnectionProvider: () -> InputConnection?,
+    private val sendEnterFallback: () -> Unit,
+) : ImeConnection {
+    override fun commitText(text: CharSequence, newCursorPosition: Int): Boolean =
+        inputConnectionProvider()?.commitText(text, newCursorPosition) ?: false
+
+    override fun setComposingText(text: CharSequence, newCursorPosition: Int): Boolean =
+        inputConnectionProvider()?.setComposingText(text, newCursorPosition) ?: false
+
+    override fun finishComposingText(): Boolean =
+        inputConnectionProvider()?.finishComposingText() ?: false
+
+    override fun deleteSurroundingTextInCodePoints(beforeLength: Int, afterLength: Int): Boolean =
+        inputConnectionProvider()?.deleteSurroundingTextInCodePoints(beforeLength, afterLength) ?: false
+
+    override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence? =
+        inputConnectionProvider()?.getTextBeforeCursor(n, flags)
+
+    override fun getSelectedText(flags: Int): CharSequence? =
+        inputConnectionProvider()?.getSelectedText(flags)
+
+    override fun getCursorCapsMode(reqModes: Int): Int =
+        inputConnectionProvider()?.getCursorCapsMode(reqModes) ?: 0
+
+    override fun performEditorAction(editorAction: Int): Boolean =
+        inputConnectionProvider()?.performEditorAction(editorAction) ?: false
+
+    override fun sendEnterKeyEvent() {
+        sendEnterFallback()
+    }
+}
+
+private data class AutoCorrectionRecord(
+    val original: String,
+    val corrected: String,
+    val trailing: String,
+)
+
+data class KeyboardUiState(
+    val currentPage: KeyboardPage = KeyboardPage.QWERTY,
+    val shiftState: ShiftState = ShiftState.OFF,
+    val suggestions: List<SuggestionItem> = emptyList(),
+    val recentEmojis: List<String> = EmojiCatalog.defaultRecent,
+    val imeAction: ImeActionType = ImeActionType.ENTER,
+    val isPasswordField: Boolean = false,
+    val showGlobeKey: Boolean = false,
+    val composingWord: String = "",
+)
+
+class KeyboardController(
+    private val dictionary: EnglishDictionary,
+    private val imeConnection: ImeConnection,
+    private val onSwitchIme: () -> Unit = {},
+    private val onOpenSettings: () -> Unit = {},
+    private val timeProvider: () -> Long = { System.currentTimeMillis() },
+) {
+    private val _uiState = MutableStateFlow(KeyboardUiState())
+    val uiState: StateFlow<KeyboardUiState> = _uiState.asStateFlow()
+
+    private var preferences = KeyboardPreferences()
+    private var currentEditorInfo: EditorInfo? = null
+    private var composingWord = StringBuilder()
+    private var currentAutoCorrectWord: String? = null
+    private var lastAutoCorrection: AutoCorrectionRecord? = null
+    private var lastShiftTapTimeMs: Long = 0L
+    private var lastSpaceTapTimeMs: Long = 0L
+
+    fun updatePreferences(newPreferences: KeyboardPreferences) {
+        preferences = newPreferences
+        refreshSuggestions()
+    }
+
+    fun onStartInput(editorInfo: EditorInfo?, showGlobeKey: Boolean) {
+        currentEditorInfo = editorInfo
+        composingWord.clear()
+        currentAutoCorrectWord = null
+        lastAutoCorrection = null
+
+        val inputType = editorInfo?.inputType ?: InputType.TYPE_CLASS_TEXT
+        val inputClass = inputType and InputType.TYPE_MASK_CLASS
+        val variation = inputType and InputType.TYPE_MASK_VARIATION
+
+        val isPassword = (inputClass == InputType.TYPE_CLASS_TEXT &&
+            (variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
+                variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD ||
+                variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD)) ||
+            (inputClass == InputType.TYPE_CLASS_NUMBER &&
+                variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD)
+
+        val startPage = when (inputClass) {
+            InputType.TYPE_CLASS_NUMBER,
+            InputType.TYPE_CLASS_PHONE,
+            InputType.TYPE_CLASS_DATETIME -> KeyboardPage.SYMBOLS_PRIMARY
+            else -> KeyboardPage.QWERTY
+        }
+
+        val imeAction = resolveImeAction(editorInfo)
+
+        _uiState.update { state ->
+            state.copy(
+                currentPage = startPage,
+                isPasswordField = isPassword,
+                imeAction = imeAction,
+                showGlobeKey = showGlobeKey,
+                composingWord = "",
+            )
+        }
+
+        evaluateAutoCap()
+        refreshSuggestions()
+    }
+
+    fun onFinishInput() {
+        composingWord.clear()
+        currentAutoCorrectWord = null
+        lastAutoCorrection = null
+        _uiState.update { it.copy(composingWord = "", suggestions = emptyList()) }
+    }
+
+    fun onCharTyped(rawChar: String) {
+        if (rawChar.isEmpty()) return
+        lastAutoCorrection = null
+
+        val state = _uiState.value
+        val outputChar = if (
+            state.currentPage == KeyboardPage.QWERTY &&
+            state.shiftState != ShiftState.OFF &&
+            rawChar.length == 1 &&
+            rawChar[0].isLetter()
+        ) {
+            rawChar.uppercase()
+        } else {
+            rawChar
+        }
+
+        val isWordChar = outputChar.length == 1 &&
+            (outputChar[0].isLetter() || (outputChar[0] == '\'' && composingWord.isNotEmpty()))
+
+        if (isWordChar && !state.isPasswordField) {
+            composingWord.append(outputChar)
+            imeConnection.setComposingText(composingWord.toString(), 1)
+            refreshSuggestions()
+        } else {
+            val isPunctuationBoundary = outputChar in setOf(".", ",", "!", "?", ";", ":")
+            if (composingWord.isNotEmpty()) {
+                val original = composingWord.toString()
+                val correction = if (
+                    isPunctuationBoundary &&
+                    preferences.autoCorrectEnabled &&
+                    !state.isPasswordField
+                ) {
+                    currentAutoCorrectWord
+                } else {
+                    null
+                }
+
+                if (correction != null && correction != original) {
+                    imeConnection.commitText(correction + outputChar, 1)
+                    lastAutoCorrection = AutoCorrectionRecord(original, correction, outputChar)
+                } else {
+                    imeConnection.commitText(original + outputChar, 1)
+                }
+                composingWord.clear()
+                currentAutoCorrectWord = null
+                refreshSuggestions()
+            } else {
+                imeConnection.commitText(outputChar, 1)
+            }
+        }
+
+        if (state.currentPage == KeyboardPage.QWERTY && state.shiftState == ShiftState.ON_SINGLE) {
+            _uiState.update { it.copy(shiftState = ShiftState.OFF) }
+        } else if (!isWordChar) {
+            evaluateAutoCap()
+        }
+    }
+
+    fun onSpacePressed() {
+        val now = timeProvider()
+        val state = _uiState.value
+
+        if (composingWord.isNotEmpty()) {
+            val original = composingWord.toString()
+            val correction = if (preferences.autoCorrectEnabled && !state.isPasswordField) {
+                currentAutoCorrectWord
+            } else {
+                null
+            }
+
+            if (correction != null && correction != original) {
+                imeConnection.commitText("$correction ", 1)
+                lastAutoCorrection = AutoCorrectionRecord(original, correction, " ")
+            } else {
+                imeConnection.commitText("$original ", 1)
+                lastAutoCorrection = null
+            }
+            composingWord.clear()
+            currentAutoCorrectWord = null
+            refreshSuggestions()
+            lastSpaceTapTimeMs = now
+            evaluateAutoCap()
+            return
+        }
+
+        lastAutoCorrection = null
+
+        // Double-space-to-period shortcut
+        if (
+            preferences.doubleSpacePeriod &&
+            !state.isPasswordField &&
+            now - lastSpaceTapTimeMs <= 420L
+        ) {
+            val before = imeConnection.getTextBeforeCursor(3, 0)?.toString().orEmpty()
+            if (before.length >= 2 && before.endsWith(" ") && before[before.length - 2].isLetterOrDigit()) {
+                imeConnection.deleteSurroundingTextInCodePoints(1, 0)
+                imeConnection.commitText(". ", 1)
+                lastSpaceTapTimeMs = 0L
+                evaluateAutoCap()
+                return
+            }
+        }
+
+        imeConnection.commitText(" ", 1)
+        lastSpaceTapTimeMs = now
+        evaluateAutoCap()
+    }
+
+    fun onBackspacePressed(isRepeat: Boolean) {
+        val state = _uiState.value
+
+        // Revert immediate autocorrection on single backspace tap
+        val correction = lastAutoCorrection
+        if (!isRepeat && correction != null) {
+            val targetTail = correction.corrected + correction.trailing
+            val before = imeConnection.getTextBeforeCursor(targetTail.length, 0)?.toString()
+            if (before == targetTail) {
+                imeConnection.deleteSurroundingTextInCodePoints(targetTail.length, 0)
+                composingWord.clear()
+                composingWord.append(correction.original)
+                imeConnection.setComposingText(correction.original, 1)
+                dictionary.learnWord(correction.original)
+                lastAutoCorrection = null
+                refreshSuggestions()
+                return
+            }
+        }
+        lastAutoCorrection = null
+
+        if (composingWord.isNotEmpty()) {
+            composingWord.deleteCharAt(composingWord.length - 1)
+            if (composingWord.isNotEmpty()) {
+                imeConnection.setComposingText(composingWord.toString(), 1)
+            } else {
+                imeConnection.setComposingText("", 1)
+                imeConnection.finishComposingText()
+                evaluateAutoCap()
+            }
+            refreshSuggestions()
+            return
+        }
+
+        val selected = imeConnection.getSelectedText(0)
+        if (!selected.isNullOrEmpty()) {
+            imeConnection.commitText("", 1)
+        } else {
+            imeConnection.deleteSurroundingTextInCodePoints(1, 0)
+        }
+
+        if (state.currentPage == KeyboardPage.QWERTY) {
+            evaluateAutoCap()
+        }
+    }
+
+    fun onShiftPressed() {
+        val now = timeProvider()
+        val state = _uiState.value
+        val nextShift = when {
+            state.shiftState == ShiftState.CAPS_LOCK -> ShiftState.OFF
+            state.shiftState == ShiftState.ON_SINGLE && (now - lastShiftTapTimeMs <= 360L) -> ShiftState.CAPS_LOCK
+            state.shiftState == ShiftState.ON_SINGLE -> ShiftState.OFF
+            else -> ShiftState.ON_SINGLE
+        }
+        lastShiftTapTimeMs = now
+        _uiState.update { it.copy(shiftState = nextShift) }
+    }
+
+    fun onEnterPressed() {
+        lastAutoCorrection = null
+        if (composingWord.isNotEmpty()) {
+            imeConnection.commitText(composingWord.toString(), 1)
+            composingWord.clear()
+            currentAutoCorrectWord = null
+            refreshSuggestions()
+        }
+
+        val info = currentEditorInfo
+        val isMultiline = ((info?.inputType ?: 0) and InputType.TYPE_TEXT_FLAG_MULTI_LINE) != 0
+        val noEnterAction = ((info?.imeOptions ?: 0) and EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0
+        val actionId = (info?.imeOptions ?: 0) and EditorInfo.IME_MASK_ACTION
+
+        if (!isMultiline && !noEnterAction && actionId != EditorInfo.IME_ACTION_NONE && actionId != EditorInfo.IME_ACTION_UNSPECIFIED) {
+            if (!imeConnection.performEditorAction(actionId)) {
+                imeConnection.sendEnterKeyEvent()
+            }
+        } else {
+            imeConnection.commitText("\n", 1)
+            evaluateAutoCap()
+        }
+    }
+
+    fun onSuggestionSelected(item: SuggestionItem) {
+        lastAutoCorrection = null
+        if (item.isRawKeep) {
+            dictionary.learnWord(item.text)
+        }
+
+        if (composingWord.isNotEmpty()) {
+            imeConnection.commitText("${item.text} ", 1)
+            composingWord.clear()
+            currentAutoCorrectWord = null
+        } else {
+            imeConnection.commitText("${item.text} ", 1)
+        }
+
+        refreshSuggestions()
+        evaluateAutoCap()
+    }
+
+    fun onPageSelected(page: KeyboardPage) {
+        if (page != KeyboardPage.QWERTY && composingWord.isNotEmpty()) {
+            imeConnection.commitText(composingWord.toString(), 1)
+            composingWord.clear()
+            currentAutoCorrectWord = null
+            refreshSuggestions()
+        }
+        _uiState.update { it.copy(currentPage = page) }
+    }
+
+    fun onEmojiSelected(emoji: String) {
+        lastAutoCorrection = null
+        if (composingWord.isNotEmpty()) {
+            imeConnection.commitText(composingWord.toString(), 1)
+            composingWord.clear()
+            currentAutoCorrectWord = null
+            refreshSuggestions()
+        }
+        imeConnection.commitText(emoji, 1)
+        _uiState.update { state ->
+            val updatedRecents = (listOf(emoji) + state.recentEmojis.filter { it != emoji }).take(16)
+            state.copy(recentEmojis = updatedRecents)
+        }
+    }
+
+    fun onGlobePressed() {
+        onSwitchIme()
+    }
+
+    fun onSettingsPressed() {
+        onOpenSettings()
+    }
+
+    private fun refreshSuggestions() {
+        val word = composingWord.toString()
+        val isPassword = _uiState.value.isPasswordField
+        if (isPassword) {
+            currentAutoCorrectWord = null
+            _uiState.update { it.copy(composingWord = word, suggestions = emptyList()) }
+            return
+        }
+
+        val result = dictionary.suggest(word, maxResults = 3)
+        currentAutoCorrectWord = if (preferences.autoCorrectEnabled) result.autoCorrectWord else null
+        val adjustedSuggestions = if (preferences.autoCorrectEnabled) {
+            result.suggestions
+        } else {
+            result.suggestions.map { it.copy(isAutoCorrect = false) }
+        }
+
+        _uiState.update {
+            it.copy(
+                composingWord = word,
+                suggestions = adjustedSuggestions,
+            )
+        }
+    }
+
+    private fun evaluateAutoCap() {
+        val state = _uiState.value
+        if (state.shiftState == ShiftState.CAPS_LOCK) return
+        if (!preferences.autoCapEnabled || state.isPasswordField) {
+            if (state.shiftState != ShiftState.OFF) {
+                _uiState.update { it.copy(shiftState = ShiftState.OFF) }
+            }
+            return
+        }
+
+        val info = currentEditorInfo
+        val inputType = info?.inputType ?: InputType.TYPE_CLASS_TEXT
+        val capMode = imeConnection.getCursorCapsMode(inputType)
+
+        // Fallback sentence-end check in case host app doesn't compute cursor caps mode
+        val shouldCapFromText = if (capMode == 0 && (inputType and InputType.TYPE_TEXT_FLAG_CAP_SENTENCES) != 0) {
+            val before = imeConnection.getTextBeforeCursor(4, 0)?.toString()
+            before.isNullOrEmpty() || before.endsWith(". ") || before.endsWith("! ") || before.endsWith("? ") || before.endsWith("\n")
+        } else {
+            false
+        }
+
+        val shouldCap = capMode != 0 || shouldCapFromText
+        _uiState.update {
+            it.copy(shiftState = if (shouldCap) ShiftState.ON_SINGLE else ShiftState.OFF)
+        }
+    }
+
+    private fun resolveImeAction(info: EditorInfo?): ImeActionType {
+        if (info == null) return ImeActionType.ENTER
+        val isMultiline = (info.inputType and InputType.TYPE_TEXT_FLAG_MULTI_LINE) != 0
+        val noEnterAction = (info.imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0
+        if (isMultiline || noEnterAction) return ImeActionType.ENTER
+
+        return when (info.imeOptions and EditorInfo.IME_MASK_ACTION) {
+            EditorInfo.IME_ACTION_GO -> ImeActionType.GO
+            EditorInfo.IME_ACTION_SEARCH -> ImeActionType.SEARCH
+            EditorInfo.IME_ACTION_SEND -> ImeActionType.SEND
+            EditorInfo.IME_ACTION_NEXT -> ImeActionType.NEXT
+            EditorInfo.IME_ACTION_DONE -> ImeActionType.DONE
+            else -> ImeActionType.ENTER
+        }
+    }
+}

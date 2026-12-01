@@ -1,0 +1,620 @@
+package com.example.ime.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Backspace
+import androidx.compose.material.icons.automirrored.filled.KeyboardReturn
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.EmojiEmotions
+import androidx.compose.material.icons.filled.KeyboardCapslock
+import androidx.compose.material.icons.filled.KeyboardTab
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.R
+import com.example.data.KeyboardPreferences
+import com.example.dictionary.SuggestionItem
+import com.example.ime.KeyboardUiState
+import com.example.ime.model.ImeActionType
+import com.example.ime.model.KeySpec
+import com.example.ime.model.KeyboardLayouts
+import com.example.ime.model.KeyboardPage
+import com.example.ime.model.ShiftState
+import com.example.ime.model.SpecialKeyType
+import com.example.ui.theme.InterFontFamily
+import com.example.ui.theme.LocalLunaKeyboardColors
+import com.example.ui.theme.PlusJakartaSansFamily
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+@Composable
+fun LunaKeyboardView(
+    uiState: KeyboardUiState,
+    preferences: KeyboardPreferences,
+    onCharTyped: (String) -> Unit,
+    onSpacePressed: () -> Unit,
+    onBackspacePressed: (Boolean) -> Unit,
+    onShiftPressed: () -> Unit,
+    onEnterPressed: () -> Unit,
+    onSuggestionSelected: (SuggestionItem) -> Unit,
+    onPageSelected: (KeyboardPage) -> Unit,
+    onEmojiSelected: (String) -> Unit,
+    onGlobePressed: () -> Unit,
+    onSettingsPressed: () -> Unit,
+    onTapHaptic: () -> Unit,
+    onLongPressHaptic: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalLunaKeyboardColors.current
+    var rootCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var rootWidthPx by remember { mutableIntStateOf(0) }
+    var activeKeyPopup by remember { mutableStateOf<ActiveKeyPopup?>(null) }
+    var longPressPopup by remember { mutableStateOf<LongPressPopupState?>(null) }
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(colors.deckBackground)
+            .navigationBarsPadding()
+            .onGloballyPositioned { rootCoordinates = it }
+            .onSizeChanged { rootWidthPx = it.width },
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            SuggestionAndToolbarStrip(
+                uiState = uiState,
+                onSuggestionSelected = {
+                    onTapHaptic()
+                    onSuggestionSelected(it)
+                },
+                onToggleEmoji = {
+                    onTapHaptic()
+                    val nextPage = if (uiState.currentPage == KeyboardPage.EMOJI) {
+                        KeyboardPage.QWERTY
+                    } else {
+                        KeyboardPage.EMOJI
+                    }
+                    onPageSelected(nextPage)
+                },
+                onOpenSettings = {
+                    onTapHaptic()
+                    onSettingsPressed()
+                },
+            )
+
+            HorizontalDivider(thickness = 0.5.dp, color = colors.divider)
+
+            if (uiState.currentPage == KeyboardPage.EMOJI) {
+                EmojiPickerPanel(
+                    recentEmojis = uiState.recentEmojis,
+                    onEmojiSelected = onEmojiSelected,
+                    onBackspace = onBackspacePressed,
+                    onReturnToAbc = { onPageSelected(KeyboardPage.QWERTY) },
+                    onTapFeedback = onTapHaptic,
+                )
+            } else {
+                val rows = remember(
+                    uiState.currentPage,
+                    preferences.showNumberRow,
+                    uiState.showGlobeKey,
+                ) {
+                    when (uiState.currentPage) {
+                        KeyboardPage.QWERTY -> KeyboardLayouts.qwertyRows(
+                            showNumberRow = preferences.showNumberRow,
+                            showGlobeKey = uiState.showGlobeKey,
+                        )
+                        KeyboardPage.SYMBOLS_PRIMARY -> KeyboardLayouts.symbolsPrimaryRows
+                        KeyboardPage.SYMBOLS_SECONDARY -> KeyboardLayouts.symbolsSecondaryRows
+                        KeyboardPage.EMOJI -> emptyList()
+                    }
+                }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp),
+                ) {
+                    rows.forEachIndexed { rowIndex, rowKeys ->
+                        val isCompactRow2 = uiState.currentPage == KeyboardPage.QWERTY &&
+                            ((preferences.showNumberRow && rowIndex == 2) ||
+                                (!preferences.showNumberRow && rowIndex == 1))
+                        val isNumberRow = (uiState.currentPage == KeyboardPage.QWERTY &&
+                            preferences.showNumberRow && rowIndex == 0) ||
+                            (uiState.currentPage == KeyboardPage.SYMBOLS_PRIMARY && rowIndex == 0)
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = if (isCompactRow2) 16.dp else 0.dp),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            rowKeys.forEach { keySpec ->
+                                KeyButton(
+                                    keySpec = keySpec,
+                                    shiftState = uiState.shiftState,
+                                    imeAction = uiState.imeAction,
+                                    isNumberRow = isNumberRow,
+                                    keyPopupEnabled = preferences.keyPopupEnabled,
+                                    rootCoordinatesProvider = { rootCoordinates },
+                                    onShowPreview = { activeKeyPopup = it },
+                                    onShowLongPress = { longPressPopup = it },
+                                    onTapHaptic = onTapHaptic,
+                                    onLongPressHaptic = onLongPressHaptic,
+                                    onCharCommitted = onCharTyped,
+                                    onSpacePressed = onSpacePressed,
+                                    onBackspacePressed = onBackspacePressed,
+                                    onShiftPressed = onShiftPressed,
+                                    onEnterPressed = onEnterPressed,
+                                    onPageSelected = onPageSelected,
+                                    onGlobePressed = onGlobePressed,
+                                    modifier = Modifier.weight(keySpec.weight),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Floating overlays rendered above keys
+        KeyPreviewPopupOverlay(
+            popup = if (longPressPopup == null) activeKeyPopup else null,
+            rootWidthPx = rootWidthPx,
+        )
+        LongPressPopupOverlay(
+            popup = longPressPopup,
+            rootWidthPx = rootWidthPx,
+        )
+    }
+}
+
+@Composable
+private fun SuggestionAndToolbarStrip(
+    uiState: KeyboardUiState,
+    onSuggestionSelected: (SuggestionItem) -> Unit,
+    onToggleEmoji: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    val colors = LocalLunaKeyboardColors.current
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(44.dp)
+            .background(colors.suggestionStripBackground)
+            .padding(horizontal = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(
+            onClick = onToggleEmoji,
+            modifier = Modifier
+                .size(40.dp)
+                .testTag("strip_emoji_button"),
+        ) {
+            Icon(
+                imageVector = Icons.Filled.EmojiEmotions,
+                contentDescription = stringResource(R.string.cd_emoji),
+                tint = if (uiState.currentPage == KeyboardPage.EMOJI) {
+                    colors.accentKeyBackground
+                } else {
+                    colors.modifierKeyText
+                },
+                modifier = Modifier.size(20.dp),
+            )
+        }
+
+        if (uiState.isPasswordField) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "Password mode • Suggestions paused",
+                    color = colors.keyHintText,
+                    fontFamily = InterFontFamily,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        } else {
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                uiState.suggestions.take(3).forEachIndexed { index, item ->
+                    val display = if (item.isRawKeep) "\"${item.text}\"" else item.text
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(32.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(
+                                if (item.isAutoCorrect) {
+                                    colors.suggestionAutoCorrectBackground
+                                } else {
+                                    colors.suggestionPillBackground
+                                }
+                            )
+                            .clickable { onSuggestionSelected(item) }
+                            .padding(horizontal = 6.dp)
+                            .testTag("suggestion_pill_$index"),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = display,
+                            color = colors.suggestionText,
+                            fontFamily = PlusJakartaSansFamily,
+                            fontWeight = if (item.isAutoCorrect) FontWeight.Bold else FontWeight.Medium,
+                            fontSize = 14.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
+
+        IconButton(
+            onClick = onOpenSettings,
+            modifier = Modifier
+                .size(40.dp)
+                .testTag("strip_settings_button"),
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Settings,
+                contentDescription = stringResource(R.string.cd_settings),
+                tint = colors.modifierKeyText,
+                modifier = Modifier.size(19.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun KeyButton(
+    keySpec: KeySpec,
+    shiftState: ShiftState,
+    imeAction: ImeActionType,
+    isNumberRow: Boolean,
+    keyPopupEnabled: Boolean,
+    rootCoordinatesProvider: () -> LayoutCoordinates?,
+    onShowPreview: (ActiveKeyPopup?) -> Unit,
+    onShowLongPress: (LongPressPopupState?) -> Unit,
+    onTapHaptic: () -> Unit,
+    onLongPressHaptic: () -> Unit,
+    onCharCommitted: (String) -> Unit,
+    onSpacePressed: () -> Unit,
+    onBackspacePressed: (Boolean) -> Unit,
+    onShiftPressed: () -> Unit,
+    onEnterPressed: () -> Unit,
+    onPageSelected: (KeyboardPage) -> Unit,
+    onGlobePressed: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalLunaKeyboardColors.current
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+
+    var isPressed by remember { mutableStateOf(false) }
+    var keyCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+
+    val displayLabel = when (keySpec) {
+        is KeySpec.CharKey -> if (shiftState != ShiftState.OFF) keySpec.shiftLabel else keySpec.primary
+        is KeySpec.ActionKey -> keySpec.label
+    }
+
+    val currentKeySpec by rememberUpdatedState(keySpec)
+    val currentDisplayLabel by rememberUpdatedState(displayLabel)
+    val currentPopupEnabled by rememberUpdatedState(keyPopupEnabled)
+    val currentTapHaptic by rememberUpdatedState(onTapHaptic)
+    val currentLongPressHaptic by rememberUpdatedState(onLongPressHaptic)
+    val currentOnCharCommitted by rememberUpdatedState(onCharCommitted)
+    val currentOnSpacePressed by rememberUpdatedState(onSpacePressed)
+    val currentOnBackspacePressed by rememberUpdatedState(onBackspacePressed)
+    val currentOnShiftPressed by rememberUpdatedState(onShiftPressed)
+    val currentOnEnterPressed by rememberUpdatedState(onEnterPressed)
+    val currentOnPageSelected by rememberUpdatedState(onPageSelected)
+    val currentOnGlobePressed by rememberUpdatedState(onGlobePressed)
+
+    val isAction = keySpec is KeySpec.ActionKey
+    val isAccent = keySpec is KeySpec.ActionKey && keySpec.type == SpecialKeyType.ENTER
+    val isShiftActive = keySpec is KeySpec.ActionKey &&
+        keySpec.type == SpecialKeyType.SHIFT &&
+        shiftState != ShiftState.OFF
+
+    val backgroundColor = when {
+        isAccent && isPressed -> colors.accentKeyPressedBackground
+        isAccent -> colors.accentKeyBackground
+        isShiftActive -> colors.accentKeyBackground
+        isAction && keySpec.type == SpecialKeyType.SPACE && isPressed -> colors.keyPressedBackground
+        isAction && keySpec.type == SpecialKeyType.SPACE -> colors.keyBackground
+        isAction && isPressed -> colors.modifierKeyPressedBackground
+        isAction -> colors.modifierKeyBackground
+        isPressed -> colors.keyPressedBackground
+        else -> colors.keyBackground
+    }
+
+    val keyHeight = if (isNumberRow) 40.dp else 48.dp
+    val cellWidthPx = with(density) { 40.dp.toPx() }
+
+    Box(
+        modifier = modifier
+            .height(keyHeight)
+            .shadow(
+                elevation = if (isPressed) 0.dp else 1.5.dp,
+                shape = RoundedCornerShape(8.dp),
+                ambientColor = colors.keyShadow,
+                spotColor = colors.keyShadow,
+            )
+            .clip(RoundedCornerShape(8.dp))
+            .background(backgroundColor)
+            .onGloballyPositioned { keyCoordinates = it }
+            .pointerInput(keySpec.let { if (it is KeySpec.CharKey) it.id else (it as KeySpec.ActionKey).id }) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    isPressed = true
+                    currentTapHaptic()
+
+                    val boundsInRoot = computeBoundsInRoot(keyCoordinates, rootCoordinatesProvider())
+                    val spec = currentKeySpec
+
+                    if (spec is KeySpec.CharKey && currentPopupEnabled && boundsInRoot != null) {
+                        onShowPreview(ActiveKeyPopup(currentDisplayLabel, boundsInRoot))
+                    }
+
+                    var longPressTriggered = false
+                    var selectedLongPressIdx = 0
+                    val longPressOptions = if (spec is KeySpec.CharKey) spec.longPressChars else emptyList()
+
+                    val timerJob = scope.launch {
+                        if (spec is KeySpec.ActionKey && spec.type == SpecialKeyType.BACKSPACE) {
+                            currentOnBackspacePressed(false)
+                            delay(380L)
+                            while (true) {
+                                currentOnBackspacePressed(true)
+                                delay(55L)
+                            }
+                        } else if (spec is KeySpec.CharKey && longPressOptions.isNotEmpty()) {
+                            delay(360L)
+                            if (boundsInRoot != null) {
+                                longPressTriggered = true
+                                currentLongPressHaptic()
+                                onShowPreview(null)
+                                onShowLongPress(
+                                    LongPressPopupState(
+                                        options = longPressOptions,
+                                        selectedIndex = 0,
+                                        keyBoundsInRoot = boundsInRoot,
+                                    )
+                                )
+                            }
+                        }
+                    }
+
+                    if (spec is KeySpec.ActionKey && spec.type == SpecialKeyType.BACKSPACE) {
+                        waitForUpOrCancellation()
+                        timerJob.cancel()
+                        isPressed = false
+                    } else {
+                        var releasedCleanly = false
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Main)
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) {
+                                releasedCleanly = true
+                                break
+                            }
+                            if (longPressTriggered && longPressOptions.isNotEmpty()) {
+                                val deltaX = change.position.x - down.position.x
+                                val stepOffset = (deltaX / cellWidthPx).toInt()
+                                val nextIdx = stepOffset.coerceIn(0, longPressOptions.lastIndex)
+                                if (nextIdx != selectedLongPressIdx && boundsInRoot != null) {
+                                    selectedLongPressIdx = nextIdx
+                                    onShowLongPress(
+                                        LongPressPopupState(
+                                            options = longPressOptions,
+                                            selectedIndex = selectedLongPressIdx,
+                                            keyBoundsInRoot = boundsInRoot,
+                                        )
+                                    )
+                                }
+                            }
+                        }
+                        timerJob.cancel()
+                        isPressed = false
+                        onShowPreview(null)
+                        onShowLongPress(null)
+
+                        if (releasedCleanly) {
+                            if (longPressTriggered && longPressOptions.isNotEmpty()) {
+                                currentOnCharCommitted(longPressOptions[selectedLongPressIdx])
+                            } else {
+                                when (spec) {
+                                    is KeySpec.CharKey -> currentOnCharCommitted(currentDisplayLabel)
+                                    is KeySpec.ActionKey -> when (spec.type) {
+                                        SpecialKeyType.SHIFT -> currentOnShiftPressed()
+                                        SpecialKeyType.BACKSPACE -> Unit
+                                        SpecialKeyType.SYMBOLS_PRIMARY -> currentOnPageSelected(KeyboardPage.SYMBOLS_PRIMARY)
+                                        SpecialKeyType.SYMBOLS_SECONDARY -> currentOnPageSelected(KeyboardPage.SYMBOLS_SECONDARY)
+                                        SpecialKeyType.ABC -> currentOnPageSelected(KeyboardPage.QWERTY)
+                                        SpecialKeyType.EMOJI -> currentOnPageSelected(KeyboardPage.EMOJI)
+                                        SpecialKeyType.GLOBE -> currentOnGlobePressed()
+                                        SpecialKeyType.SPACE -> currentOnSpacePressed()
+                                        SpecialKeyType.ENTER -> currentOnEnterPressed()
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            .testTag(
+                when (keySpec) {
+                    is KeySpec.CharKey -> "key_${keySpec.id}"
+                    is KeySpec.ActionKey -> "key_${keySpec.id}"
+                }
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        when (keySpec) {
+            is KeySpec.CharKey -> {
+                if (!keySpec.hint.isNullOrEmpty()) {
+                    Text(
+                        text = keySpec.hint,
+                        color = colors.keyHintText,
+                        fontFamily = InterFontFamily,
+                        fontSize = 9.sp,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(top = 3.dp, end = 4.dp),
+                    )
+                }
+                Text(
+                    text = displayLabel,
+                    color = colors.keyText,
+                    fontFamily = PlusJakartaSansFamily,
+                    fontWeight = if (isNumberRow) FontWeight.Medium else FontWeight.Normal,
+                    fontSize = if (isNumberRow) 17.sp else 20.sp,
+                )
+            }
+            is KeySpec.ActionKey -> {
+                when (keySpec.type) {
+                    SpecialKeyType.SHIFT -> Icon(
+                        imageVector = if (shiftState == ShiftState.CAPS_LOCK) {
+                            Icons.Filled.KeyboardCapslock
+                        } else {
+                            Icons.Filled.ArrowUpward
+                        },
+                        contentDescription = stringResource(R.string.cd_shift),
+                        tint = if (isShiftActive) colors.accentKeyText else colors.modifierKeyText,
+                        modifier = Modifier.size(21.dp),
+                    )
+                    SpecialKeyType.BACKSPACE -> Icon(
+                        imageVector = Icons.AutoMirrored.Filled.Backspace,
+                        contentDescription = stringResource(R.string.cd_backspace),
+                        tint = colors.modifierKeyText,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    SpecialKeyType.EMOJI -> Icon(
+                        imageVector = Icons.Filled.EmojiEmotions,
+                        contentDescription = stringResource(R.string.cd_emoji),
+                        tint = colors.modifierKeyText,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    SpecialKeyType.GLOBE -> Icon(
+                        imageVector = Icons.Filled.Language,
+                        contentDescription = stringResource(R.string.cd_globe),
+                        tint = colors.modifierKeyText,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    SpecialKeyType.SPACE -> Text(
+                        text = "Luna • EN",
+                        color = colors.spacebarLabel,
+                        fontFamily = InterFontFamily,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 12.sp,
+                    )
+                    SpecialKeyType.ENTER -> {
+                        val actionIcon = when (imeAction) {
+                            ImeActionType.SEARCH -> Icons.Filled.Search
+                            ImeActionType.SEND -> Icons.AutoMirrored.Filled.Send
+                            ImeActionType.NEXT -> Icons.Filled.KeyboardTab
+                            ImeActionType.DONE -> Icons.Filled.Check
+                            ImeActionType.GO, ImeActionType.ENTER -> Icons.AutoMirrored.Filled.KeyboardReturn
+                        }
+                        Icon(
+                            imageVector = actionIcon,
+                            contentDescription = stringResource(R.string.cd_enter),
+                            tint = colors.accentKeyText,
+                            modifier = Modifier.size(21.dp),
+                        )
+                    }
+                    SpecialKeyType.SYMBOLS_PRIMARY,
+                    SpecialKeyType.SYMBOLS_SECONDARY,
+                    SpecialKeyType.ABC -> Text(
+                        text = keySpec.label,
+                        color = colors.modifierKeyText,
+                        fontFamily = PlusJakartaSansFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 14.sp,
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun computeBoundsInRoot(
+    keyCoordinates: LayoutCoordinates?,
+    rootCoordinates: LayoutCoordinates?,
+): Rect? {
+    if (keyCoordinates == null || rootCoordinates == null || !keyCoordinates.isAttached || !rootCoordinates.isAttached) {
+        return null
+    }
+    val topLeft = rootCoordinates.localPositionOf(keyCoordinates, Offset.Zero)
+    val size = keyCoordinates.size
+    return Rect(
+        left = topLeft.x,
+        top = topLeft.y,
+        right = topLeft.x + size.width,
+        bottom = topLeft.y + size.height,
+    )
+}

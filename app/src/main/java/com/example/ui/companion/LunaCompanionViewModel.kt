@@ -1,0 +1,103 @@
+package com.example.ui.companion
+
+import android.app.Application
+import android.content.Context
+import android.provider.Settings
+import android.view.inputmethod.InputMethodManager
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.data.KeyboardPreferences
+import com.example.data.LunaSettingsRepository
+import com.example.data.LunaThemeMode
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+data class ImeActivationStatus(
+    val isEnabled: Boolean = false,
+    val isSelectedAsDefault: Boolean = false,
+)
+
+class LunaCompanionViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val repository = LunaSettingsRepository(application.applicationContext)
+
+    val preferences: StateFlow<KeyboardPreferences> = repository.preferencesFlow.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = KeyboardPreferences(),
+    )
+
+    private val _imeStatus = MutableStateFlow(ImeActivationStatus())
+    val imeStatus: StateFlow<ImeActivationStatus> = _imeStatus.asStateFlow()
+
+    private val _sandboxText = MutableStateFlow("")
+    val sandboxText: StateFlow<String> = _sandboxText.asStateFlow()
+
+    init {
+        refreshImeStatus()
+    }
+
+    fun refreshImeStatus() {
+        val context = getApplication<Application>().applicationContext
+        val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+        val pkg = context.packageName
+
+        val isEnabled = runCatching {
+            imm?.enabledInputMethodList?.any { it.packageName == pkg } ?: false
+        }.getOrDefault(false)
+
+        val defaultIme = runCatching {
+            Settings.Secure.getString(context.contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)
+        }.getOrNull()
+        val isSelected = defaultIme?.startsWith("$pkg/") == true
+
+        _imeStatus.value = ImeActivationStatus(
+            isEnabled = isEnabled,
+            isSelectedAsDefault = isSelected,
+        )
+    }
+
+    fun updateSandboxText(text: String) {
+        _sandboxText.value = text
+    }
+
+    fun clearSandboxText() {
+        _sandboxText.value = ""
+    }
+
+    fun setThemeMode(mode: LunaThemeMode) = viewModelScope.launch {
+        repository.setThemeMode(mode)
+    }
+
+    fun setShowNumberRow(enabled: Boolean) = viewModelScope.launch {
+        repository.setShowNumberRow(enabled)
+    }
+
+    fun setHapticEnabled(enabled: Boolean) = viewModelScope.launch {
+        repository.setHapticEnabled(enabled)
+    }
+
+    fun setHapticStrengthMs(strengthMs: Int) = viewModelScope.launch {
+        repository.setHapticStrengthMs(strengthMs)
+    }
+
+    fun setKeyPopupEnabled(enabled: Boolean) = viewModelScope.launch {
+        repository.setKeyPopupEnabled(enabled)
+    }
+
+    fun setAutoCorrectEnabled(enabled: Boolean) = viewModelScope.launch {
+        repository.setAutoCorrectEnabled(enabled)
+    }
+
+    fun setAutoCapEnabled(enabled: Boolean) = viewModelScope.launch {
+        repository.setAutoCapEnabled(enabled)
+    }
+
+    fun setDoubleSpacePeriod(enabled: Boolean) = viewModelScope.launch {
+        repository.setDoubleSpacePeriod(enabled)
+    }
+}

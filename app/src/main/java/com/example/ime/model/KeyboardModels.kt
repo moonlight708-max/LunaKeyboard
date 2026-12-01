@@ -1,0 +1,55 @@
+package com.example.ime.model
+
+enum class KeyboardPage {
+    QWERTY,
+    SYMBOLS_PRIMARY,
+    SYMBOLS_SECONDARY,
+    EMOJI,
+}
+
+enum class ShiftState {
+    OFF,
+    ON_SINGLE,
+    CAPS_LOCK,
+}
+
+enum class ImeActionType {
+    ENTER,
+    GO,
+    SEARCH,
+    SEND,
+    NEXT,
+    DONE,
+}
+
+enum class SpecialKeyType {
+    SHIFT,
+    BACKSPACE,
+    SYMBOLS_PRIMARY,
+    SYMBOLS_SECONDARY,
+    ABC,
+    EMOJI,
+    GLOBE,
+    SPACE,
+    ENTER,
+}
+
+sealed interface KeySpec {
+    val weight: Float
+
+    data class CharKey(
+        val id: String,
+        val primary: String,
+        val shiftLabel: String = primary.uppercase(),
+        val hint: String? = null,
+        val longPressChars: List<String> = emptyList(),
+        override val weight: Float = 1f,
+    ) : KeySpec
+
+    data class ActionKey(
+        val id: String,
+        val type: SpecialKeyType,
+        val label: String = "",
+        override val weight: Float = 1.5f,
+    ) : KeySpec
+}

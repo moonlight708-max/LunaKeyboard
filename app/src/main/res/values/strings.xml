@@ -1,0 +1,29 @@
+<resources>
+    <string name="app_name">Luna Keyboard</string>
+    <string name="ime_name">Luna Keyboard</string>
+    <string name="subtype_en_us">English (US)</string>
+    <string name="app_subtitle">English Keyboard • v1.0.0</string>
+    <string name="setup_card_title">Set Up Luna Keyboard</string>
+    <string name="setup_step_1_title">1. Enable in System Settings</string>
+    <string name="setup_step_1_desc">Allow Luna Keyboard under Language &amp; Input settings.</string>
+    <string name="setup_step_1_action">Open Settings</string>
+    <string name="setup_step_1_done">Enabled</string>
+    <string name="setup_step_2_title">2. Choose Active Keyboard</string>
+    <string name="setup_step_2_desc">Switch your phone\'s active input method to Luna Keyboard.</string>
+    <string name="setup_step_2_action">Switch Keyboard</string>
+    <string name="setup_step_2_done">Active</string>
+    <string name="status_ready">Active &amp; Ready</string>
+    <string name="status_enabled_only">Enabled — Select to Activate</string>
+    <string name="status_not_enabled">Setup Required</string>
+    <string name="sandbox_title">Test Typing</string>
+    <string name="sandbox_placeholder">Tap here to test Luna Keyboard, suggestions, numbers, and emojis…</string>
+    <string name="sandbox_clear">Clear text</string>
+    <string name="settings_title">Keyboard Preferences</string>
+    <string name="cd_app_icon">Luna Keyboard icon</string>
+    <string name="cd_shift">Shift</string>
+    <string name="cd_backspace">Backspace</string>
+    <string name="cd_emoji">Emoji picker</string>
+    <string name="cd_globe">Switch keyboard</string>
+    <string name="cd_settings">Keyboard settings</string>
+    <string name="cd_enter">Action key</string>
+</resources>
