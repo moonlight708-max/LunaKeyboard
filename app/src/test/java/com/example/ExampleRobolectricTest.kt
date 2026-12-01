@@ -96,11 +96,15 @@ class ExampleRobolectricTest {
         }
 
         composeTestRule.waitForIdle()
-        composeTestRule.mainClock.advanceTimeBy(400L)
-        composeTestRule.onNodeWithTag("enable_keyboard_button").performScrollTo().assertIsDisplayed()
+        composeTestRule.mainClock.advanceTimeBy(300L)
+        composeTestRule.onNodeWithTag("enable_keyboard_button").performScrollTo()
+        composeTestRule.mainClock.advanceTimeBy(200L)
+        composeTestRule.onNodeWithTag("enable_keyboard_button").assertIsDisplayed()
         composeTestRule.onNodeWithTag("nav_studio").performClick()
-        composeTestRule.mainClock.advanceTimeBy(400L)
-        composeTestRule.onNodeWithTag("theme_dark").performScrollTo().assertIsDisplayed().performClick()
+        composeTestRule.mainClock.advanceTimeBy(350L)
+        composeTestRule.onNodeWithTag("theme_dark").performScrollTo()
+        composeTestRule.mainClock.advanceTimeBy(300L)
+        composeTestRule.onNodeWithTag("theme_dark").assertIsDisplayed().performClick()
         composeTestRule.mainClock.advanceTimeBy(200L)
         assertEquals(LunaThemeMode.DARK, selectedTheme)
     }

@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.unit.dp
 import com.example.data.LunaThemeMode
 import kotlin.math.PI
@@ -39,6 +40,61 @@ private data class PetalSeed(
     val color: Color,
 )
 
+private object BackdropBrushes {
+    val AuroraSky = Brush.verticalGradient(
+        colors = listOf(Color(0xFF060E1B), Color(0xFF0A192B), Color(0xFF07111F))
+    )
+    val AuroraCurtain1 = Brush.verticalGradient(
+        colors = listOf(
+            Color(0x552DD4BF),
+            Color(0x4438BDF8),
+            Color(0x4D818CF8),
+            Color(0x1107111F),
+        )
+    )
+    val AuroraCurtain2 = Brush.verticalGradient(
+        colors = listOf(Color(0x4A34D399), Color(0x2814B8A6), Color.Transparent)
+    )
+
+    val NebulaSky = Brush.verticalGradient(
+        colors = listOf(Color(0xFF0A0618), Color(0xFF160B2E), Color(0xFF0D081F))
+    )
+    val NebulaOrb1 = Brush.radialGradient(
+        colors = listOf(Color(0x709333EA), Color(0x286366F1), Color.Transparent),
+        center = Offset.Zero,
+        radius = 200f,
+    )
+    val NebulaOrb2 = Brush.radialGradient(
+        colors = listOf(Color(0x66EC4899), Color(0x22A855F7), Color.Transparent),
+        center = Offset.Zero,
+        radius = 200f,
+    )
+    val NebulaOrb3 = Brush.radialGradient(
+        colors = listOf(Color(0x4D38BDF8), Color.Transparent),
+        center = Offset.Zero,
+        radius = 200f,
+    )
+
+    val OceanSky = Brush.verticalGradient(
+        colors = listOf(Color(0xFF04101B), Color(0xFF082032), Color(0xFF051320))
+    )
+    val OceanWave1 = Brush.verticalGradient(
+        colors = listOf(Color(0x580EA5E9), Color(0x260284C7), Color.Transparent)
+    )
+    val OceanWave2 = Brush.verticalGradient(
+        colors = listOf(Color(0x4D2DD4BF), Color(0x1E0EA5E9), Color.Transparent)
+    )
+
+    val SakuraSky = Brush.verticalGradient(
+        colors = listOf(Color(0xFF170A16), Color(0xFF281124), Color(0xFF1A0B18))
+    )
+    val SakuraGlow = Brush.radialGradient(
+        colors = listOf(Color(0x4DF472B6), Color(0x18EC4899), Color.Transparent),
+        center = Offset.Zero,
+        radius = 200f,
+    )
+}
+
 private val StarSeeds = listOf(
     StarSeed(0.08f, 0.16f, 1.3f, 0.2f, 1.8f),
     StarSeed(0.18f, 0.42f, 1.0f, 1.4f, 2.3f),
@@ -55,18 +111,18 @@ private val StarSeeds = listOf(
 )
 
 private val SakuraPetals = listOf(
-    PetalSeed(0.07f, 0.10f, 0.11f, 18f, 5.2f, 38f, Color(0xFFFBCFE8)),
-    PetalSeed(0.15f, 0.48f, 0.14f, 24f, 4.4f, -44f, Color(0xFFF9A8D4)),
-    PetalSeed(0.23f, 0.82f, 0.09f, 16f, 5.8f, 30f, Color(0xFFFDA4AF)),
-    PetalSeed(0.32f, 0.26f, 0.13f, 22f, 4.8f, 52f, Color(0xFFFBCFE8)),
-    PetalSeed(0.42f, 0.65f, 0.12f, 20f, 5.0f, -35f, Color(0xFFF472B6)),
-    PetalSeed(0.51f, 0.04f, 0.15f, 25f, 4.2f, 46f, Color(0xFFFDA4AF)),
-    PetalSeed(0.60f, 0.41f, 0.10f, 19f, 5.6f, -40f, Color(0xFFFBCFE8)),
-    PetalSeed(0.69f, 0.79f, 0.13f, 21f, 4.6f, 34f, Color(0xFFF9A8D4)),
-    PetalSeed(0.78f, 0.18f, 0.11f, 17f, 5.4f, -48f, Color(0xFFFDA4AF)),
-    PetalSeed(0.87f, 0.54f, 0.14f, 23f, 4.5f, 41f, Color(0xFFFBCFE8)),
-    PetalSeed(0.94f, 0.90f, 0.10f, 15f, 5.1f, -32f, Color(0xFFF9A8D4)),
-    PetalSeed(0.36f, 0.92f, 0.12f, 18f, 4.3f, 28f, Color(0xFFF472B6)),
+    PetalSeed(0.07f, 0.10f, 0.11f, 18f, 5.2f, 38f, Color(0xC7FBCFE8)),
+    PetalSeed(0.15f, 0.48f, 0.14f, 24f, 4.4f, -44f, Color(0xC7F9A8D4)),
+    PetalSeed(0.23f, 0.82f, 0.09f, 16f, 5.8f, 30f, Color(0xC7FDA4AF)),
+    PetalSeed(0.32f, 0.26f, 0.13f, 22f, 4.8f, 52f, Color(0xC7FBCFE8)),
+    PetalSeed(0.42f, 0.65f, 0.12f, 20f, 5.0f, -35f, Color(0xC7F472B6)),
+    PetalSeed(0.51f, 0.04f, 0.15f, 25f, 4.2f, 46f, Color(0xC7FDA4AF)),
+    PetalSeed(0.60f, 0.41f, 0.10f, 19f, 5.6f, -40f, Color(0xC7FBCFE8)),
+    PetalSeed(0.69f, 0.79f, 0.13f, 21f, 4.6f, 34f, Color(0xC7F9A8D4)),
+    PetalSeed(0.78f, 0.18f, 0.11f, 17f, 5.4f, -48f, Color(0xC7FDA4AF)),
+    PetalSeed(0.87f, 0.54f, 0.14f, 23f, 4.5f, 41f, Color(0xC7FBCFE8)),
+    PetalSeed(0.94f, 0.90f, 0.10f, 15f, 5.1f, -32f, Color(0xC7F9A8D4)),
+    PetalSeed(0.36f, 0.92f, 0.12f, 18f, 4.3f, 28f, Color(0xC7F472B6)),
 )
 
 @Composable
@@ -123,13 +179,10 @@ fun AnimatedThemeBackdrop(
 private fun DrawScope.drawAurora(t: Float, path1: Path, path2: Path) {
     val w = size.width
     val h = size.height
-    drawRect(
-        brush = Brush.verticalGradient(
-            colors = listOf(Color(0xFF060E1B), Color(0xFF0A192B), Color(0xFF07111F))
-        )
-    )
+    if (w <= 0f || h <= 0f) return
 
-    // Primary northern light curtain
+    drawRect(brush = BackdropBrushes.AuroraSky)
+
     path1.reset()
     val steps = 16
     path1.moveTo(0f, h)
@@ -144,21 +197,8 @@ private fun DrawScope.drawAurora(t: Float, path1: Path, path2: Path) {
     path1.lineTo(w, h)
     path1.close()
 
-    drawPath(
-        path = path1,
-        brush = Brush.linearGradient(
-            colors = listOf(
-                Color(0x552DD4BF),
-                Color(0x4438BDF8),
-                Color(0x4D818CF8),
-                Color(0x1107111F),
-            ),
-            start = Offset(w * (0.2f + 0.15f * sin(t * 0.4f)), 0f),
-            end = Offset(w * 0.8f, h),
-        ),
-    )
+    drawPath(path = path1, brush = BackdropBrushes.AuroraCurtain1)
 
-    // Secondary emerald-cyan ribbon
     path2.reset()
     path2.moveTo(0f, h)
     for (i in 0..steps) {
@@ -172,12 +212,7 @@ private fun DrawScope.drawAurora(t: Float, path1: Path, path2: Path) {
     path2.lineTo(w, h)
     path2.close()
 
-    drawPath(
-        path = path2,
-        brush = Brush.verticalGradient(
-            colors = listOf(Color(0x4A34D399), Color(0x2814B8A6), Color.Transparent),
-        ),
-    )
+    drawPath(path = path2, brush = BackdropBrushes.AuroraCurtain2)
 
     drawStars(t, alphaScale = 0.7f, tint = Color(0xFFCCFBF1))
 }
@@ -185,51 +220,27 @@ private fun DrawScope.drawAurora(t: Float, path1: Path, path2: Path) {
 private fun DrawScope.drawNebula(t: Float) {
     val w = size.width
     val h = size.height
-    drawRect(
-        brush = Brush.linearGradient(
-            colors = listOf(Color(0xFF0A0618), Color(0xFF160B2E), Color(0xFF0D081F)),
-        )
-    )
+    if (w <= 0f || h <= 0f) return
 
-    val orb1 = Offset(
-        x = w * (0.28f + 0.18f * cos(t * 0.55f)),
-        y = h * (0.38f + 0.18f * sin(t * 0.72f)),
-    )
-    val orb2 = Offset(
-        x = w * (0.72f + 0.16f * sin(t * 0.48f)),
-        y = h * (0.58f + 0.16f * cos(t * 0.62f)),
-    )
-    val orb3 = Offset(
-        x = w * (0.50f + 0.22f * sin(t * 0.35f + 1.2f)),
-        y = h * (0.28f + 0.14f * cos(t * 0.50f)),
-    )
+    drawRect(brush = BackdropBrushes.NebulaSky)
 
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(Color(0x709333EA), Color(0x286366F1), Color.Transparent),
-            center = orb1,
-            radius = w * 0.55f,
-        ),
+    drawScaledOrb(
+        brush = BackdropBrushes.NebulaOrb1,
+        cx = w * (0.28f + 0.18f * cos(t * 0.55f)),
+        cy = h * (0.38f + 0.18f * sin(t * 0.72f)),
         radius = w * 0.55f,
-        center = orb1,
     )
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(Color(0x66EC4899), Color(0x22A855F7), Color.Transparent),
-            center = orb2,
-            radius = w * 0.48f,
-        ),
+    drawScaledOrb(
+        brush = BackdropBrushes.NebulaOrb2,
+        cx = w * (0.72f + 0.16f * sin(t * 0.48f)),
+        cy = h * (0.58f + 0.16f * cos(t * 0.62f)),
         radius = w * 0.48f,
-        center = orb2,
     )
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(Color(0x4D38BDF8), Color.Transparent),
-            center = orb3,
-            radius = w * 0.38f,
-        ),
+    drawScaledOrb(
+        brush = BackdropBrushes.NebulaOrb3,
+        cx = w * (0.50f + 0.22f * sin(t * 0.35f + 1.2f)),
+        cy = h * (0.28f + 0.14f * cos(t * 0.50f)),
         radius = w * 0.38f,
-        center = orb3,
     )
 
     drawStars(t, alphaScale = 0.85f, tint = Color(0xFFE9D5FF))
@@ -238,11 +249,9 @@ private fun DrawScope.drawNebula(t: Float) {
 private fun DrawScope.drawOcean(t: Float, path1: Path, path2: Path) {
     val w = size.width
     val h = size.height
-    drawRect(
-        brush = Brush.verticalGradient(
-            colors = listOf(Color(0xFF04101B), Color(0xFF082032), Color(0xFF051320))
-        )
-    )
+    if (w <= 0f || h <= 0f) return
+
+    drawRect(brush = BackdropBrushes.OceanSky)
 
     val steps = 18
     path1.reset()
@@ -258,12 +267,7 @@ private fun DrawScope.drawOcean(t: Float, path1: Path, path2: Path) {
     path1.lineTo(w, h)
     path1.close()
 
-    drawPath(
-        path = path1,
-        brush = Brush.verticalGradient(
-            colors = listOf(Color(0x580EA5E9), Color(0x260284C7), Color.Transparent)
-        ),
-    )
+    drawPath(path = path1, brush = BackdropBrushes.OceanWave1)
 
     path2.reset()
     path2.moveTo(0f, h)
@@ -278,14 +282,8 @@ private fun DrawScope.drawOcean(t: Float, path1: Path, path2: Path) {
     path2.lineTo(w, h)
     path2.close()
 
-    drawPath(
-        path = path2,
-        brush = Brush.verticalGradient(
-            colors = listOf(Color(0x4D2DD4BF), Color(0x1E0EA5E9), Color.Transparent)
-        ),
-    )
+    drawPath(path = path2, brush = BackdropBrushes.OceanWave2)
 
-    // Rising bioluminescent bubbles/motes
     for (i in 0 until 8) {
         val seed = StarSeeds[i]
         val cycle = ((seed.yFrac - t * (0.08f + seed.speed * 0.02f)) % 1f + 1f) % 1f
@@ -302,25 +300,17 @@ private fun DrawScope.drawOcean(t: Float, path1: Path, path2: Path) {
 private fun DrawScope.drawSakura(t: Float, petalPath: Path) {
     val w = size.width
     val h = size.height
-    drawRect(
-        brush = Brush.verticalGradient(
-            colors = listOf(Color(0xFF170A16), Color(0xFF281124), Color(0xFF1A0B18))
-        )
-    )
+    if (w <= 0f || h <= 0f) return
 
-    // Soft warm blossom bloom
-    val glowCenter = Offset(w * (0.82f + 0.06f * sin(t * 0.4f)), h * 0.25f)
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(Color(0x4DF472B6), Color(0x18EC4899), Color.Transparent),
-            center = glowCenter,
-            radius = w * 0.55f,
-        ),
+    drawRect(brush = BackdropBrushes.SakuraSky)
+
+    drawScaledOrb(
+        brush = BackdropBrushes.SakuraGlow,
+        cx = w * (0.82f + 0.06f * sin(t * 0.4f)),
+        cy = h * 0.25f,
         radius = w * 0.55f,
-        center = glowCenter,
     )
 
-    // Drifting sakura petals
     SakuraPetals.forEach { p ->
         val progressY = ((p.yOffset + t * p.speed) % 1.16f) - 0.08f
         val y = h * progressY
@@ -348,8 +338,27 @@ private fun DrawScope.drawSakura(t: Float, petalPath: Path) {
                 y - r,
             )
             petalPath.close()
-            drawPath(petalPath, color = p.color.copy(alpha = 0.78f))
+            drawPath(petalPath, color = p.color)
         }
+    }
+}
+
+private fun DrawScope.drawScaledOrb(
+    brush: Brush,
+    cx: Float,
+    cy: Float,
+    radius: Float,
+) {
+    val scaleFactor = (radius / 200f).coerceAtLeast(0.01f)
+    withTransform({
+        translate(left = cx, top = cy)
+        scale(scaleX = scaleFactor, scaleY = scaleFactor, pivot = Offset.Zero)
+    }) {
+        drawCircle(
+            brush = brush,
+            radius = 200f,
+            center = Offset.Zero,
+        )
     }
 }
 
@@ -374,12 +383,13 @@ fun DrawScope.drawRoundedKeyGlow(
 ) {
     if (alpha <= 0.01f) return
     drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(color.copy(alpha = alpha), Color.Transparent),
-            center = center,
-            radius = radius,
-        ),
+        color = color.copy(alpha = (alpha * 0.28f).coerceIn(0f, 1f)),
         radius = radius,
+        center = center,
+    )
+    drawCircle(
+        color = color.copy(alpha = (alpha * 0.52f).coerceIn(0f, 1f)),
+        radius = radius * 0.62f,
         center = center,
     )
 }

@@ -1,9 +1,8 @@
 package com.example.ime.ui
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -52,6 +51,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -67,6 +67,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -98,6 +99,8 @@ import com.example.ui.theme.drawRoundedKeyGlow
 import com.example.ui.theme.toCenter
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+private val KeyCornerShape = RoundedCornerShape(8.dp)
 
 @Composable
 fun LunaKeyboardView(
@@ -547,36 +550,40 @@ private fun KeyButton(
         keySpec.type == SpecialKeyType.SHIFT &&
         shiftState != ShiftState.OFF
 
-    val targetBackgroundColor = when {
-        isAccent && isPressed -> colors.accentKeyPressedBackground
+    val baseBackgroundColor = when {
         isAccent -> colors.accentKeyBackground
         isShiftActive -> colors.accentKeyBackground
-        isAction && keySpec.type == SpecialKeyType.SPACE && isPressed -> colors.keyPressedBackground
         isAction && keySpec.type == SpecialKeyType.SPACE -> colors.keyBackground
-        isAction && isPressed -> colors.modifierKeyPressedBackground
         isAction -> colors.modifierKeyBackground
-        isPressed -> colors.keyPressedBackground
         else -> colors.keyBackground
     }
+    val pressedBackgroundColor = when {
+        isAccent -> colors.accentKeyPressedBackground
+        isShiftActive -> colors.accentKeyPressedBackground
+        isAction && keySpec.type == SpecialKeyType.SPACE -> colors.keyPressedBackground
+        isAction -> colors.modifierKeyPressedBackground
+        else -> colors.keyPressedBackground
+    }
 
-    val animatedBgColor by animateColorAsState(
-        targetValue = targetBackgroundColor,
-        animationSpec = tween(durationMillis = if (isPressed) 35 else 120),
-        label = "key_bg",
-    )
-    val pressProgress by animateFloatAsState(
-        targetValue = if (isPressed) 1f else 0f,
-        animationSpec = spring(
-            dampingRatio = 0.58f,
-            stiffness = 1200f,
-        ),
-        label = "key_press_spring",
-    )
-    val glowAlpha by animateFloatAsState(
-        targetValue = if (isPressed) 0.42f else 0f,
-        animationSpec = tween(durationMillis = if (isPressed) 30 else 170),
-        label = "key_glow",
-    )
+    val pressAnim = remember { Animatable(0f) }
+    LaunchedEffect(isPressed) {
+        val target = if (isPressed) 1f else 0f
+        if (pressAnim.value == target) return@LaunchedEffect
+        if (isPressed) {
+            pressAnim.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 32),
+            )
+        } else {
+            pressAnim.animateTo(
+                targetValue = 0f,
+                animationSpec = spring(
+                    dampingRatio = 0.56f,
+                    stiffness = 1050f,
+                ),
+            )
+        }
+    }
 
     val keyHeight = if (isNumberRow) 40.dp else 48.dp
     val cellWidthPx = with(density) { 40.dp.toPx() }
@@ -586,26 +593,34 @@ private fun KeyButton(
         modifier = modifier
             .height(keyHeight)
             .graphicsLayer {
-                val p = pressProgress
-                scaleX = 1f - 0.07f * p
-                scaleY = 1f - 0.085f * p
+                val p = pressAnim.value
+                scaleX = 1f - 0.068f * p
+                scaleY = 1f - 0.082f * p
                 translationY = p * pressDepthPx
             }
             .shadow(
-                elevation = if (isPressed) 0.dp else 1.5.dp,
-                shape = RoundedCornerShape(8.dp),
+                elevation = 1.5.dp,
+                shape = KeyCornerShape,
                 ambientColor = colors.keyShadow,
                 spotColor = colors.keyShadow,
             )
-            .clip(RoundedCornerShape(8.dp))
-            .background(animatedBgColor)
+            .clip(KeyCornerShape)
             .drawBehind {
-                drawRoundedKeyGlow(
-                    center = size.toCenter(),
-                    radius = size.maxDimension * 0.72f,
-                    color = colors.glowAccent,
-                    alpha = glowAlpha,
-                )
+                val p = pressAnim.value.coerceIn(0f, 1f)
+                val bg = if (p <= 0.005f) {
+                    baseBackgroundColor
+                } else {
+                    lerp(baseBackgroundColor, pressedBackgroundColor, p)
+                }
+                drawRect(color = bg)
+                if (p > 0.01f) {
+                    drawRoundedKeyGlow(
+                        center = size.toCenter(),
+                        radius = size.maxDimension * 0.72f,
+                        color = colors.glowAccent,
+                        alpha = 0.42f * p,
+                    )
+                }
             }
             .onGloballyPositioned { keyCoordinates = it }
             .pointerInput(keySpec.let { if (it is KeySpec.CharKey) it.id else (it as KeySpec.ActionKey).id }) {

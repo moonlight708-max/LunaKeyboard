@@ -183,16 +183,16 @@ fun LunaCompanionScreen(
                             targetState = selectedTab,
                             transitionSpec = {
                                 val direction = if (targetState.ordinal >= initialState.ordinal) 1 else -1
-                                (fadeIn(animationSpec = tween(180)) +
+                                (fadeIn(animationSpec = tween(150)) +
                                     slideInHorizontally(
                                         animationSpec = spring(
-                                            dampingRatio = 0.85f,
-                                            stiffness = Spring.StiffnessMediumLow,
+                                            dampingRatio = 0.86f,
+                                            stiffness = Spring.StiffnessMedium,
                                         ),
                                         initialOffsetX = { width -> direction * (width / 10) },
-                                    )) togetherWith (fadeOut(animationSpec = tween(130)) +
+                                    )) togetherWith (fadeOut(animationSpec = tween(100)) +
                                     slideOutHorizontally(
-                                        animationSpec = tween(130),
+                                        animationSpec = tween(100),
                                         targetOffsetX = { width -> -direction * (width / 14) },
                                     ))
                             },
