@@ -9,12 +9,22 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.KeyboardPreferences
 import com.example.data.LunaSettingsRepository
 import com.example.data.LunaThemeMode
+import com.example.dictionary.EnglishDictionary
+import com.example.dictionary.SuggestionResult
+import com.example.ime.HapticHelper
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+
+enum class CompanionTab {
+    HOME,
+    STUDIO,
+    TYPING,
+}
 
 data class ImeActivationStatus(
     val isEnabled: Boolean = false,
@@ -24,6 +34,8 @@ data class ImeActivationStatus(
 class LunaCompanionViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = LunaSettingsRepository(application.applicationContext)
+    private val hapticHelper = HapticHelper(application.applicationContext)
+    val previewDictionary = EnglishDictionary()
 
     val preferences: StateFlow<KeyboardPreferences> = repository.preferencesFlow.stateIn(
         scope = viewModelScope,
@@ -31,14 +43,33 @@ class LunaCompanionViewModel(application: Application) : AndroidViewModel(applic
         initialValue = KeyboardPreferences(),
     )
 
+    private val _selectedTab = MutableStateFlow(CompanionTab.HOME)
+    val selectedTab: StateFlow<CompanionTab> = _selectedTab.asStateFlow()
+
     private val _imeStatus = MutableStateFlow(ImeActivationStatus())
     val imeStatus: StateFlow<ImeActivationStatus> = _imeStatus.asStateFlow()
 
     private val _sandboxText = MutableStateFlow("")
     val sandboxText: StateFlow<String> = _sandboxText.asStateFlow()
 
+    private val _dictionaryLoaded = MutableStateFlow(false)
+    val dictionaryLoaded: StateFlow<Boolean> = _dictionaryLoaded.asStateFlow()
+
     init {
         refreshImeStatus()
+        viewModelScope.launch(Dispatchers.IO) {
+            previewDictionary.loadFromResources(application.applicationContext)
+            _dictionaryLoaded.value = true
+        }
+        viewModelScope.launch {
+            preferences.collect { prefs ->
+                previewDictionary.syncCustomWords(prefs.customWords)
+            }
+        }
+    }
+
+    fun selectTab(tab: CompanionTab) {
+        _selectedTab.value = tab
     }
 
     fun refreshImeStatus() {
@@ -67,6 +98,15 @@ class LunaCompanionViewModel(application: Application) : AndroidViewModel(applic
 
     fun clearSandboxText() {
         _sandboxText.value = ""
+    }
+
+    fun inspectEnglishWord(word: String): SuggestionResult {
+        return previewDictionary.suggest(word, maxResults = 3)
+    }
+
+    fun testHapticTap() {
+        val prefs = preferences.value
+        hapticHelper.triggerKeyTap(view = null, enabled = true, strengthMs = prefs.hapticStrengthMs)
     }
 
     fun setThemeMode(mode: LunaThemeMode) = viewModelScope.launch {
@@ -99,5 +139,13 @@ class LunaCompanionViewModel(application: Application) : AndroidViewModel(applic
 
     fun setDoubleSpacePeriod(enabled: Boolean) = viewModelScope.launch {
         repository.setDoubleSpacePeriod(enabled)
+    }
+
+    fun addCustomWord(word: String) = viewModelScope.launch {
+        repository.addCustomWord(word)
+    }
+
+    fun removeCustomWord(word: String) = viewModelScope.launch {
+        repository.removeCustomWord(word)
     }
 }

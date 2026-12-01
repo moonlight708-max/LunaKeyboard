@@ -25,11 +25,13 @@ interface ImeConnection {
     fun getCursorCapsMode(reqModes: Int): Int
     fun performEditorAction(editorAction: Int): Boolean
     fun sendEnterKeyEvent()
+    fun sendCursorMove(steps: Int)
 }
 
 class AndroidImeConnection(
     private val inputConnectionProvider: () -> InputConnection?,
     private val sendEnterFallback: () -> Unit,
+    private val sendDpadMove: (Int) -> Unit,
 ) : ImeConnection {
     override fun commitText(text: CharSequence, newCursorPosition: Int): Boolean =
         inputConnectionProvider()?.commitText(text, newCursorPosition) ?: false
@@ -57,6 +59,10 @@ class AndroidImeConnection(
 
     override fun sendEnterKeyEvent() {
         sendEnterFallback()
+    }
+
+    override fun sendCursorMove(steps: Int) {
+        sendDpadMove(steps)
     }
 }
 
@@ -97,6 +103,7 @@ class KeyboardController(
 
     fun updatePreferences(newPreferences: KeyboardPreferences) {
         preferences = newPreferences
+        dictionary.syncCustomWords(newPreferences.customWords)
         refreshSuggestions()
     }
 
@@ -379,6 +386,18 @@ class KeyboardController(
             val updatedRecents = (listOf(emoji) + state.recentEmojis.filter { it != emoji }).take(16)
             state.copy(recentEmojis = updatedRecents)
         }
+    }
+
+    fun onMoveCursor(steps: Int) {
+        if (steps == 0) return
+        lastAutoCorrection = null
+        if (composingWord.isNotEmpty()) {
+            imeConnection.commitText(composingWord.toString(), 1)
+            composingWord.clear()
+            currentAutoCorrectWord = null
+            refreshSuggestions()
+        }
+        imeConnection.sendCursorMove(steps)
     }
 
     fun onGlobePressed() {

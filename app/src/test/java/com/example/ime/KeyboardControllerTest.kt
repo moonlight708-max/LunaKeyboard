@@ -73,6 +73,8 @@ private class FakeImeConnection : ImeConnection {
     override fun sendEnterKeyEvent() {
         buffer.append('\n')
     }
+
+    override fun sendCursorMove(steps: Int) = Unit
 }
 
 class KeyboardControllerTest {

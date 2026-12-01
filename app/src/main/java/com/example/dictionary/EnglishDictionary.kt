@@ -70,7 +70,14 @@ class EnglishDictionary {
             val lower = clean.lowercase(Locale.US)
             learnedWords[lower] = 50
             insertIntoTrie(lower, 50)
+            if (clean != lower) {
+                exactCaseForms[lower] = clean
+            }
         }
+    }
+
+    fun syncCustomWords(words: Set<String>) {
+        words.forEach { learnWord(it) }
     }
 
     fun isKnownWord(word: String): Boolean {

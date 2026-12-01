@@ -52,6 +52,12 @@ class LunaInputMethodService : InputMethodService() {
         val imeConnection = AndroidImeConnection(
             inputConnectionProvider = { currentInputConnection },
             sendEnterFallback = { sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER) },
+            sendDpadMove = { steps ->
+                val code = if (steps < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
+                repeat(kotlin.math.abs(steps)) {
+                    sendDownUpKeyEvents(code)
+                }
+            },
         )
 
         controller = KeyboardController(
@@ -121,6 +127,7 @@ class LunaInputMethodService : InputMethodService() {
                         onSuggestionSelected = controller::onSuggestionSelected,
                         onPageSelected = controller::onPageSelected,
                         onEmojiSelected = controller::onEmojiSelected,
+                        onMoveCursor = controller::onMoveCursor,
                         onGlobePressed = controller::onGlobePressed,
                         onSettingsPressed = controller::onSettingsPressed,
                         onTapHaptic = {

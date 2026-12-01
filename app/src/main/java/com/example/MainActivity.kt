@@ -28,9 +28,11 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         setContent {
+            val selectedTab by viewModel.selectedTab.collectAsStateWithLifecycle()
             val preferences by viewModel.preferences.collectAsStateWithLifecycle()
             val imeStatus by viewModel.imeStatus.collectAsStateWithLifecycle()
             val sandboxText by viewModel.sandboxText.collectAsStateWithLifecycle()
+            val dictionaryLoaded by viewModel.dictionaryLoaded.collectAsStateWithLifecycle()
 
             val lifecycleOwner = LocalLifecycleOwner.current
             DisposableEffect(lifecycleOwner) {
@@ -45,9 +47,13 @@ class MainActivity : ComponentActivity() {
 
             LunaTheme(themeMode = preferences.themeMode) {
                 LunaCompanionScreen(
+                    selectedTab = selectedTab,
                     preferences = preferences,
                     imeStatus = imeStatus,
                     sandboxText = sandboxText,
+                    dictionary = viewModel.previewDictionary,
+                    dictionaryLoaded = dictionaryLoaded,
+                    onSelectTab = viewModel::selectTab,
                     onOpenImeSettings = {
                         startActivity(
                             Intent(Settings.ACTION_INPUT_METHOD_SETTINGS).apply {
@@ -61,6 +67,8 @@ class MainActivity : ComponentActivity() {
                     },
                     onSandboxTextChange = viewModel::updateSandboxText,
                     onClearSandbox = viewModel::clearSandboxText,
+                    onInspectWord = viewModel::inspectEnglishWord,
+                    onTestHaptic = viewModel::testHapticTap,
                     onThemeModeChange = viewModel::setThemeMode,
                     onShowNumberRowChange = viewModel::setShowNumberRow,
                     onAutoCorrectChange = viewModel::setAutoCorrectEnabled,
@@ -69,6 +77,8 @@ class MainActivity : ComponentActivity() {
                     onKeyPopupChange = viewModel::setKeyPopupEnabled,
                     onHapticEnabledChange = viewModel::setHapticEnabled,
                     onHapticStrengthChange = viewModel::setHapticStrengthMs,
+                    onAddCustomWord = viewModel::addCustomWord,
+                    onRemoveCustomWord = viewModel::removeCustomWord,
                 )
             }
         }

@@ -88,10 +88,12 @@ fun LunaKeyboardView(
     onSuggestionSelected: (SuggestionItem) -> Unit,
     onPageSelected: (KeyboardPage) -> Unit,
     onEmojiSelected: (String) -> Unit,
+    onMoveCursor: (Int) -> Unit = {},
     onGlobePressed: () -> Unit,
     onSettingsPressed: () -> Unit,
     onTapHaptic: () -> Unit,
     onLongPressHaptic: () -> Unit,
+    applyNavigationBarsPadding: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalLunaKeyboardColors.current
@@ -104,7 +106,7 @@ fun LunaKeyboardView(
         modifier = modifier
             .fillMaxWidth()
             .background(colors.deckBackground)
-            .navigationBarsPadding()
+            .then(if (applyNavigationBarsPadding) Modifier.navigationBarsPadding() else Modifier)
             .onGloballyPositioned { rootCoordinates = it }
             .onSizeChanged { rootWidthPx = it.width },
     ) {
@@ -198,6 +200,7 @@ fun LunaKeyboardView(
                                     onShiftPressed = onShiftPressed,
                                     onEnterPressed = onEnterPressed,
                                     onPageSelected = onPageSelected,
+                                    onMoveCursor = onMoveCursor,
                                     onGlobePressed = onGlobePressed,
                                     modifier = Modifier.weight(keySpec.weight),
                                 )
@@ -346,6 +349,7 @@ private fun KeyButton(
     onShiftPressed: () -> Unit,
     onEnterPressed: () -> Unit,
     onPageSelected: (KeyboardPage) -> Unit,
+    onMoveCursor: (Int) -> Unit,
     onGlobePressed: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -354,6 +358,7 @@ private fun KeyButton(
     val density = LocalDensity.current
 
     var isPressed by remember { mutableStateOf(false) }
+    var isSpaceSliding by remember { mutableStateOf(false) }
     var keyCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
 
     val displayLabel = when (keySpec) {
@@ -372,6 +377,7 @@ private fun KeyButton(
     val currentOnShiftPressed by rememberUpdatedState(onShiftPressed)
     val currentOnEnterPressed by rememberUpdatedState(onEnterPressed)
     val currentOnPageSelected by rememberUpdatedState(onPageSelected)
+    val currentOnMoveCursor by rememberUpdatedState(onMoveCursor)
     val currentOnGlobePressed by rememberUpdatedState(onGlobePressed)
 
     val isAction = keySpec is KeySpec.ActionKey
@@ -455,6 +461,10 @@ private fun KeyButton(
                         isPressed = false
                     } else {
                         var releasedCleanly = false
+                        var spaceSlideStepsEmitted = 0
+                        val spaceSlideThresholdPx = with(density) { 18.dp.toPx() }
+                        val spaceStepPx = with(density) { 14.dp.toPx() }
+
                         while (true) {
                             val event = awaitPointerEvent(PointerEventPass.Main)
                             val change = event.changes.firstOrNull { it.id == down.id } ?: break
@@ -462,7 +472,21 @@ private fun KeyButton(
                                 releasedCleanly = true
                                 break
                             }
-                            if (longPressTriggered && longPressOptions.isNotEmpty()) {
+                            if (spec is KeySpec.ActionKey && spec.type == SpecialKeyType.SPACE) {
+                                val deltaX = change.position.x - down.position.x
+                                if (!isSpaceSliding && kotlin.math.abs(deltaX) > spaceSlideThresholdPx) {
+                                    isSpaceSliding = true
+                                    currentLongPressHaptic()
+                                }
+                                if (isSpaceSliding) {
+                                    val targetSteps = (deltaX / spaceStepPx).toInt()
+                                    val diff = targetSteps - spaceSlideStepsEmitted
+                                    if (diff != 0) {
+                                        currentOnMoveCursor(diff)
+                                        spaceSlideStepsEmitted = targetSteps
+                                    }
+                                }
+                            } else if (longPressTriggered && longPressOptions.isNotEmpty()) {
                                 val deltaX = change.position.x - down.position.x
                                 val stepOffset = (deltaX / cellWidthPx).toInt()
                                 val nextIdx = stepOffset.coerceIn(0, longPressOptions.lastIndex)
@@ -478,6 +502,8 @@ private fun KeyButton(
                                 }
                             }
                         }
+                        val wasSpaceSliding = isSpaceSliding
+                        isSpaceSliding = false
                         timerJob.cancel()
                         isPressed = false
                         onShowPreview(null)
@@ -486,7 +512,7 @@ private fun KeyButton(
                         if (releasedCleanly) {
                             if (longPressTriggered && longPressOptions.isNotEmpty()) {
                                 currentOnCharCommitted(longPressOptions[selectedLongPressIdx])
-                            } else {
+                            } else if (!wasSpaceSliding) {
                                 when (spec) {
                                     is KeySpec.CharKey -> currentOnCharCommitted(currentDisplayLabel)
                                     is KeySpec.ActionKey -> when (spec.type) {
@@ -566,8 +592,8 @@ private fun KeyButton(
                         modifier = Modifier.size(20.dp),
                     )
                     SpecialKeyType.SPACE -> Text(
-                        text = "Luna • EN",
-                        color = colors.spacebarLabel,
+                        text = if (isSpaceSliding) "◄  Move cursor  ►" else "Luna • EN",
+                        color = if (isSpaceSliding) colors.accentKeyBackground else colors.spacebarLabel,
                         fontFamily = InterFontFamily,
                         fontWeight = FontWeight.Medium,
                         fontSize = 12.sp,

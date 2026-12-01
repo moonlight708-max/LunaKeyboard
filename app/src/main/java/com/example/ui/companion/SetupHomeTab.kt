@@ -1,0 +1,548 @@
+package com.example.ui.companion
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Keyboard
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.TextFields
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.example.R
+
+@Composable
+fun SetupHomeTab(
+    imeStatus: ImeActivationStatus,
+    sandboxText: String,
+    onOpenImeSettings: () -> Unit,
+    onShowImePicker: () -> Unit,
+    onSandboxTextChange: (String) -> Unit,
+    onClearSandbox: () -> Unit,
+    onOpenStudio: () -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        CelestialHeroBanner(
+            imeStatus = imeStatus,
+            onOpenStudio = onOpenStudio,
+        )
+
+        ActivationStepperCard(
+            imeStatus = imeStatus,
+            onOpenImeSettings = onOpenImeSettings,
+            onShowImePicker = onShowImePicker,
+        )
+
+        LiveSandboxCard(
+            sandboxText = sandboxText,
+            onSandboxTextChange = onSandboxTextChange,
+            onClearSandbox = onClearSandbox,
+        )
+    }
+}
+
+@Composable
+private fun CelestialHeroBanner(
+    imeStatus: ImeActivationStatus,
+    onOpenStudio: () -> Unit,
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val statusText = when {
+        imeStatus.isEnabled && imeStatus.isSelectedAsDefault -> stringResource(R.string.status_ready)
+        imeStatus.isEnabled -> stringResource(R.string.status_enabled_only)
+        else -> stringResource(R.string.status_not_enabled)
+    }
+    val statusDotColor = when {
+        imeStatus.isEnabled && imeStatus.isSelectedAsDefault -> Color(0xFF22C55E)
+        imeStatus.isEnabled -> colorScheme.primary
+        else -> Color(0xFFF59E0B)
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(26.dp))
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(
+                        Color(0xFF0E1426),
+                        Color(0xFF1A2547),
+                    )
+                )
+            )
+            .border(1.dp, Color(0xFF334470), RoundedCornerShape(26.dp)),
+    ) {
+        Canvas(modifier = Modifier.matchParentSize()) {
+            val w = size.width
+            val h = size.height
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0x4D7C9EFF), Color.Transparent),
+                    center = Offset(w * 0.18f, h * 0.35f),
+                    radius = w * 0.45f,
+                ),
+                radius = w * 0.45f,
+                center = Offset(w * 0.18f, h * 0.35f),
+            )
+            val stars = listOf(
+                Offset(0.72f, 0.22f) to 2.2f,
+                Offset(0.84f, 0.18f) to 1.5f,
+                Offset(0.91f, 0.42f) to 2.6f,
+                Offset(0.65f, 0.78f) to 1.6f,
+                Offset(0.79f, 0.66f) to 2.0f,
+                Offset(0.55f, 0.16f) to 1.4f,
+            )
+            stars.forEach { (pos, radius) ->
+                drawCircle(
+                    color = Color(0x99DCE6FF),
+                    radius = radius.dp.toPx(),
+                    center = Offset(w * pos.x, h * pos.y),
+                )
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(22.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.luna_keyboard_icon_1796102144532),
+                    contentDescription = stringResource(R.string.cd_app_icon),
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(68.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .border(1.5.dp, Color(0x66A5B4FC), RoundedCornerShape(18.dp)),
+                )
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.app_name),
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = Color(0xFFF3F6FF),
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = stringResource(R.string.app_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFFAAB8DE),
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Row(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(Color(0x330B0F1A))
+                            .border(1.dp, Color(0x33FFFFFF), CircleShape)
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(statusDotColor),
+                        )
+                        Text(
+                            text = statusText,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color(0xFFEAF0FF),
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                FeatureHighlightPill("EN-US Smart Trie", Modifier.weight(1f))
+                FeatureHighlightPill("Numbers & Emoji", Modifier.weight(1f))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0x336C8DFF))
+                        .border(1.dp, Color(0x668AA8FF), RoundedCornerShape(12.dp))
+                        .clickable(onClick = onOpenStudio)
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                        .testTag("hero_studio_shortcut"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Palette,
+                            contentDescription = null,
+                            tint = Color(0xFFD6E2FF),
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Text(
+                            text = "Studio",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color(0xFFF0F4FF),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FeatureHighlightPill(text: String, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color(0x22FFFFFF))
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelMedium,
+            color = Color(0xFFD6E0FA),
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun ActivationStepperCard(
+    imeStatus: ImeActivationStatus,
+    onOpenImeSettings: () -> Unit,
+    onShowImePicker: () -> Unit,
+) {
+    val colorScheme = MaterialTheme.colorScheme
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(1.dp, colorScheme.outline.copy(alpha = 0.45f), RoundedCornerShape(22.dp))
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Keyboard,
+                    contentDescription = null,
+                    tint = colorScheme.primary,
+                )
+                Text(
+                    text = stringResource(R.string.setup_card_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colorScheme.onSurface,
+                )
+            }
+
+            StepTile(
+                stepNumber = "01",
+                title = stringResource(R.string.setup_step_1_title),
+                description = stringResource(R.string.setup_step_1_desc),
+                actionLabel = if (imeStatus.isEnabled) {
+                    stringResource(R.string.setup_step_1_done)
+                } else {
+                    stringResource(R.string.setup_step_1_action)
+                },
+                isCompleted = imeStatus.isEnabled,
+                onClick = onOpenImeSettings,
+                testTag = "enable_keyboard_button",
+            )
+
+            HorizontalDivider(color = colorScheme.outline.copy(alpha = 0.3f))
+
+            StepTile(
+                stepNumber = "02",
+                title = stringResource(R.string.setup_step_2_title),
+                description = stringResource(R.string.setup_step_2_desc),
+                actionLabel = if (imeStatus.isSelectedAsDefault) {
+                    stringResource(R.string.setup_step_2_done)
+                } else {
+                    stringResource(R.string.setup_step_2_action)
+                },
+                isCompleted = imeStatus.isSelectedAsDefault,
+                onClick = onShowImePicker,
+                testTag = "select_keyboard_button",
+            )
+        }
+    }
+}
+
+@Composable
+private fun StepTile(
+    stepNumber: String,
+    title: String,
+    description: String,
+    actionLabel: String,
+    isCompleted: Boolean,
+    onClick: () -> Unit,
+    testTag: String,
+) {
+    val colorScheme = MaterialTheme.colorScheme
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(
+                    if (isCompleted) Color(0x2222C55E) else colorScheme.primaryContainer
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (isCompleted) {
+                Icon(
+                    imageVector = Icons.Filled.CheckCircle,
+                    contentDescription = null,
+                    tint = Color(0xFF22C55E),
+                    modifier = Modifier.size(20.dp),
+                )
+            } else {
+                Text(
+                    text = stepNumber,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = colorScheme.onPrimaryContainer,
+                )
+            }
+        }
+
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = colorScheme.onSurface,
+            )
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodySmall,
+                color = colorScheme.onSurfaceVariant,
+            )
+        }
+
+        if (isCompleted) {
+            FilledTonalButton(
+                onClick = onClick,
+                modifier = Modifier
+                    .height(48.dp)
+                    .testTag(testTag),
+            ) {
+                Text(actionLabel)
+            }
+        } else {
+            Button(
+                onClick = onClick,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = colorScheme.primary,
+                    contentColor = colorScheme.onPrimary,
+                ),
+                modifier = Modifier
+                    .height(48.dp)
+                    .testTag(testTag),
+            ) {
+                Text(actionLabel)
+                Spacer(modifier = Modifier.width(2.dp))
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LiveSandboxCard(
+    sandboxText: String,
+    onSandboxTextChange: (String) -> Unit,
+    onClearSandbox: () -> Unit,
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val wordCount = sandboxText.trim().split(Regex("\\s+")).count { it.isNotEmpty() }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(1.dp, colorScheme.outline.copy(alpha = 0.45f), RoundedCornerShape(22.dp))
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.TextFields,
+                        contentDescription = null,
+                        tint = colorScheme.primary,
+                    )
+                    Text(
+                        text = stringResource(R.string.sandbox_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colorScheme.onSurface,
+                    )
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(colorScheme.surfaceVariant)
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                    ) {
+                        Text(
+                            text = "$wordCount words",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (sandboxText.isNotEmpty()) {
+                        IconButton(
+                            onClick = onClearSandbox,
+                            modifier = Modifier.testTag("clear_sandbox_button"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Clear,
+                                contentDescription = stringResource(R.string.sandbox_clear),
+                                tint = colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+
+            OutlinedTextField(
+                value = sandboxText,
+                onValueChange = onSandboxTextChange,
+                placeholder = {
+                    Text(
+                        text = stringResource(R.string.sandbox_placeholder),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                },
+                minLines = 3,
+                maxLines = 5,
+                shape = RoundedCornerShape(16.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = colorScheme.primary,
+                    unfocusedBorderColor = colorScheme.outline.copy(alpha = 0.6f),
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("test_typing_field"),
+            )
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf(
+                    "Try: helo wrld",
+                    "Try: im happy",
+                    "Slide Spacebar ◄►",
+                    "Long-press E / .",
+                ).forEach { hint ->
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(colorScheme.surfaceVariant)
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                    ) {
+                        Text(
+                            text = hint,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

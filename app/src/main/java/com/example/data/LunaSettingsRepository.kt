@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -26,6 +27,7 @@ class LunaSettingsRepository(private val context: Context) {
         val AUTO_CORRECT_ENABLED = booleanPreferencesKey("auto_correct_enabled")
         val AUTO_CAP_ENABLED = booleanPreferencesKey("auto_cap_enabled")
         val DOUBLE_SPACE_PERIOD = booleanPreferencesKey("double_space_period")
+        val CUSTOM_WORDS = stringSetPreferencesKey("custom_words")
     }
 
     val preferencesFlow: Flow<KeyboardPreferences> = context.lunaDataStore.data.map { prefs ->
@@ -41,6 +43,7 @@ class LunaSettingsRepository(private val context: Context) {
             autoCorrectEnabled = prefs[Keys.AUTO_CORRECT_ENABLED] ?: true,
             autoCapEnabled = prefs[Keys.AUTO_CAP_ENABLED] ?: true,
             doubleSpacePeriod = prefs[Keys.DOUBLE_SPACE_PERIOD] ?: true,
+            customWords = prefs[Keys.CUSTOM_WORDS] ?: emptySet(),
         )
     }
 
@@ -74,5 +77,21 @@ class LunaSettingsRepository(private val context: Context) {
 
     suspend fun setDoubleSpacePeriod(enabled: Boolean) {
         context.lunaDataStore.edit { it[Keys.DOUBLE_SPACE_PERIOD] = enabled }
+    }
+
+    suspend fun addCustomWord(word: String) {
+        val clean = word.trim()
+        if (clean.length !in 2..32 || !clean.all { it.isLetter() || it == '\'' }) return
+        context.lunaDataStore.edit { prefs ->
+            val current = prefs[Keys.CUSTOM_WORDS] ?: emptySet()
+            prefs[Keys.CUSTOM_WORDS] = current + clean
+        }
+    }
+
+    suspend fun removeCustomWord(word: String) {
+        context.lunaDataStore.edit { prefs ->
+            val current = prefs[Keys.CUSTOM_WORDS] ?: emptySet()
+            prefs[Keys.CUSTOM_WORDS] = current - word
+        }
     }
 }

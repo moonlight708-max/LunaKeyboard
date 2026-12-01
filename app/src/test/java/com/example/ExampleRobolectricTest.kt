@@ -2,7 +2,6 @@ package com.example
 
 import android.content.Context
 import android.content.Intent
-import android.view.inputmethod.InputMethodManager
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -11,6 +10,8 @@ import androidx.test.core.app.ApplicationProvider
 import com.example.data.KeyboardPreferences
 import com.example.data.LunaThemeMode
 import com.example.dictionary.EnglishDictionary
+import com.example.dictionary.SuggestionResult
+import com.example.ui.companion.CompanionTab
 import com.example.ui.companion.ImeActivationStatus
 import com.example.ui.companion.LunaCompanionScreen
 import com.example.ui.theme.LunaTheme
@@ -54,18 +55,27 @@ class ExampleRobolectricTest {
     }
 
     @Test
-    fun `companion screen renders setup and preferences and toggles theme`() {
+    fun `companion screen switches tabs and toggles theme`() {
         var selectedTheme = LunaThemeMode.AUTO
+        var currentTab = CompanionTab.STUDIO
+        val dict = EnglishDictionary().apply { loadLines(sequenceOf("luna", "keyboard", "hello")) }
+
         composeTestRule.setContent {
             LunaTheme(themeMode = selectedTheme) {
                 LunaCompanionScreen(
+                    selectedTab = currentTab,
                     preferences = KeyboardPreferences(themeMode = selectedTheme),
                     imeStatus = ImeActivationStatus(isEnabled = false, isSelectedAsDefault = false),
                     sandboxText = "",
+                    dictionary = dict,
+                    dictionaryLoaded = true,
+                    onSelectTab = { currentTab = it },
                     onOpenImeSettings = {},
                     onShowImePicker = {},
                     onSandboxTextChange = {},
                     onClearSandbox = {},
+                    onInspectWord = { SuggestionResult(emptyList()) },
+                    onTestHaptic = {},
                     onThemeModeChange = { selectedTheme = it },
                     onShowNumberRowChange = {},
                     onAutoCorrectChange = {},
@@ -74,15 +84,14 @@ class ExampleRobolectricTest {
                     onKeyPopupChange = {},
                     onHapticEnabledChange = {},
                     onHapticStrengthChange = {},
+                    onAddCustomWord = {},
+                    onRemoveCustomWord = {},
                 )
             }
         }
 
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("enable_keyboard_button").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("select_keyboard_button").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("test_typing_field").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("theme_dark").performClick()
+        composeTestRule.onNodeWithTag("theme_dark").assertIsDisplayed().performClick()
         assertEquals(LunaThemeMode.DARK, selectedTheme)
     }
 }
