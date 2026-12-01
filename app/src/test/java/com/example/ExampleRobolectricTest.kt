@@ -2,10 +2,14 @@ package com.example
 
 import android.content.Context
 import android.content.Intent
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.KeyboardPreferences
 import com.example.data.LunaThemeMode
@@ -56,8 +60,8 @@ class ExampleRobolectricTest {
 
     @Test
     fun `companion screen switches tabs and toggles theme`() {
-        var selectedTheme = LunaThemeMode.AUTO
-        var currentTab = CompanionTab.STUDIO
+        var selectedTheme by mutableStateOf(LunaThemeMode.AUTO)
+        var currentTab by mutableStateOf(CompanionTab.HOME)
         val dict = EnglishDictionary().apply { loadLines(sequenceOf("luna", "keyboard", "hello")) }
 
         composeTestRule.setContent {
@@ -91,7 +95,10 @@ class ExampleRobolectricTest {
         }
 
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("theme_dark").assertIsDisplayed().performClick()
+        composeTestRule.onNodeWithTag("enable_keyboard_button").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("nav_studio").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("theme_dark").performScrollTo().assertIsDisplayed().performClick()
         assertEquals(LunaThemeMode.DARK, selectedTheme)
     }
 }
