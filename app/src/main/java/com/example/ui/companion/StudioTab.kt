@@ -40,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -63,6 +64,7 @@ import com.example.ime.KeyboardController
 import com.example.ime.ui.LunaKeyboardView
 import com.example.ui.theme.AnimatedThemeBackdrop
 import com.example.ui.theme.LunaTheme
+import com.example.ui.theme.rememberFrameClockSeconds
 import kotlin.math.roundToInt
 
 private class StudioPreviewConnection(
@@ -380,6 +382,7 @@ fun StudioTab(
                     )
                 }
 
+                val sharedSwatchTime = rememberFrameClockSeconds(active = true)
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -391,6 +394,7 @@ fun StudioTab(
                             keyColor = Color(0xCC122538),
                             accentColor = Color(0xFF2DD4BF),
                             selected = preferences.themeMode == LunaThemeMode.AURORA,
+                            sharedTimeState = sharedSwatchTime,
                             onClick = { onThemeModeChange(LunaThemeMode.AURORA) },
                             testTag = "theme_aurora",
                             modifier = Modifier.weight(1f),
@@ -401,6 +405,7 @@ fun StudioTab(
                             keyColor = Color(0xCC221640),
                             accentColor = Color(0xFFC084FC),
                             selected = preferences.themeMode == LunaThemeMode.NEBULA,
+                            sharedTimeState = sharedSwatchTime,
                             onClick = { onThemeModeChange(LunaThemeMode.NEBULA) },
                             testTag = "theme_nebula",
                             modifier = Modifier.weight(1f),
@@ -416,6 +421,7 @@ fun StudioTab(
                             keyColor = Color(0xCC0E283D),
                             accentColor = Color(0xFF38BDF8),
                             selected = preferences.themeMode == LunaThemeMode.OCEAN,
+                            sharedTimeState = sharedSwatchTime,
                             onClick = { onThemeModeChange(LunaThemeMode.OCEAN) },
                             testTag = "theme_ocean",
                             modifier = Modifier.weight(1f),
@@ -426,6 +432,7 @@ fun StudioTab(
                             keyColor = Color(0xCC331930),
                             accentColor = Color(0xFFF472B6),
                             selected = preferences.themeMode == LunaThemeMode.SAKURA,
+                            sharedTimeState = sharedSwatchTime,
                             onClick = { onThemeModeChange(LunaThemeMode.SAKURA) },
                             testTag = "theme_sakura",
                             modifier = Modifier.weight(1f),
@@ -608,6 +615,7 @@ private fun AnimatedThemeSwatchCard(
     keyColor: Color,
     accentColor: Color,
     selected: Boolean,
+    sharedTimeState: State<Float>,
     onClick: () -> Unit,
     testTag: String,
     modifier: Modifier = Modifier,
@@ -649,6 +657,7 @@ private fun AnimatedThemeSwatchCard(
             AnimatedThemeBackdrop(
                 themeMode = themeMode,
                 modifier = Modifier.matchParentSize(),
+                externalTimeState = sharedTimeState,
             )
             Row(
                 modifier = Modifier

@@ -64,6 +64,7 @@ class ExampleRobolectricTest {
         var currentTab by mutableStateOf(CompanionTab.HOME)
         val dict = EnglishDictionary().apply { loadLines(sequenceOf("luna", "keyboard", "hello")) }
 
+        composeTestRule.mainClock.autoAdvance = false
         composeTestRule.setContent {
             LunaTheme(themeMode = selectedTheme) {
                 LunaCompanionScreen(
@@ -95,10 +96,12 @@ class ExampleRobolectricTest {
         }
 
         composeTestRule.waitForIdle()
+        composeTestRule.mainClock.advanceTimeBy(400L)
         composeTestRule.onNodeWithTag("enable_keyboard_button").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("nav_studio").performClick()
-        composeTestRule.waitForIdle()
+        composeTestRule.mainClock.advanceTimeBy(400L)
         composeTestRule.onNodeWithTag("theme_dark").performScrollTo().assertIsDisplayed().performClick()
+        composeTestRule.mainClock.advanceTimeBy(200L)
         assertEquals(LunaThemeMode.DARK, selectedTheme)
     }
 }

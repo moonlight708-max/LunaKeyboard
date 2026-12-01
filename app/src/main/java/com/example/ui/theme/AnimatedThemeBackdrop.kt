@@ -1,12 +1,12 @@
 package com.example.ui.theme
 
+import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -76,7 +76,7 @@ fun rememberFrameClockSeconds(active: Boolean): State<Float> {
         if (!active) return@LaunchedEffect
         var startNanos = -1L
         while (true) {
-            withFrameNanos { frameNanos ->
+            withInfiniteAnimationFrameNanos { frameNanos ->
                 if (startNanos < 0L) startNanos = frameNanos
                 timeSec.floatValue = (frameNanos - startNanos) / 1_000_000_000f
             }
@@ -90,9 +90,11 @@ fun AnimatedThemeBackdrop(
     themeMode: LunaThemeMode,
     modifier: Modifier = Modifier,
     ambientStatic: Boolean = false,
+    externalTimeState: State<Float>? = null,
 ) {
-    val shouldAnimate = themeMode.isAnimated || ambientStatic
-    val timeState = rememberFrameClockSeconds(active = shouldAnimate)
+    val shouldAnimate = externalTimeState == null && (themeMode.isAnimated || ambientStatic)
+    val internalTimeState = rememberFrameClockSeconds(active = shouldAnimate)
+    val timeState = externalTimeState ?: internalTimeState
     val path1 = remember { Path() }
     val path2 = remember { Path() }
     val petalPath = remember { Path() }
