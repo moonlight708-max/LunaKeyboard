@@ -2,13 +2,18 @@ package com.example.ui.theme
 
 import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -18,7 +23,11 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.data.LunaThemeMode
 import kotlin.math.PI
 import kotlin.math.cos
@@ -99,21 +108,24 @@ private object BackdropBrushes {
     val GoddessSky = Brush.verticalGradient(
         colors = listOf(Color(0xFF060414), Color(0xFF120C2E), Color(0xFF09061B))
     )
+    val GoddessVignette = Brush.horizontalGradient(
+        colors = listOf(Color(0xB8070515), Color(0x2809061B), Color(0x10070515), Color(0x70060412))
+    )
+    val GoddessBottomFade = Brush.verticalGradient(
+        colors = listOf(Color.Transparent, Color(0x1A09061B), Color(0xAA070514))
+    )
     val GoddessHaloViolet = Brush.radialGradient(
-        colors = listOf(Color(0x708B5CF6), Color(0x286366F1), Color.Transparent),
+        colors = listOf(Color(0x668B5CF6), Color(0x246366F1), Color.Transparent),
         center = Offset.Zero,
         radius = 200f,
     )
     val GoddessHaloGold = Brush.radialGradient(
-        colors = listOf(Color(0x6AFDE68A), Color(0x24F59E0B), Color.Transparent),
+        colors = listOf(Color(0x5CFDE68A), Color(0x20F59E0B), Color.Transparent),
         center = Offset.Zero,
         radius = 200f,
     )
     val GoddessRibbon = Brush.verticalGradient(
-        colors = listOf(Color(0x4AA78BFA), Color(0x22FDE68A), Color.Transparent)
-    )
-    val GoddessMoonFill = Brush.linearGradient(
-        colors = listOf(Color(0xFFFFFBEB), Color(0xFFFDE68A), Color(0xFFD8B4FE))
+        colors = listOf(Color(0x45A78BFA), Color(0x1FFDE68A), Color.Transparent)
     )
 }
 
@@ -186,22 +198,51 @@ fun AnimatedThemeBackdrop(
     val path2 = remember { Path() }
     val petalPath = remember { Path() }
 
-    Canvas(modifier = modifier) {
-        val t = timeState.value
-        when (themeMode) {
-            LunaThemeMode.GODDESS_LUNA -> drawGoddessLuna(t, path1, path2)
-            LunaThemeMode.AURORA -> drawAurora(t, path1, path2)
-            LunaThemeMode.NEBULA -> drawNebula(t)
-            LunaThemeMode.OCEAN -> drawOcean(t, path1, path2)
-            LunaThemeMode.SAKURA -> drawSakura(t, petalPath)
-            LunaThemeMode.LIGHT -> {
-                drawRect(color = LightLunaKeyboardColors.deckBackground)
-            }
-            LunaThemeMode.DARK,
-            LunaThemeMode.AUTO -> {
-                drawRect(color = DarkLunaKeyboardColors.deckBackground)
-                if (ambientStatic) {
-                    drawStars(t, alphaScale = 0.45f, tint = Color(0xFFB4C8FF))
+    Box(modifier = modifier.clipToBounds()) {
+        if (themeMode == LunaThemeMode.GODDESS_LUNA) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(BackdropBrushes.GoddessSky),
+            )
+            Image(
+                painter = painterResource(id = R.drawable.img_goddess_luna),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                alignment = Alignment.TopCenter,
+                alpha = 0.84f,
+                modifier = Modifier
+                    .matchParentSize()
+                    .graphicsLayer {
+                        val t = timeState.value
+                        val floatY = sin(t * 0.72f) * 3.5.dp.toPx()
+                        val swayX = cos(t * 0.45f) * 1.8.dp.toPx()
+                        val breathe = 1.05f + 0.025f * sin(t * 0.52f)
+                        translationY = floatY
+                        translationX = swayX
+                        scaleX = breathe
+                        scaleY = breathe
+                    },
+            )
+        }
+
+        Canvas(modifier = Modifier.matchParentSize()) {
+            val t = timeState.value
+            when (themeMode) {
+                LunaThemeMode.GODDESS_LUNA -> drawGoddessLuna(t, path1, path2)
+                LunaThemeMode.AURORA -> drawAurora(t, path1, path2)
+                LunaThemeMode.NEBULA -> drawNebula(t)
+                LunaThemeMode.OCEAN -> drawOcean(t, path1, path2)
+                LunaThemeMode.SAKURA -> drawSakura(t, petalPath)
+                LunaThemeMode.LIGHT -> {
+                    drawRect(color = LightLunaKeyboardColors.deckBackground)
+                }
+                LunaThemeMode.DARK,
+                LunaThemeMode.AUTO -> {
+                    drawRect(color = DarkLunaKeyboardColors.deckBackground)
+                    if (ambientStatic) {
+                        drawStars(t, alphaScale = 0.45f, tint = Color(0xFFB4C8FF))
+                    }
                 }
             }
         }
@@ -394,29 +435,31 @@ private fun DrawScope.drawScaledOrb(
     }
 }
 
-private fun DrawScope.drawGoddessLuna(t: Float, ribbonPath: Path, moonPath: Path) {
+private fun DrawScope.drawGoddessLuna(t: Float, ribbonPath: Path, sparklePath: Path) {
     val w = size.width
     val h = size.height
     if (w <= 0f || h <= 0f) return
 
-    drawRect(brush = BackdropBrushes.GoddessSky)
+    // Soft atmospheric vignette keeping the Moon Goddess vivid in center-right
+    drawRect(brush = BackdropBrushes.GoddessVignette)
+    drawRect(brush = BackdropBrushes.GoddessBottomFade)
 
-    val moonCx = w * 0.78f
-    val moonCy = h * (0.30f + 0.03f * sin(t * 0.75f))
-    val moonRadius = (minOf(w, h) * 0.19f).coerceIn(14.dp.toPx(), 46.dp.toPx())
+    val moonCx = w * 0.72f
+    val moonCy = h * (0.34f + 0.025f * sin(t * 0.75f))
+    val moonRadius = (minOf(w, h) * 0.22f).coerceIn(16.dp.toPx(), 48.dp.toPx())
 
     // Breathing celestial aura halos
     drawScaledOrb(
         brush = BackdropBrushes.GoddessHaloViolet,
-        cx = w * (0.28f + 0.12f * cos(t * 0.42f)),
-        cy = h * (0.45f + 0.10f * sin(t * 0.55f)),
-        radius = w * 0.52f,
+        cx = w * (0.24f + 0.10f * cos(t * 0.42f)),
+        cy = h * (0.42f + 0.08f * sin(t * 0.55f)),
+        radius = w * 0.48f,
     )
     drawScaledOrb(
         brush = BackdropBrushes.GoddessHaloGold,
         cx = moonCx,
         cy = moonCy,
-        radius = moonRadius * (3.1f + 0.35f * sin(t * 1.15f)),
+        radius = moonRadius * (2.9f + 0.35f * sin(t * 1.15f)),
     )
 
     // Silky flowing moonbeam veil at bottom
@@ -426,22 +469,22 @@ private fun DrawScope.drawGoddessLuna(t: Float, ribbonPath: Path, moonPath: Path
     for (i in 0..steps) {
         val frac = i / steps.toFloat()
         val x = w * frac
-        val wave = sin(frac * PI.toFloat() * 2.1f + t * 0.85f) * h * 0.10f +
-            cos(frac * PI.toFloat() * 3.4f - t * 0.55f) * h * 0.05f
-        ribbonPath.lineTo(x, h * 0.60f + wave)
+        val wave = sin(frac * PI.toFloat() * 2.1f + t * 0.85f) * h * 0.08f +
+            cos(frac * PI.toFloat() * 3.4f - t * 0.55f) * h * 0.04f
+        ribbonPath.lineTo(x, h * 0.68f + wave)
     }
     ribbonPath.lineTo(w, h)
     ribbonPath.close()
     drawPath(path = ribbonPath, brush = BackdropBrushes.GoddessRibbon)
 
     // Delicate constellation starlight threads on the left sky
-    val c1 = Offset(w * 0.12f, h * 0.24f)
-    val c2 = Offset(w * 0.24f, h * 0.16f)
-    val c3 = Offset(w * 0.36f, h * 0.28f)
-    val c4 = Offset(w * 0.28f, h * 0.42f)
-    val threadAlpha = 0.14f + 0.10f * ((sin(t * 1.3f) + 1f) * 0.5f)
+    val c1 = Offset(w * 0.10f, h * 0.24f)
+    val c2 = Offset(w * 0.22f, h * 0.16f)
+    val c3 = Offset(w * 0.32f, h * 0.30f)
+    val c4 = Offset(w * 0.22f, h * 0.46f)
+    val threadAlpha = 0.18f + 0.12f * ((sin(t * 1.3f) + 1f) * 0.5f)
     val threadColor = Color(0xFFFDE68A).copy(alpha = threadAlpha)
-    val threadWidth = 0.8.dp.toPx()
+    val threadWidth = 0.85.dp.toPx()
     drawLine(threadColor, c1, c2, strokeWidth = threadWidth)
     drawLine(threadColor, c2, c3, strokeWidth = threadWidth)
     drawLine(threadColor, c3, c4, strokeWidth = threadWidth)
@@ -449,57 +492,83 @@ private fun DrawScope.drawGoddessLuna(t: Float, ribbonPath: Path, moonPath: Path
 
     // Tilted elliptical lunar orbit + orbiting golden & pearl motes
     val orbitRx = moonRadius * 1.85f
-    val orbitRy = moonRadius * 0.62f
-    rotate(degrees = -18f, pivot = Offset(moonCx, moonCy)) {
+    val orbitRy = moonRadius * 0.58f
+    rotate(degrees = -16f, pivot = Offset(moonCx, moonCy)) {
         drawOval(
-            color = Color(0x4DFDE68A),
+            color = Color(0x45FDE68A),
             topLeft = Offset(moonCx - orbitRx, moonCy - orbitRy),
             size = Size(orbitRx * 2f, orbitRy * 2f),
-            style = Stroke(width = 1.dp.toPx()),
+            style = Stroke(width = 0.9.dp.toPx()),
         )
-        for (i in 0..2) {
-            val angle = t * 1.15f + i * (2f * PI.toFloat() / 3f)
+        for (i in 0..3) {
+            val angle = t * 1.1f + i * (PI.toFloat() * 0.5f)
             val mx = moonCx + cos(angle) * orbitRx
             val my = moonCy + sin(angle) * orbitRy
-            val moteColor = if (i == 0) Color(0xFFFDE68A) else Color(0xFFE9D5FF)
+            val moteColor = if (i % 2 == 0) Color(0xFFFDE68A) else Color(0xFFE9D5FF)
             drawCircle(
-                color = moteColor.copy(alpha = 0.4f),
-                radius = 4.2.dp.toPx(),
+                color = moteColor.copy(alpha = 0.38f),
+                radius = 4.dp.toPx(),
                 center = Offset(mx, my),
             )
             drawCircle(
                 color = moteColor,
-                radius = 1.9.dp.toPx(),
+                radius = 1.7.dp.toPx(),
                 center = Offset(mx, my),
             )
         }
     }
 
-    // Crisp luminous Crescent Moon (vector cubic curves, 0 allocations)
-    rotate(degrees = -14f + 4f * sin(t * 0.6f), pivot = Offset(moonCx, moonCy)) {
-        moonPath.reset()
-        moonPath.moveTo(moonCx + moonRadius * 0.15f, moonCy - moonRadius)
-        moonPath.cubicTo(
-            moonCx - moonRadius * 0.95f,
-            moonCy - moonRadius * 0.85f,
-            moonCx - moonRadius * 0.95f,
-            moonCy + moonRadius * 0.85f,
-            moonCx + moonRadius * 0.15f,
-            moonCy + moonRadius,
+    // Rising stardust motes floating gracefully upward at 60fps
+    for (i in 0..9) {
+        val seed = i / 10f
+        val xFrac = (0.08f + seed * 0.84f + 0.03f * sin(t * 0.9f + i * 1.7f)).coerceIn(0.03f, 0.97f)
+        val rawY = 1f - ((t * (0.07f + (i % 3) * 0.025f) + seed * 1.3f) % 1.15f)
+        val alpha = (sin((rawY.coerceIn(0f, 1f)) * PI.toFloat()) * 0.72f).coerceIn(0f, 0.72f)
+        val moteColor = if (i % 2 == 0) Color(0xFFFDE68A) else Color(0xFFD8B4FE)
+        drawCircle(
+            color = moteColor.copy(alpha = alpha * 0.35f),
+            radius = 3.2.dp.toPx(),
+            center = Offset(w * xFrac, h * rawY),
         )
-        moonPath.cubicTo(
-            moonCx - moonRadius * 0.36f,
-            moonCy + moonRadius * 0.58f,
-            moonCx - moonRadius * 0.36f,
-            moonCy - moonRadius * 0.58f,
-            moonCx + moonRadius * 0.15f,
-            moonCy - moonRadius,
+        drawCircle(
+            color = moteColor.copy(alpha = alpha),
+            radius = 1.3.dp.toPx(),
+            center = Offset(w * xFrac, h * rawY),
         )
-        moonPath.close()
-        drawPath(path = moonPath, brush = BackdropBrushes.GoddessMoonFill)
     }
 
-    drawStars(t, alphaScale = 0.9f, tint = Color(0xFFFFF4CC))
+    // 4-point luminous starlight sparkles around the Moon Goddess
+    drawCelestialSparkle(sparklePath, w * 0.18f, h * 0.30f, 5.5.dp.toPx(), Color(0xFFFDE68A), t, 0.2f)
+    drawCelestialSparkle(sparklePath, w * 0.38f, h * 0.22f, 4.2.dp.toPx(), Color(0xFFE9D5FF), t, 1.8f)
+    drawCelestialSparkle(sparklePath, w * 0.86f, h * 0.24f, 5.0.dp.toPx(), Color(0xFFFDE68A), t, 3.1f)
+    drawCelestialSparkle(sparklePath, w * 0.82f, h * 0.62f, 3.8.dp.toPx(), Color(0xFFFFF4CC), t, 4.4f)
+
+    drawStars(t, alphaScale = 0.85f, tint = Color(0xFFFFF4CC))
+}
+
+private fun DrawScope.drawCelestialSparkle(
+    path: Path,
+    cx: Float,
+    cy: Float,
+    baseSize: Float,
+    color: Color,
+    t: Float,
+    phase: Float,
+) {
+    val pulse = 0.45f + 0.55f * ((sin(t * 2.1f + phase) + 1f) * 0.5f)
+    val r = baseSize * (0.7f + 0.45f * pulse)
+    val inner = r * 0.22f
+    path.reset()
+    path.moveTo(cx, cy - r)
+    path.lineTo(cx + inner, cy - inner)
+    path.lineTo(cx + r, cy)
+    path.lineTo(cx + inner, cy + inner)
+    path.lineTo(cx, cy + r)
+    path.lineTo(cx - inner, cy + inner)
+    path.lineTo(cx - r, cy)
+    path.lineTo(cx - inner, cy - inner)
+    path.close()
+    drawPath(path = path, color = color.copy(alpha = (0.85f * pulse).coerceIn(0f, 1f)))
 }
 
 private fun DrawScope.drawStars(t: Float, alphaScale: Float, tint: Color) {

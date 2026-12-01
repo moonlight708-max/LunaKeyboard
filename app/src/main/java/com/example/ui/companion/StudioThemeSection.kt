@@ -3,6 +3,7 @@ package com.example.ui.companion
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,7 +22,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material3.Card
@@ -39,10 +39,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.LunaThemeMode
 import com.example.ui.theme.AnimatedThemeBackdrop
 import com.example.ui.theme.rememberFrameClockSeconds
@@ -334,13 +339,13 @@ private fun PinnedGoddessLunaCard(
             }
         }
 
-        // Live Celestial Crescent Moon Preview Banner
+        // Live Celestial Moon Goddess Preview Banner
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(84.dp)
+                .height(132.dp)
                 .clip(RoundedCornerShape(14.dp))
-                .border(0.75.dp, gold.copy(alpha = 0.35f), RoundedCornerShape(14.dp)),
+                .border(0.75.dp, gold.copy(alpha = 0.42f), RoundedCornerShape(14.dp)),
         ) {
             AnimatedThemeBackdrop(
                 themeMode = LunaThemeMode.GODDESS_LUNA,
@@ -348,13 +353,13 @@ private fun PinnedGoddessLunaCard(
                 externalTimeState = sharedTimeState,
             )
 
-            // Mini frosted pearl-gold bordered keycap preview at bottom
+            // Compact frosted pearl-gold bordered keycap dock at the bottom
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(5.dp),
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -364,10 +369,10 @@ private fun PinnedGoddessLunaCard(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(16.dp)
-                                .clip(RoundedCornerShape(5.dp))
-                                .background(Color(0xCC171233))
-                                .border(0.6.dp, gold.copy(alpha = 0.35f), RoundedCornerShape(5.dp)),
+                                .height(13.dp)
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(Color(0x9E140F2E))
+                                .border(0.6.dp, gold.copy(alpha = 0.42f), RoundedCornerShape(4.dp)),
                         )
                     }
                 }
@@ -378,18 +383,18 @@ private fun PinnedGoddessLunaCard(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .height(16.dp)
-                            .clip(RoundedCornerShape(5.dp))
-                            .background(Color(0xCC110D29))
-                            .border(0.6.dp, gold.copy(alpha = 0.3f), RoundedCornerShape(5.dp)),
+                            .height(14.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(Color(0x940F0B26))
+                            .border(0.6.dp, gold.copy(alpha = 0.35f), RoundedCornerShape(4.dp)),
                     )
                     Box(
                         modifier = Modifier
                             .weight(2.6f)
-                            .height(16.dp)
-                            .clip(RoundedCornerShape(5.dp))
-                            .background(Color(0xCC171233))
-                            .border(0.6.dp, gold.copy(alpha = 0.45f), RoundedCornerShape(5.dp)),
+                            .height(14.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(Color(0xAA140F2E))
+                            .border(0.6.dp, gold.copy(alpha = 0.50f), RoundedCornerShape(4.dp)),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
@@ -397,34 +402,46 @@ private fun PinnedGoddessLunaCard(
                             fontSize = 9.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = gold,
+                            maxLines = 1,
                         )
                     }
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .height(16.dp)
-                            .clip(RoundedCornerShape(5.dp))
+                            .height(14.dp)
+                            .clip(RoundedCornerShape(4.dp))
                             .background(Color(0xFF9D7BF8)),
                     )
                 }
             }
         }
 
-        // Title + Active status
+        // Title + Goddess Avatar + Active status
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Icon(
-                    imageVector = Icons.Filled.NightsStay,
-                    contentDescription = null,
-                    tint = gold,
-                    modifier = Modifier.size(18.dp),
+                Image(
+                    painter = painterResource(id = R.drawable.img_goddess_luna),
+                    contentDescription = stringResource(R.string.cd_goddess_luna),
+                    contentScale = ContentScale.Crop,
+                    alignment = Alignment.TopCenter,
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .border(
+                            width = 1.4.dp,
+                            brush = Brush.linearGradient(colors = listOf(gold, violet)),
+                            shape = CircleShape,
+                        ),
                 )
                 Column {
                     Text(
@@ -432,11 +449,15 @@ private fun PinnedGoddessLunaCard(
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFFFFFBEB),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = "Celestial crescent aurora & moonbeam aura",
+                        text = "Moon Goddess portrait & celestial aura",
                         style = MaterialTheme.typography.bodySmall,
                         color = Color(0xFFD8CCFF),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -446,7 +467,7 @@ private fun PinnedGoddessLunaCard(
                     modifier = Modifier
                         .clip(CircleShape)
                         .background(gold)
-                        .padding(horizontal = 9.dp, vertical = 4.dp),
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
@@ -461,15 +482,27 @@ private fun PinnedGoddessLunaCard(
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF241642),
+                        maxLines = 1,
+                        softWrap = false,
                     )
                 }
             } else {
-                Text(
-                    text = "Tap to equip",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = gold,
-                )
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(gold.copy(alpha = 0.16f))
+                        .border(0.8.dp, gold.copy(alpha = 0.55f), CircleShape)
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                ) {
+                    Text(
+                        text = "Equip",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = gold,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
             }
         }
 
