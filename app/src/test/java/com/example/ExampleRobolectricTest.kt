@@ -2,6 +2,7 @@ package com.example
 
 import android.content.Context
 import android.content.Intent
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -18,6 +19,7 @@ import com.example.dictionary.SuggestionResult
 import com.example.ui.companion.CompanionTab
 import com.example.ui.companion.ImeActivationStatus
 import com.example.ui.companion.LunaCompanionScreen
+import com.example.ui.theme.LocalBackdropAnimationsEnabled
 import com.example.ui.theme.LunaTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -64,48 +66,44 @@ class ExampleRobolectricTest {
         var currentTab by mutableStateOf(CompanionTab.HOME)
         val dict = EnglishDictionary().apply { loadLines(sequenceOf("luna", "keyboard", "hello")) }
 
-        composeTestRule.mainClock.autoAdvance = false
         composeTestRule.setContent {
-            LunaTheme(themeMode = selectedTheme) {
-                LunaCompanionScreen(
-                    selectedTab = currentTab,
-                    preferences = KeyboardPreferences(themeMode = selectedTheme),
-                    imeStatus = ImeActivationStatus(isEnabled = false, isSelectedAsDefault = false),
-                    sandboxText = "",
-                    dictionary = dict,
-                    dictionaryLoaded = true,
-                    onSelectTab = { currentTab = it },
-                    onOpenImeSettings = {},
-                    onShowImePicker = {},
-                    onSandboxTextChange = {},
-                    onClearSandbox = {},
-                    onInspectWord = { SuggestionResult(emptyList()) },
-                    onTestHaptic = {},
-                    onThemeModeChange = { selectedTheme = it },
-                    onShowNumberRowChange = {},
-                    onAutoCorrectChange = {},
-                    onAutoCapChange = {},
-                    onDoubleSpacePeriodChange = {},
-                    onKeyPopupChange = {},
-                    onHapticEnabledChange = {},
-                    onHapticStrengthChange = {},
-                    onAddCustomWord = {},
-                    onRemoveCustomWord = {},
-                )
+            CompositionLocalProvider(LocalBackdropAnimationsEnabled provides false) {
+                LunaTheme(themeMode = selectedTheme) {
+                    LunaCompanionScreen(
+                        selectedTab = currentTab,
+                        preferences = KeyboardPreferences(themeMode = selectedTheme),
+                        imeStatus = ImeActivationStatus(isEnabled = false, isSelectedAsDefault = false),
+                        sandboxText = "",
+                        dictionary = dict,
+                        dictionaryLoaded = true,
+                        onSelectTab = { currentTab = it },
+                        onOpenImeSettings = {},
+                        onShowImePicker = {},
+                        onSandboxTextChange = {},
+                        onClearSandbox = {},
+                        onInspectWord = { SuggestionResult(emptyList()) },
+                        onTestHaptic = {},
+                        onThemeModeChange = { selectedTheme = it },
+                        onShowNumberRowChange = {},
+                        onAutoCorrectChange = {},
+                        onAutoCapChange = {},
+                        onDoubleSpacePeriodChange = {},
+                        onKeyPopupChange = {},
+                        onHapticEnabledChange = {},
+                        onHapticStrengthChange = {},
+                        onAddCustomWord = {},
+                        onRemoveCustomWord = {},
+                    )
+                }
             }
         }
 
         composeTestRule.waitForIdle()
-        composeTestRule.mainClock.advanceTimeBy(300L)
-        composeTestRule.onNodeWithTag("enable_keyboard_button").performScrollTo()
-        composeTestRule.mainClock.advanceTimeBy(200L)
-        composeTestRule.onNodeWithTag("enable_keyboard_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("enable_keyboard_button").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("nav_studio").performClick()
-        composeTestRule.mainClock.advanceTimeBy(350L)
-        composeTestRule.onNodeWithTag("theme_dark").performScrollTo()
-        composeTestRule.mainClock.advanceTimeBy(300L)
-        composeTestRule.onNodeWithTag("theme_dark").assertIsDisplayed().performClick()
-        composeTestRule.mainClock.advanceTimeBy(200L)
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("theme_dark").performScrollTo().assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
         assertEquals(LunaThemeMode.DARK, selectedTheme)
     }
 }

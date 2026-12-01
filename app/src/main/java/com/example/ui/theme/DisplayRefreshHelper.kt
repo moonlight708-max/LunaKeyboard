@@ -25,25 +25,25 @@ object DisplayRefreshHelper {
 
             if (display != null) {
                 val currentMode = display.mode
-                val bestMode = display.supportedModes
+                val mode60Hz = display.supportedModes
                     .filter {
                         it.physicalWidth == currentMode.physicalWidth &&
                             it.physicalHeight == currentMode.physicalHeight
                     }
-                    .maxByOrNull { it.refreshRate }
+                    .minByOrNull { kotlin.math.abs(it.refreshRate - 60f) }
 
-                if (bestMode != null && bestMode.refreshRate > currentMode.refreshRate) {
+                if (mode60Hz != null && kotlin.math.abs(mode60Hz.refreshRate - currentMode.refreshRate) > 1f) {
                     val attrs = window.attributes
-                    if (attrs.preferredDisplayModeId != bestMode.modeId) {
-                        attrs.preferredDisplayModeId = bestMode.modeId
+                    if (attrs.preferredDisplayModeId != mode60Hz.modeId) {
+                        attrs.preferredDisplayModeId = mode60Hz.modeId
                         window.attributes = attrs
                     }
                 }
             }
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
-                window.setFrameRateBoostOnTouchEnabled(true)
-                window.decorView.requestedFrameRate = 120f
+                window.setFrameRateBoostOnTouchEnabled(false)
+                window.decorView.requestedFrameRate = 60f
             }
         }
     }

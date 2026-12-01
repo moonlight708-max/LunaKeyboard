@@ -7,6 +7,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -125,16 +126,25 @@ private val SakuraPetals = listOf(
     PetalSeed(0.36f, 0.92f, 0.12f, 18f, 4.3f, 28f, Color(0xC7F472B6)),
 )
 
+val LocalBackdropAnimationsEnabled = staticCompositionLocalOf { true }
+
+private const val FRAME_INTERVAL_60FPS_NANOS = 15_500_000L
+
 @Composable
 fun rememberFrameClockSeconds(active: Boolean): State<Float> {
+    val enabled = active && LocalBackdropAnimationsEnabled.current
     val timeSec = remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(active) {
-        if (!active) return@LaunchedEffect
+    LaunchedEffect(enabled) {
+        if (!enabled) return@LaunchedEffect
         var startNanos = -1L
+        var lastEmitNanos = -1L
         while (true) {
             withInfiniteAnimationFrameNanos { frameNanos ->
                 if (startNanos < 0L) startNanos = frameNanos
-                timeSec.floatValue = (frameNanos - startNanos) / 1_000_000_000f
+                if (lastEmitNanos < 0L || frameNanos - lastEmitNanos >= FRAME_INTERVAL_60FPS_NANOS) {
+                    lastEmitNanos = frameNanos
+                    timeSec.floatValue = (frameNanos - startNanos) / 1_000_000_000f
+                }
             }
         }
     }

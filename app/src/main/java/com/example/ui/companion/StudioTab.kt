@@ -375,7 +375,7 @@ fun StudioTab(
                         modifier = Modifier.size(16.dp),
                     )
                     Text(
-                        text = "Live 90fps Motion Themes",
+                        text = "Live 60fps Motion Themes",
                         style = MaterialTheme.typography.labelLarge,
                         color = colorScheme.onSurface,
                         fontWeight = FontWeight.SemiBold,
@@ -703,7 +703,7 @@ private fun AnimatedThemeSwatchCard(
                     .padding(horizontal = 6.dp, vertical = 2.dp),
             ) {
                 Text(
-                    text = "90fps",
+                    text = "60fps",
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
                     color = accentColor,
