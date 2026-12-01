@@ -1,6 +1,14 @@
 package com.example.ui.companion
 
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -64,6 +72,7 @@ fun LunaCompanionScreen(
     onAutoCorrectChange: (Boolean) -> Unit,
     onAutoCapChange: (Boolean) -> Unit,
     onDoubleSpacePeriodChange: (Boolean) -> Unit,
+    onAutoFullscreenChange: (Boolean) -> Unit = {},
     onKeyPopupChange: (Boolean) -> Unit,
     onHapticEnabledChange: (Boolean) -> Unit,
     onHapticStrengthChange: (Int) -> Unit,
@@ -170,7 +179,25 @@ fun LunaCompanionScreen(
                             .verticalScroll(rememberScrollState())
                             .padding(horizontal = 16.dp, vertical = 16.dp),
                     ) {
-                        Crossfade(targetState = selectedTab, label = "tab_crossfade") { tab ->
+                        AnimatedContent(
+                            targetState = selectedTab,
+                            transitionSpec = {
+                                val direction = if (targetState.ordinal >= initialState.ordinal) 1 else -1
+                                (fadeIn(animationSpec = tween(180)) +
+                                    slideInHorizontally(
+                                        animationSpec = spring(
+                                            dampingRatio = 0.85f,
+                                            stiffness = Spring.StiffnessMediumLow,
+                                        ),
+                                        initialOffsetX = { width -> direction * (width / 10) },
+                                    )) togetherWith (fadeOut(animationSpec = tween(130)) +
+                                    slideOutHorizontally(
+                                        animationSpec = tween(130),
+                                        targetOffsetX = { width -> -direction * (width / 14) },
+                                    ))
+                            },
+                            label = "tab_animated_content",
+                        ) { tab ->
                             when (tab) {
                                 CompanionTab.HOME -> SetupHomeTab(
                                     imeStatus = imeStatus,
@@ -189,6 +216,7 @@ fun LunaCompanionScreen(
                                     onKeyPopupChange = onKeyPopupChange,
                                     onHapticEnabledChange = onHapticEnabledChange,
                                     onHapticStrengthChange = onHapticStrengthChange,
+                                    onAutoFullscreenChange = onAutoFullscreenChange,
                                     onTestHaptic = onTestHaptic,
                                 )
                                 CompanionTab.TYPING -> TypingTab(

@@ -4,6 +4,7 @@ import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.inputmethodservice.InputMethodService
 import android.os.Build
 import android.view.KeyEvent
@@ -22,7 +23,9 @@ import com.example.data.KeyboardPreferences
 import com.example.data.LunaSettingsRepository
 import com.example.dictionary.EnglishDictionary
 import com.example.ime.ui.LunaKeyboardView
+import com.example.ui.theme.DisplayRefreshHelper
 import com.example.ui.theme.LunaTheme
+import com.example.ui.theme.isLunaThemeDark
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -185,6 +188,7 @@ class LunaInputMethodService : InputMethodService() {
     override fun onStartInputView(editorInfo: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(editorInfo, restarting)
         lifecycleOwner.onStartResume()
+        configureImeWindow()
         val showGlobe = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             runCatching { shouldOfferSwitchingToNextInputMethod() }.getOrDefault(false)
         } else {
@@ -198,7 +202,15 @@ class LunaInputMethodService : InputMethodService() {
     override fun onWindowShown() {
         super.onWindowShown()
         lifecycleOwner.onStartResume()
+        configureImeWindow()
         syncSystemClipboard()
+    }
+
+    private fun configureImeWindow() {
+        val nightMask = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        val systemDark = nightMask == Configuration.UI_MODE_NIGHT_YES
+        val isDark = isLunaThemeDark(preferencesFlow.value.themeMode, systemDark)
+        DisplayRefreshHelper.configureKeyboardWindow(window?.window, isDarkTheme = isDark, context = this)
     }
 
     override fun onWindowHidden() {

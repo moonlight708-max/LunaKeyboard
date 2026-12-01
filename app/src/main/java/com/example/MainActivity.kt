@@ -9,7 +9,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -17,7 +19,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ui.companion.LunaCompanionScreen
 import com.example.ui.companion.LunaCompanionViewModel
+import com.example.ui.theme.DisplayRefreshHelper
 import com.example.ui.theme.LunaTheme
+import com.example.ui.theme.isLunaThemeDark
 
 class MainActivity : ComponentActivity() {
 
@@ -26,6 +30,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        DisplayRefreshHelper.enableHighRefreshRate(window, this)
 
         setContent {
             val selectedTab by viewModel.selectedTab.collectAsStateWithLifecycle()
@@ -33,12 +38,28 @@ class MainActivity : ComponentActivity() {
             val imeStatus by viewModel.imeStatus.collectAsStateWithLifecycle()
             val sandboxText by viewModel.sandboxText.collectAsStateWithLifecycle()
             val dictionaryLoaded by viewModel.dictionaryLoaded.collectAsStateWithLifecycle()
+            val systemDark = isSystemInDarkTheme()
+            val isDarkContent = isLunaThemeDark(preferences.themeMode, systemDark)
+
+            LaunchedEffect(preferences.autoFullscreen, isDarkContent) {
+                DisplayRefreshHelper.applyImmersiveFullscreen(
+                    window = window,
+                    enabled = preferences.autoFullscreen,
+                    isDarkContent = isDarkContent,
+                )
+            }
 
             val lifecycleOwner = LocalLifecycleOwner.current
-            DisposableEffect(lifecycleOwner) {
+            DisposableEffect(lifecycleOwner, preferences.autoFullscreen, isDarkContent) {
                 val observer = LifecycleEventObserver { _, event ->
                     if (event == Lifecycle.Event.ON_RESUME) {
                         viewModel.refreshImeStatus()
+                        DisplayRefreshHelper.enableHighRefreshRate(window, this@MainActivity)
+                        DisplayRefreshHelper.applyImmersiveFullscreen(
+                            window = window,
+                            enabled = preferences.autoFullscreen,
+                            isDarkContent = isDarkContent,
+                        )
                     }
                 }
                 lifecycleOwner.lifecycle.addObserver(observer)
@@ -74,6 +95,7 @@ class MainActivity : ComponentActivity() {
                     onAutoCorrectChange = viewModel::setAutoCorrectEnabled,
                     onAutoCapChange = viewModel::setAutoCapEnabled,
                     onDoubleSpacePeriodChange = viewModel::setDoubleSpacePeriod,
+                    onAutoFullscreenChange = viewModel::setAutoFullscreen,
                     onKeyPopupChange = viewModel::setKeyPopupEnabled,
                     onHapticEnabledChange = viewModel::setHapticEnabled,
                     onHapticStrengthChange = viewModel::setHapticStrengthMs,
@@ -88,6 +110,15 @@ class MainActivity : ComponentActivity() {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) {
             viewModel.refreshImeStatus()
+            val prefs = viewModel.preferences.value
+            val nightMask = resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
+            val isDarkContent = isLunaThemeDark(prefs.themeMode, nightMask == android.content.res.Configuration.UI_MODE_NIGHT_YES)
+            DisplayRefreshHelper.enableHighRefreshRate(window, this)
+            DisplayRefreshHelper.applyImmersiveFullscreen(
+                window = window,
+                enabled = prefs.autoFullscreen,
+                isDarkContent = isDarkContent,
+            )
         }
     }
 }

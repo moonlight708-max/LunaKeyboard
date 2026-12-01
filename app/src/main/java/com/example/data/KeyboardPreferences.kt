@@ -1,11 +1,21 @@
 package com.example.data
 
+import androidx.compose.runtime.Immutable
+
 enum class LunaThemeMode {
     AUTO,
     DARK,
     LIGHT,
+    AURORA,
+    NEBULA,
+    OCEAN,
+    SAKURA;
+
+    val isAnimated: Boolean
+        get() = this == AURORA || this == NEBULA || this == OCEAN || this == SAKURA
 }
 
+@Immutable
 data class KeyboardPreferences(
     val themeMode: LunaThemeMode = LunaThemeMode.AUTO,
     val showNumberRow: Boolean = true,
@@ -15,6 +25,7 @@ data class KeyboardPreferences(
     val autoCorrectEnabled: Boolean = true,
     val autoCapEnabled: Boolean = true,
     val doubleSpacePeriod: Boolean = true,
+    val autoFullscreen: Boolean = true,
     val customWords: Set<String> = emptySet(),
     val clipboardHistory: List<String> = emptyList(),
 )

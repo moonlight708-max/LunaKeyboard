@@ -28,6 +28,7 @@ class LunaSettingsRepository(private val context: Context) {
         val AUTO_CORRECT_ENABLED = booleanPreferencesKey("auto_correct_enabled")
         val AUTO_CAP_ENABLED = booleanPreferencesKey("auto_cap_enabled")
         val DOUBLE_SPACE_PERIOD = booleanPreferencesKey("double_space_period")
+        val AUTO_FULLSCREEN = booleanPreferencesKey("auto_fullscreen")
         val CUSTOM_WORDS = stringSetPreferencesKey("custom_words")
         val CLIPBOARD_HISTORY = stringPreferencesKey("clipboard_history_json")
     }
@@ -45,6 +46,7 @@ class LunaSettingsRepository(private val context: Context) {
             autoCorrectEnabled = prefs[Keys.AUTO_CORRECT_ENABLED] ?: true,
             autoCapEnabled = prefs[Keys.AUTO_CAP_ENABLED] ?: true,
             doubleSpacePeriod = prefs[Keys.DOUBLE_SPACE_PERIOD] ?: true,
+            autoFullscreen = prefs[Keys.AUTO_FULLSCREEN] ?: true,
             customWords = prefs[Keys.CUSTOM_WORDS] ?: emptySet(),
             clipboardHistory = decodeClipboardHistory(prefs[Keys.CLIPBOARD_HISTORY]),
         )
@@ -80,6 +82,10 @@ class LunaSettingsRepository(private val context: Context) {
 
     suspend fun setDoubleSpacePeriod(enabled: Boolean) {
         context.lunaDataStore.edit { it[Keys.DOUBLE_SPACE_PERIOD] = enabled }
+    }
+
+    suspend fun setAutoFullscreen(enabled: Boolean) {
+        context.lunaDataStore.edit { it[Keys.AUTO_FULLSCREEN] = enabled }
     }
 
     suspend fun addCustomWord(word: String) {

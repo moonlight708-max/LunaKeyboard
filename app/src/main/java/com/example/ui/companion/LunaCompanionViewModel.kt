@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.KeyboardPreferences
@@ -26,6 +27,7 @@ enum class CompanionTab {
     TYPING,
 }
 
+@Immutable
 data class ImeActivationStatus(
     val isEnabled: Boolean = false,
     val isSelectedAsDefault: Boolean = false,
@@ -139,6 +141,10 @@ class LunaCompanionViewModel(application: Application) : AndroidViewModel(applic
 
     fun setDoubleSpacePeriod(enabled: Boolean) = viewModelScope.launch {
         repository.setDoubleSpacePeriod(enabled)
+    }
+
+    fun setAutoFullscreen(enabled: Boolean) = viewModelScope.launch {
+        repository.setAutoFullscreen(enabled)
     }
 
     fun addCustomWord(word: String) = viewModelScope.launch {

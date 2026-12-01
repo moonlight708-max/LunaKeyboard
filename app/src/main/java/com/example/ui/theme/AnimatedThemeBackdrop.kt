@@ -1,0 +1,385 @@
+package com.example.ui.theme
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.unit.dp
+import com.example.data.LunaThemeMode
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+
+private data class StarSeed(
+    val xFrac: Float,
+    val yFrac: Float,
+    val radiusDp: Float,
+    val phase: Float,
+    val speed: Float,
+)
+
+private data class PetalSeed(
+    val xFrac: Float,
+    val yOffset: Float,
+    val speed: Float,
+    val swayAmp: Float,
+    val sizeDp: Float,
+    val rotSpeed: Float,
+    val color: Color,
+)
+
+private val StarSeeds = listOf(
+    StarSeed(0.08f, 0.16f, 1.3f, 0.2f, 1.8f),
+    StarSeed(0.18f, 0.42f, 1.0f, 1.4f, 2.3f),
+    StarSeed(0.27f, 0.14f, 1.5f, 2.5f, 1.6f),
+    StarSeed(0.39f, 0.30f, 1.1f, 3.8f, 2.1f),
+    StarSeed(0.51f, 0.12f, 1.4f, 0.9f, 2.5f),
+    StarSeed(0.63f, 0.38f, 1.2f, 4.1f, 1.7f),
+    StarSeed(0.74f, 0.19f, 1.6f, 2.1f, 2.0f),
+    StarSeed(0.84f, 0.45f, 1.0f, 5.0f, 2.4f),
+    StarSeed(0.92f, 0.22f, 1.4f, 1.1f, 1.9f),
+    StarSeed(0.14f, 0.72f, 1.1f, 3.1f, 2.2f),
+    StarSeed(0.46f, 0.68f, 1.3f, 0.6f, 1.5f),
+    StarSeed(0.81f, 0.78f, 1.2f, 2.9f, 2.0f),
+)
+
+private val SakuraPetals = listOf(
+    PetalSeed(0.07f, 0.10f, 0.11f, 18f, 5.2f, 38f, Color(0xFFFBCFE8)),
+    PetalSeed(0.15f, 0.48f, 0.14f, 24f, 4.4f, -44f, Color(0xFFF9A8D4)),
+    PetalSeed(0.23f, 0.82f, 0.09f, 16f, 5.8f, 30f, Color(0xFFFDA4AF)),
+    PetalSeed(0.32f, 0.26f, 0.13f, 22f, 4.8f, 52f, Color(0xFFFBCFE8)),
+    PetalSeed(0.42f, 0.65f, 0.12f, 20f, 5.0f, -35f, Color(0xFFF472B6)),
+    PetalSeed(0.51f, 0.04f, 0.15f, 25f, 4.2f, 46f, Color(0xFFFDA4AF)),
+    PetalSeed(0.60f, 0.41f, 0.10f, 19f, 5.6f, -40f, Color(0xFFFBCFE8)),
+    PetalSeed(0.69f, 0.79f, 0.13f, 21f, 4.6f, 34f, Color(0xFFF9A8D4)),
+    PetalSeed(0.78f, 0.18f, 0.11f, 17f, 5.4f, -48f, Color(0xFFFDA4AF)),
+    PetalSeed(0.87f, 0.54f, 0.14f, 23f, 4.5f, 41f, Color(0xFFFBCFE8)),
+    PetalSeed(0.94f, 0.90f, 0.10f, 15f, 5.1f, -32f, Color(0xFFF9A8D4)),
+    PetalSeed(0.36f, 0.92f, 0.12f, 18f, 4.3f, 28f, Color(0xFFF472B6)),
+)
+
+@Composable
+fun rememberFrameClockSeconds(active: Boolean): State<Float> {
+    val timeSec = remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(active) {
+        if (!active) return@LaunchedEffect
+        var startNanos = -1L
+        while (true) {
+            withFrameNanos { frameNanos ->
+                if (startNanos < 0L) startNanos = frameNanos
+                timeSec.floatValue = (frameNanos - startNanos) / 1_000_000_000f
+            }
+        }
+    }
+    return timeSec
+}
+
+@Composable
+fun AnimatedThemeBackdrop(
+    themeMode: LunaThemeMode,
+    modifier: Modifier = Modifier,
+    ambientStatic: Boolean = false,
+) {
+    val shouldAnimate = themeMode.isAnimated || ambientStatic
+    val timeState = rememberFrameClockSeconds(active = shouldAnimate)
+    val path1 = remember { Path() }
+    val path2 = remember { Path() }
+    val petalPath = remember { Path() }
+
+    Canvas(modifier = modifier) {
+        val t = timeState.value
+        when (themeMode) {
+            LunaThemeMode.AURORA -> drawAurora(t, path1, path2)
+            LunaThemeMode.NEBULA -> drawNebula(t)
+            LunaThemeMode.OCEAN -> drawOcean(t, path1, path2)
+            LunaThemeMode.SAKURA -> drawSakura(t, petalPath)
+            LunaThemeMode.LIGHT -> {
+                drawRect(color = LightLunaKeyboardColors.deckBackground)
+            }
+            LunaThemeMode.DARK,
+            LunaThemeMode.AUTO -> {
+                drawRect(color = DarkLunaKeyboardColors.deckBackground)
+                if (ambientStatic) {
+                    drawStars(t, alphaScale = 0.45f, tint = Color(0xFFB4C8FF))
+                }
+            }
+        }
+    }
+}
+
+private fun DrawScope.drawAurora(t: Float, path1: Path, path2: Path) {
+    val w = size.width
+    val h = size.height
+    drawRect(
+        brush = Brush.verticalGradient(
+            colors = listOf(Color(0xFF060E1B), Color(0xFF0A192B), Color(0xFF07111F))
+        )
+    )
+
+    // Primary northern light curtain
+    path1.reset()
+    val steps = 16
+    path1.moveTo(0f, h)
+    for (i in 0..steps) {
+        val frac = i / steps.toFloat()
+        val x = w * frac
+        val wave = sin(frac * PI.toFloat() * 2.2f + t * 0.95f) * h * 0.16f +
+            cos(frac * PI.toFloat() * 3.8f - t * 0.65f) * h * 0.08f
+        val y = h * 0.36f + wave
+        path1.lineTo(x, y)
+    }
+    path1.lineTo(w, h)
+    path1.close()
+
+    drawPath(
+        path = path1,
+        brush = Brush.linearGradient(
+            colors = listOf(
+                Color(0x552DD4BF),
+                Color(0x4438BDF8),
+                Color(0x4D818CF8),
+                Color(0x1107111F),
+            ),
+            start = Offset(w * (0.2f + 0.15f * sin(t * 0.4f)), 0f),
+            end = Offset(w * 0.8f, h),
+        ),
+    )
+
+    // Secondary emerald-cyan ribbon
+    path2.reset()
+    path2.moveTo(0f, h)
+    for (i in 0..steps) {
+        val frac = i / steps.toFloat()
+        val x = w * frac
+        val wave = cos(frac * PI.toFloat() * 2.6f - t * 1.15f) * h * 0.13f +
+            sin(frac * PI.toFloat() * 1.5f + t * 0.7f) * h * 0.07f
+        val y = h * 0.56f + wave
+        path2.lineTo(x, y)
+    }
+    path2.lineTo(w, h)
+    path2.close()
+
+    drawPath(
+        path = path2,
+        brush = Brush.verticalGradient(
+            colors = listOf(Color(0x4A34D399), Color(0x2814B8A6), Color.Transparent),
+        ),
+    )
+
+    drawStars(t, alphaScale = 0.7f, tint = Color(0xFFCCFBF1))
+}
+
+private fun DrawScope.drawNebula(t: Float) {
+    val w = size.width
+    val h = size.height
+    drawRect(
+        brush = Brush.linearGradient(
+            colors = listOf(Color(0xFF0A0618), Color(0xFF160B2E), Color(0xFF0D081F)),
+        )
+    )
+
+    val orb1 = Offset(
+        x = w * (0.28f + 0.18f * cos(t * 0.55f)),
+        y = h * (0.38f + 0.18f * sin(t * 0.72f)),
+    )
+    val orb2 = Offset(
+        x = w * (0.72f + 0.16f * sin(t * 0.48f)),
+        y = h * (0.58f + 0.16f * cos(t * 0.62f)),
+    )
+    val orb3 = Offset(
+        x = w * (0.50f + 0.22f * sin(t * 0.35f + 1.2f)),
+        y = h * (0.28f + 0.14f * cos(t * 0.50f)),
+    )
+
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(Color(0x709333EA), Color(0x286366F1), Color.Transparent),
+            center = orb1,
+            radius = w * 0.55f,
+        ),
+        radius = w * 0.55f,
+        center = orb1,
+    )
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(Color(0x66EC4899), Color(0x22A855F7), Color.Transparent),
+            center = orb2,
+            radius = w * 0.48f,
+        ),
+        radius = w * 0.48f,
+        center = orb2,
+    )
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(Color(0x4D38BDF8), Color.Transparent),
+            center = orb3,
+            radius = w * 0.38f,
+        ),
+        radius = w * 0.38f,
+        center = orb3,
+    )
+
+    drawStars(t, alphaScale = 0.85f, tint = Color(0xFFE9D5FF))
+}
+
+private fun DrawScope.drawOcean(t: Float, path1: Path, path2: Path) {
+    val w = size.width
+    val h = size.height
+    drawRect(
+        brush = Brush.verticalGradient(
+            colors = listOf(Color(0xFF04101B), Color(0xFF082032), Color(0xFF051320))
+        )
+    )
+
+    val steps = 18
+    path1.reset()
+    path1.moveTo(0f, h)
+    for (i in 0..steps) {
+        val frac = i / steps.toFloat()
+        val x = w * frac
+        val y = h * 0.34f +
+            sin(frac * PI.toFloat() * 3.0f - t * 1.4f) * h * 0.11f +
+            cos(frac * PI.toFloat() * 1.8f + t * 0.8f) * h * 0.06f
+        path1.lineTo(x, y)
+    }
+    path1.lineTo(w, h)
+    path1.close()
+
+    drawPath(
+        path = path1,
+        brush = Brush.verticalGradient(
+            colors = listOf(Color(0x580EA5E9), Color(0x260284C7), Color.Transparent)
+        ),
+    )
+
+    path2.reset()
+    path2.moveTo(0f, h)
+    for (i in 0..steps) {
+        val frac = i / steps.toFloat()
+        val x = w * frac
+        val y = h * 0.58f +
+            cos(frac * PI.toFloat() * 2.5f + t * 1.65f) * h * 0.10f +
+            sin(frac * PI.toFloat() * 4.0f - t * 1.1f) * h * 0.04f
+        path2.lineTo(x, y)
+    }
+    path2.lineTo(w, h)
+    path2.close()
+
+    drawPath(
+        path = path2,
+        brush = Brush.verticalGradient(
+            colors = listOf(Color(0x4D2DD4BF), Color(0x1E0EA5E9), Color.Transparent)
+        ),
+    )
+
+    // Rising bioluminescent bubbles/motes
+    for (i in 0 until 8) {
+        val seed = StarSeeds[i]
+        val cycle = ((seed.yFrac - t * (0.08f + seed.speed * 0.02f)) % 1f + 1f) % 1f
+        val x = w * seed.xFrac + sin(t * 1.5f + seed.phase) * 8.dp.toPx()
+        val y = h * cycle
+        drawCircle(
+            color = Color(0x667DD3FC),
+            radius = (seed.radiusDp * 1.5f).dp.toPx(),
+            center = Offset(x, y),
+        )
+    }
+}
+
+private fun DrawScope.drawSakura(t: Float, petalPath: Path) {
+    val w = size.width
+    val h = size.height
+    drawRect(
+        brush = Brush.verticalGradient(
+            colors = listOf(Color(0xFF170A16), Color(0xFF281124), Color(0xFF1A0B18))
+        )
+    )
+
+    // Soft warm blossom bloom
+    val glowCenter = Offset(w * (0.82f + 0.06f * sin(t * 0.4f)), h * 0.25f)
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(Color(0x4DF472B6), Color(0x18EC4899), Color.Transparent),
+            center = glowCenter,
+            radius = w * 0.55f,
+        ),
+        radius = w * 0.55f,
+        center = glowCenter,
+    )
+
+    // Drifting sakura petals
+    SakuraPetals.forEach { p ->
+        val progressY = ((p.yOffset + t * p.speed) % 1.16f) - 0.08f
+        val y = h * progressY
+        val x = w * p.xFrac + sin(t * 1.6f + p.yOffset * 6f) * p.swayAmp.dp.toPx()
+        val angle = t * p.rotSpeed + p.yOffset * 180f
+        val r = p.sizeDp.dp.toPx()
+
+        rotate(degrees = angle, pivot = Offset(x, y)) {
+            petalPath.reset()
+            petalPath.moveTo(x, y - r)
+            petalPath.cubicTo(
+                x + r * 0.9f,
+                y - r * 0.4f,
+                x + r * 0.7f,
+                y + r * 0.8f,
+                x,
+                y + r,
+            )
+            petalPath.cubicTo(
+                x - r * 0.7f,
+                y + r * 0.8f,
+                x - r * 0.9f,
+                y - r * 0.4f,
+                x,
+                y - r,
+            )
+            petalPath.close()
+            drawPath(petalPath, color = p.color.copy(alpha = 0.78f))
+        }
+    }
+}
+
+private fun DrawScope.drawStars(t: Float, alphaScale: Float, tint: Color) {
+    val w = size.width
+    val h = size.height
+    StarSeeds.forEach { star ->
+        val twinkle = (0.35f + 0.65f * ((sin(t * star.speed + star.phase) + 1f) * 0.5f)) * alphaScale
+        drawCircle(
+            color = tint.copy(alpha = twinkle),
+            radius = star.radiusDp.dp.toPx(),
+            center = Offset(w * star.xFrac, h * star.yFrac),
+        )
+    }
+}
+
+fun DrawScope.drawRoundedKeyGlow(
+    center: Offset,
+    radius: Float,
+    color: Color,
+    alpha: Float,
+) {
+    if (alpha <= 0.01f) return
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(color.copy(alpha = alpha), Color.Transparent),
+            center = center,
+            radius = radius,
+        ),
+        radius = radius,
+        center = center,
+    )
+}
+
+fun Size.toCenter(): Offset = Offset(width / 2f, height / 2f)

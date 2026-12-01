@@ -41,7 +41,89 @@ private val LunaLightColorScheme = lightColorScheme(
     outline = LunaOutlineLight,
 )
 
+private val AuroraColorScheme = darkColorScheme(
+    primary = AuroraPrimary,
+    onPrimary = AuroraOnPrimary,
+    primaryContainer = AuroraPrimaryContainer,
+    onPrimaryContainer = AuroraOnPrimaryContainer,
+    secondary = ColorTokens.AuroraSecondary,
+    onSecondary = AuroraOnPrimary,
+    background = AuroraBackground,
+    onBackground = LunaOnSurfaceDark,
+    surface = AuroraSurface,
+    onSurface = LunaOnSurfaceDark,
+    surfaceVariant = AuroraSurfaceVariant,
+    onSurfaceVariant = LunaOnSurfaceVariantDark,
+    outline = AuroraOutline,
+)
+
+private val NebulaColorScheme = darkColorScheme(
+    primary = NebulaPrimary,
+    onPrimary = NebulaOnPrimary,
+    primaryContainer = NebulaPrimaryContainer,
+    onPrimaryContainer = NebulaOnPrimaryContainer,
+    secondary = ColorTokens.NebulaSecondary,
+    onSecondary = NebulaOnPrimary,
+    background = NebulaBackground,
+    onBackground = LunaOnSurfaceDark,
+    surface = NebulaSurface,
+    onSurface = LunaOnSurfaceDark,
+    surfaceVariant = NebulaSurfaceVariant,
+    onSurfaceVariant = LunaOnSurfaceVariantDark,
+    outline = NebulaOutline,
+)
+
+private val OceanColorScheme = darkColorScheme(
+    primary = OceanPrimary,
+    onPrimary = OceanOnPrimary,
+    primaryContainer = OceanPrimaryContainer,
+    onPrimaryContainer = OceanOnPrimaryContainer,
+    secondary = ColorTokens.OceanSecondary,
+    onSecondary = OceanOnPrimary,
+    background = OceanBackground,
+    onBackground = LunaOnSurfaceDark,
+    surface = OceanSurface,
+    onSurface = LunaOnSurfaceDark,
+    surfaceVariant = OceanSurfaceVariant,
+    onSurfaceVariant = LunaOnSurfaceVariantDark,
+    outline = OceanOutline,
+)
+
+private val SakuraColorScheme = darkColorScheme(
+    primary = SakuraPrimary,
+    onPrimary = SakuraOnPrimary,
+    primaryContainer = SakuraPrimaryContainer,
+    onPrimaryContainer = SakuraOnPrimaryContainer,
+    secondary = ColorTokens.SakuraSecondary,
+    onSecondary = SakuraOnPrimary,
+    background = SakuraBackground,
+    onBackground = LunaOnSurfaceDark,
+    surface = SakuraSurface,
+    onSurface = LunaOnSurfaceDark,
+    surfaceVariant = SakuraSurfaceVariant,
+    onSurfaceVariant = LunaOnSurfaceVariantDark,
+    outline = SakuraOutline,
+)
+
+private object ColorTokens {
+    val AuroraSecondary = androidx.compose.ui.graphics.Color(0xFF7DD3FC)
+    val NebulaSecondary = androidx.compose.ui.graphics.Color(0xFFF472B6)
+    val OceanSecondary = androidx.compose.ui.graphics.Color(0xFF2DD4BF)
+    val SakuraSecondary = androidx.compose.ui.graphics.Color(0xFFFDA4AF)
+}
+
 val LocalLunaKeyboardColors = staticCompositionLocalOf { DarkLunaKeyboardColors }
+val LocalLunaThemeMode = staticCompositionLocalOf { LunaThemeMode.AUTO }
+
+fun isLunaThemeDark(themeMode: LunaThemeMode, systemDark: Boolean): Boolean = when (themeMode) {
+    LunaThemeMode.AUTO -> systemDark
+    LunaThemeMode.LIGHT -> false
+    LunaThemeMode.DARK,
+    LunaThemeMode.AURORA,
+    LunaThemeMode.NEBULA,
+    LunaThemeMode.OCEAN,
+    LunaThemeMode.SAKURA -> true
+}
 
 @Composable
 fun LunaTheme(
@@ -49,16 +131,33 @@ fun LunaTheme(
     content: @Composable () -> Unit,
 ) {
     val systemDark = isSystemInDarkTheme()
-    val useDark = when (themeMode) {
-        LunaThemeMode.AUTO -> systemDark
-        LunaThemeMode.DARK -> true
-        LunaThemeMode.LIGHT -> false
+    val effectiveMode = when (themeMode) {
+        LunaThemeMode.AUTO -> if (systemDark) LunaThemeMode.DARK else LunaThemeMode.LIGHT
+        else -> themeMode
     }
 
-    val colorScheme = if (useDark) LunaDarkColorScheme else LunaLightColorScheme
-    val keyboardColors = if (useDark) DarkLunaKeyboardColors else LightLunaKeyboardColors
+    val colorScheme = when (effectiveMode) {
+        LunaThemeMode.LIGHT -> LunaLightColorScheme
+        LunaThemeMode.DARK, LunaThemeMode.AUTO -> LunaDarkColorScheme
+        LunaThemeMode.AURORA -> AuroraColorScheme
+        LunaThemeMode.NEBULA -> NebulaColorScheme
+        LunaThemeMode.OCEAN -> OceanColorScheme
+        LunaThemeMode.SAKURA -> SakuraColorScheme
+    }
 
-    CompositionLocalProvider(LocalLunaKeyboardColors provides keyboardColors) {
+    val keyboardColors = when (effectiveMode) {
+        LunaThemeMode.LIGHT -> LightLunaKeyboardColors
+        LunaThemeMode.DARK, LunaThemeMode.AUTO -> DarkLunaKeyboardColors
+        LunaThemeMode.AURORA -> AuroraLunaKeyboardColors
+        LunaThemeMode.NEBULA -> NebulaLunaKeyboardColors
+        LunaThemeMode.OCEAN -> OceanLunaKeyboardColors
+        LunaThemeMode.SAKURA -> SakuraLunaKeyboardColors
+    }
+
+    CompositionLocalProvider(
+        LocalLunaKeyboardColors provides keyboardColors,
+        LocalLunaThemeMode provides effectiveMode,
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = LunaTypography,

@@ -3,17 +3,20 @@ package com.example.dictionary
 import android.content.Context
 import androidx.annotation.RawRes
 import com.example.R
+import androidx.compose.runtime.Immutable
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
+@Immutable
 data class SuggestionItem(
     val text: String,
     val isAutoCorrect: Boolean = false,
     val isRawKeep: Boolean = false,
 )
 
+@Immutable
 data class SuggestionResult(
     val suggestions: List<SuggestionItem>,
     val autoCorrectWord: String? = null,

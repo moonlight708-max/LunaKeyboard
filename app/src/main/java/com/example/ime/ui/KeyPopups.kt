@@ -1,5 +1,10 @@
 package com.example.ime.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -12,10 +17,15 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
@@ -26,11 +36,13 @@ import com.example.ui.theme.LocalLunaKeyboardColors
 import com.example.ui.theme.PlusJakartaSansFamily
 import kotlin.math.roundToInt
 
+@Immutable
 data class ActiveKeyPopup(
     val label: String,
     val keyBoundsInRoot: Rect,
 )
 
+@Immutable
 data class LongPressPopupState(
     val options: List<String>,
     val selectedIndex: Int,
@@ -49,18 +61,38 @@ fun KeyPreviewPopupOverlay(
     val popupWidthPx = with(density) { 54.dp.toPx() }
     val popupHeightPx = with(density) { 58.dp.toPx() }
     val gapPx = with(density) { 8.dp.toPx() }
+    val liftTravelPx = with(density) { 10.dp.toPx() }
 
     val rawX = popup.keyBoundsInRoot.center.x - popupWidthPx / 2f
     val clampedX = rawX.coerceIn(4f, (rootWidthPx - popupWidthPx - 4f).coerceAtLeast(4f))
     val offsetY = (popup.keyBoundsInRoot.top - popupHeightPx - gapPx).coerceAtLeast(2f)
 
+    val popProgress = remember(popup.label, popup.keyBoundsInRoot) { Animatable(0.76f) }
+    LaunchedEffect(popup.label, popup.keyBoundsInRoot) {
+        popProgress.snapTo(0.76f)
+        popProgress.animateTo(
+            targetValue = 1f,
+            animationSpec = spring(
+                dampingRatio = 0.56f,
+                stiffness = 950f,
+            ),
+        )
+    }
+
     Box(
         modifier = Modifier
             .zIndex(25f)
             .offset { IntOffset(clampedX.roundToInt(), offsetY.roundToInt()) }
+            .graphicsLayer {
+                val p = popProgress.value
+                scaleX = p
+                scaleY = p
+                translationY = (1f - p) * liftTravelPx
+                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
+            }
             .widthIn(min = 54.dp)
             .height(58.dp)
-            .shadow(10.dp, RoundedCornerShape(14.dp))
+            .shadow(12.dp, RoundedCornerShape(14.dp))
             .background(colors.popupBackground, RoundedCornerShape(14.dp))
             .border(1.dp, colors.popupBorder, RoundedCornerShape(14.dp)),
         contentAlignment = Alignment.Center,
@@ -93,12 +125,30 @@ fun LongPressPopupOverlay(
     val clampedX = rawX.coerceIn(6f, (rootWidthPx - totalWidthPx - 6f).coerceAtLeast(6f))
     val offsetY = (popup.keyBoundsInRoot.top - popupHeightPx - gapPx).coerceAtLeast(2f)
 
+    val appearScale = remember(popup.keyBoundsInRoot) { Animatable(0.82f) }
+    LaunchedEffect(popup.keyBoundsInRoot) {
+        appearScale.snapTo(0.82f)
+        appearScale.animateTo(
+            targetValue = 1f,
+            animationSpec = spring(
+                dampingRatio = 0.60f,
+                stiffness = 850f,
+            ),
+        )
+    }
+
     Row(
         modifier = Modifier
             .zIndex(30f)
             .offset { IntOffset(clampedX.roundToInt(), offsetY.roundToInt()) }
+            .graphicsLayer {
+                val s = appearScale.value
+                scaleX = s
+                scaleY = s
+                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
+            }
             .height(52.dp)
-            .shadow(12.dp, RoundedCornerShape(14.dp))
+            .shadow(14.dp, RoundedCornerShape(14.dp))
             .background(colors.popupBackground, RoundedCornerShape(14.dp))
             .border(1.dp, colors.popupBorder, RoundedCornerShape(14.dp))
             .padding(horizontal = 6.dp, vertical = 5.dp),
@@ -107,12 +157,26 @@ fun LongPressPopupOverlay(
     ) {
         popup.options.forEachIndexed { index, charOption ->
             val selected = index == popup.selectedIndex
+            val itemScale by animateFloatAsState(
+                targetValue = if (selected) 1.06f else 1f,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = 900f),
+                label = "lp_item_scale",
+            )
+            val pillColor by animateColorAsState(
+                targetValue = if (selected) colors.accentKeyBackground else colors.popupBackground,
+                animationSpec = spring(stiffness = Spring.StiffnessHigh),
+                label = "lp_pill_color",
+            )
             Box(
                 modifier = Modifier
+                    .graphicsLayer {
+                        scaleX = itemScale
+                        scaleY = itemScale
+                    }
                     .widthIn(min = 38.dp)
                     .height(42.dp)
                     .background(
-                        color = if (selected) colors.accentKeyBackground else colors.popupBackground,
+                        color = pillColor,
                         shape = RoundedCornerShape(10.dp),
                     ),
                 contentAlignment = Alignment.Center,

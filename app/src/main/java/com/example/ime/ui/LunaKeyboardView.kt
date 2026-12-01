@@ -1,5 +1,16 @@
 package com.example.ime.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -10,13 +21,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Backspace
@@ -47,9 +62,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -72,9 +89,13 @@ import com.example.ime.model.KeyboardLayouts
 import com.example.ime.model.KeyboardPage
 import com.example.ime.model.ShiftState
 import com.example.ime.model.SpecialKeyType
+import com.example.ui.theme.AnimatedThemeBackdrop
 import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.LocalLunaKeyboardColors
+import com.example.ui.theme.LocalLunaThemeMode
 import com.example.ui.theme.PlusJakartaSansFamily
+import com.example.ui.theme.drawRoundedKeyGlow
+import com.example.ui.theme.toCenter
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -104,21 +125,37 @@ fun LunaKeyboardView(
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalLunaKeyboardColors.current
+    val themeMode = LocalLunaThemeMode.current
     var rootCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var rootWidthPx by remember { mutableIntStateOf(0) }
     var activeKeyPopup by remember { mutableStateOf<ActiveKeyPopup?>(null) }
     var longPressPopup by remember { mutableStateOf<LongPressPopupState?>(null) }
 
+    val safeKeyboardInsets = WindowInsets.navigationBars.union(
+        WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)
+    )
+
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .background(colors.deckBackground)
-            .then(if (applyNavigationBarsPadding) Modifier.navigationBarsPadding() else Modifier)
             .onGloballyPositioned { rootCoordinates = it }
             .onSizeChanged { rootWidthPx = it.width },
     ) {
+        AnimatedThemeBackdrop(
+            themeMode = themeMode,
+            modifier = Modifier.matchParentSize(),
+        )
+
         Column(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (applyNavigationBarsPadding) {
+                        Modifier.windowInsetsPadding(safeKeyboardInsets)
+                    } else {
+                        Modifier
+                    }
+                ),
         ) {
             SuggestionAndToolbarStrip(
                 uiState = uiState,
@@ -160,87 +197,106 @@ fun LunaKeyboardView(
 
             HorizontalDivider(thickness = 0.5.dp, color = colors.divider)
 
-            when (uiState.currentPage) {
-                KeyboardPage.EMOJI -> {
-                    EmojiPickerPanel(
-                        recentEmojis = uiState.recentEmojis,
-                        onEmojiSelected = onEmojiSelected,
-                        onBackspace = onBackspacePressed,
-                        onReturnToAbc = { onPageSelected(KeyboardPage.QWERTY) },
-                        onTapFeedback = onTapHaptic,
-                    )
-                }
-                KeyboardPage.CLIPBOARD -> {
-                    ClipboardPanel(
-                        items = uiState.clipboardHistory,
-                        onClipSelected = onClipboardItemSelected,
-                        onDeleteClip = onDeleteClipboardClip,
-                        onClearAll = onClearClipboardHistory,
-                        onBackspace = onBackspacePressed,
-                        onReturnToAbc = { onPageSelected(KeyboardPage.QWERTY) },
-                        onTapFeedback = onTapHaptic,
-                    )
-                }
-                else -> {
-                    val rows = remember(
-                        uiState.currentPage,
-                        preferences.showNumberRow,
-                        uiState.showGlobeKey,
-                    ) {
-                        when (uiState.currentPage) {
-                            KeyboardPage.QWERTY -> KeyboardLayouts.qwertyRows(
-                                showNumberRow = preferences.showNumberRow,
-                                showGlobeKey = uiState.showGlobeKey,
-                            )
-                            KeyboardPage.SYMBOLS_PRIMARY -> KeyboardLayouts.symbolsPrimaryRows
-                            KeyboardPage.SYMBOLS_SECONDARY -> KeyboardLayouts.symbolsSecondaryRows
-                            KeyboardPage.EMOJI, KeyboardPage.CLIPBOARD -> emptyList()
-                        }
+            AnimatedContent(
+                targetState = uiState.currentPage,
+                transitionSpec = {
+                    (fadeIn(animationSpec = tween(140)) +
+                        slideInVertically(
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                stiffness = Spring.StiffnessMedium,
+                            ),
+                            initialOffsetY = { it / 14 },
+                        )) togetherWith (fadeOut(animationSpec = tween(110)) +
+                        slideOutVertically(
+                            animationSpec = tween(110),
+                            targetOffsetY = { -it / 18 },
+                        ))
+                },
+                label = "keyboard_page_transition",
+            ) { page ->
+                when (page) {
+                    KeyboardPage.EMOJI -> {
+                        EmojiPickerPanel(
+                            recentEmojis = uiState.recentEmojis,
+                            onEmojiSelected = onEmojiSelected,
+                            onBackspace = onBackspacePressed,
+                            onReturnToAbc = { onPageSelected(KeyboardPage.QWERTY) },
+                            onTapFeedback = onTapHaptic,
+                        )
                     }
+                    KeyboardPage.CLIPBOARD -> {
+                        ClipboardPanel(
+                            items = uiState.clipboardHistory,
+                            onClipSelected = onClipboardItemSelected,
+                            onDeleteClip = onDeleteClipboardClip,
+                            onClearAll = onClearClipboardHistory,
+                            onBackspace = onBackspacePressed,
+                            onReturnToAbc = { onPageSelected(KeyboardPage.QWERTY) },
+                            onTapFeedback = onTapHaptic,
+                        )
+                    }
+                    else -> {
+                        val rows = remember(
+                            page,
+                            preferences.showNumberRow,
+                            uiState.showGlobeKey,
+                        ) {
+                            when (page) {
+                                KeyboardPage.QWERTY -> KeyboardLayouts.qwertyRows(
+                                    showNumberRow = preferences.showNumberRow,
+                                    showGlobeKey = uiState.showGlobeKey,
+                                )
+                                KeyboardPage.SYMBOLS_PRIMARY -> KeyboardLayouts.symbolsPrimaryRows
+                                KeyboardPage.SYMBOLS_SECONDARY -> KeyboardLayouts.symbolsSecondaryRows
+                                KeyboardPage.EMOJI, KeyboardPage.CLIPBOARD -> emptyList()
+                            }
+                        }
 
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 4.dp, vertical = 6.dp),
-                        verticalArrangement = Arrangement.spacedBy(7.dp),
-                    ) {
-                        rows.forEachIndexed { rowIndex, rowKeys ->
-                            val isCompactRow2 = uiState.currentPage == KeyboardPage.QWERTY &&
-                                ((preferences.showNumberRow && rowIndex == 2) ||
-                                    (!preferences.showNumberRow && rowIndex == 1))
-                            val isNumberRow = (uiState.currentPage == KeyboardPage.QWERTY &&
-                                preferences.showNumberRow && rowIndex == 0) ||
-                                (uiState.currentPage == KeyboardPage.SYMBOLS_PRIMARY && rowIndex == 0)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 4.dp, vertical = 6.dp),
+                            verticalArrangement = Arrangement.spacedBy(7.dp),
+                        ) {
+                            rows.forEachIndexed { rowIndex, rowKeys ->
+                                val isCompactRow2 = page == KeyboardPage.QWERTY &&
+                                    ((preferences.showNumberRow && rowIndex == 2) ||
+                                        (!preferences.showNumberRow && rowIndex == 1))
+                                val isNumberRow = (page == KeyboardPage.QWERTY &&
+                                    preferences.showNumberRow && rowIndex == 0) ||
+                                    (page == KeyboardPage.SYMBOLS_PRIMARY && rowIndex == 0)
 
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = if (isCompactRow2) 16.dp else 0.dp),
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                rowKeys.forEach { keySpec ->
-                                    KeyButton(
-                                        keySpec = keySpec,
-                                        shiftState = uiState.shiftState,
-                                        imeAction = uiState.imeAction,
-                                        isNumberRow = isNumberRow,
-                                        keyPopupEnabled = preferences.keyPopupEnabled,
-                                        rootCoordinatesProvider = { rootCoordinates },
-                                        onShowPreview = { activeKeyPopup = it },
-                                        onShowLongPress = { longPressPopup = it },
-                                        onTapHaptic = onTapHaptic,
-                                        onLongPressHaptic = onLongPressHaptic,
-                                        onCharCommitted = onCharTyped,
-                                        onSpacePressed = onSpacePressed,
-                                        onBackspacePressed = onBackspacePressed,
-                                        onShiftPressed = onShiftPressed,
-                                        onEnterPressed = onEnterPressed,
-                                        onPageSelected = onPageSelected,
-                                        onMoveCursor = onMoveCursor,
-                                        onGlobePressed = onGlobePressed,
-                                        modifier = Modifier.weight(keySpec.weight),
-                                    )
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = if (isCompactRow2) 16.dp else 0.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    rowKeys.forEach { keySpec ->
+                                        KeyButton(
+                                            keySpec = keySpec,
+                                            shiftState = uiState.shiftState,
+                                            imeAction = uiState.imeAction,
+                                            isNumberRow = isNumberRow,
+                                            keyPopupEnabled = preferences.keyPopupEnabled,
+                                            rootCoordinatesProvider = { rootCoordinates },
+                                            onShowPreview = { activeKeyPopup = it },
+                                            onShowLongPress = { longPressPopup = it },
+                                            onTapHaptic = onTapHaptic,
+                                            onLongPressHaptic = onLongPressHaptic,
+                                            onCharCommitted = onCharTyped,
+                                            onSpacePressed = onSpacePressed,
+                                            onBackspacePressed = onBackspacePressed,
+                                            onShiftPressed = onShiftPressed,
+                                            onEnterPressed = onEnterPressed,
+                                            onPageSelected = onPageSelected,
+                                            onMoveCursor = onMoveCursor,
+                                            onGlobePressed = onGlobePressed,
+                                            modifier = Modifier.weight(keySpec.weight),
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -491,7 +547,7 @@ private fun KeyButton(
         keySpec.type == SpecialKeyType.SHIFT &&
         shiftState != ShiftState.OFF
 
-    val backgroundColor = when {
+    val targetBackgroundColor = when {
         isAccent && isPressed -> colors.accentKeyPressedBackground
         isAccent -> colors.accentKeyBackground
         isShiftActive -> colors.accentKeyBackground
@@ -503,12 +559,38 @@ private fun KeyButton(
         else -> colors.keyBackground
     }
 
+    val animatedBgColor by animateColorAsState(
+        targetValue = targetBackgroundColor,
+        animationSpec = tween(durationMillis = if (isPressed) 35 else 120),
+        label = "key_bg",
+    )
+    val pressProgress by animateFloatAsState(
+        targetValue = if (isPressed) 1f else 0f,
+        animationSpec = spring(
+            dampingRatio = 0.58f,
+            stiffness = 1200f,
+        ),
+        label = "key_press_spring",
+    )
+    val glowAlpha by animateFloatAsState(
+        targetValue = if (isPressed) 0.42f else 0f,
+        animationSpec = tween(durationMillis = if (isPressed) 30 else 170),
+        label = "key_glow",
+    )
+
     val keyHeight = if (isNumberRow) 40.dp else 48.dp
     val cellWidthPx = with(density) { 40.dp.toPx() }
+    val pressDepthPx = with(density) { 2.dp.toPx() }
 
     Box(
         modifier = modifier
             .height(keyHeight)
+            .graphicsLayer {
+                val p = pressProgress
+                scaleX = 1f - 0.07f * p
+                scaleY = 1f - 0.085f * p
+                translationY = p * pressDepthPx
+            }
             .shadow(
                 elevation = if (isPressed) 0.dp else 1.5.dp,
                 shape = RoundedCornerShape(8.dp),
@@ -516,7 +598,15 @@ private fun KeyButton(
                 spotColor = colors.keyShadow,
             )
             .clip(RoundedCornerShape(8.dp))
-            .background(backgroundColor)
+            .background(animatedBgColor)
+            .drawBehind {
+                drawRoundedKeyGlow(
+                    center = size.toCenter(),
+                    radius = size.maxDimension * 0.72f,
+                    color = colors.glowAccent,
+                    alpha = glowAlpha,
+                )
+            }
             .onGloballyPositioned { keyCoordinates = it }
             .pointerInput(keySpec.let { if (it is KeySpec.CharKey) it.id else (it as KeySpec.ActionKey).id }) {
                 awaitEachGesture {

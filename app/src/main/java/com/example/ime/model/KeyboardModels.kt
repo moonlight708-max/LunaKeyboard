@@ -1,5 +1,7 @@
 package com.example.ime.model
 
+import androidx.compose.runtime.Immutable
+
 enum class KeyboardPage {
     QWERTY,
     SYMBOLS_PRIMARY,
@@ -35,9 +37,11 @@ enum class SpecialKeyType {
     ENTER,
 }
 
+@Immutable
 sealed interface KeySpec {
     val weight: Float
 
+    @Immutable
     data class CharKey(
         val id: String,
         val primary: String,
@@ -47,6 +51,7 @@ sealed interface KeySpec {
         override val weight: Float = 1f,
     ) : KeySpec
 
+    @Immutable
     data class ActionKey(
         val id: String,
         val type: SpecialKeyType,

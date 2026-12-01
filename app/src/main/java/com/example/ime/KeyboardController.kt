@@ -3,6 +3,7 @@ package com.example.ime
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
+import androidx.compose.runtime.Immutable
 import com.example.data.KeyboardPreferences
 import com.example.dictionary.EnglishDictionary
 import com.example.dictionary.SuggestionItem
@@ -72,6 +73,7 @@ private data class AutoCorrectionRecord(
     val trailing: String,
 )
 
+@Immutable
 data class KeyboardUiState(
     val currentPage: KeyboardPage = KeyboardPage.QWERTY,
     val shiftState: ShiftState = ShiftState.OFF,

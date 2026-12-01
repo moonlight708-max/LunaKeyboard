@@ -59,6 +59,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.ui.theme.AnimatedThemeBackdrop
+import com.example.ui.theme.LocalLunaThemeMode
 
 @Composable
 fun SetupHomeTab(
@@ -99,6 +101,7 @@ private fun CelestialHeroBanner(
     onOpenStudio: () -> Unit,
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val activeThemeMode = LocalLunaThemeMode.current
     val statusText = when {
         imeStatus.isEnabled && imeStatus.isSelectedAsDefault -> stringResource(R.string.status_ready)
         imeStatus.isEnabled -> stringResource(R.string.status_enabled_only)
@@ -124,32 +127,39 @@ private fun CelestialHeroBanner(
             )
             .border(1.dp, Color(0xFF334470), RoundedCornerShape(26.dp)),
     ) {
-        Canvas(modifier = Modifier.matchParentSize()) {
-            val w = size.width
-            val h = size.height
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(Color(0x4D7C9EFF), Color.Transparent),
-                    center = Offset(w * 0.18f, h * 0.35f),
-                    radius = w * 0.45f,
-                ),
-                radius = w * 0.45f,
-                center = Offset(w * 0.18f, h * 0.35f),
+        if (activeThemeMode.isAnimated) {
+            AnimatedThemeBackdrop(
+                themeMode = activeThemeMode,
+                modifier = Modifier.matchParentSize(),
             )
-            val stars = listOf(
-                Offset(0.72f, 0.22f) to 2.2f,
-                Offset(0.84f, 0.18f) to 1.5f,
-                Offset(0.91f, 0.42f) to 2.6f,
-                Offset(0.65f, 0.78f) to 1.6f,
-                Offset(0.79f, 0.66f) to 2.0f,
-                Offset(0.55f, 0.16f) to 1.4f,
-            )
-            stars.forEach { (pos, radius) ->
+        } else {
+            Canvas(modifier = Modifier.matchParentSize()) {
+                val w = size.width
+                val h = size.height
                 drawCircle(
-                    color = Color(0x99DCE6FF),
-                    radius = radius.dp.toPx(),
-                    center = Offset(w * pos.x, h * pos.y),
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color(0x4D7C9EFF), Color.Transparent),
+                        center = Offset(w * 0.18f, h * 0.35f),
+                        radius = w * 0.45f,
+                    ),
+                    radius = w * 0.45f,
+                    center = Offset(w * 0.18f, h * 0.35f),
                 )
+                val stars = listOf(
+                    Offset(0.72f, 0.22f) to 2.2f,
+                    Offset(0.84f, 0.18f) to 1.5f,
+                    Offset(0.91f, 0.42f) to 2.6f,
+                    Offset(0.65f, 0.78f) to 1.6f,
+                    Offset(0.79f, 0.66f) to 2.0f,
+                    Offset(0.55f, 0.16f) to 1.4f,
+                )
+                stars.forEach { (pos, radius) ->
+                    drawCircle(
+                        color = Color(0x99DCE6FF),
+                        radius = radius.dp.toPx(),
+                        center = Offset(w * pos.x, h * pos.y),
+                    )
+                }
             }
         }
 

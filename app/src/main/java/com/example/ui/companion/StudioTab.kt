@@ -2,6 +2,9 @@ package com.example.ui.companion
 
 import android.text.InputType
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,8 +20,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Dialpad
+import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Vibration
@@ -31,7 +36,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -45,16 +49,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.data.KeyboardPreferences
 import com.example.data.LunaThemeMode
 import com.example.dictionary.EnglishDictionary
 import com.example.ime.ImeConnection
 import com.example.ime.KeyboardController
 import com.example.ime.ui.LunaKeyboardView
+import com.example.ui.theme.AnimatedThemeBackdrop
 import com.example.ui.theme.LunaTheme
 import kotlin.math.roundToInt
 
@@ -146,6 +153,7 @@ fun StudioTab(
     onKeyPopupChange: (Boolean) -> Unit,
     onHapticEnabledChange: (Boolean) -> Unit,
     onHapticStrengthChange: (Int) -> Unit,
+    onAutoFullscreenChange: (Boolean) -> Unit = {},
     onTestHaptic: () -> Unit,
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -351,6 +359,79 @@ fun StudioTab(
                         modifier = Modifier.weight(1f),
                     )
                 }
+
+                HorizontalDivider(color = colorScheme.outline.copy(alpha = 0.25f))
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.AutoAwesome,
+                        contentDescription = null,
+                        tint = colorScheme.primary,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = "Live 90fps Motion Themes",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colorScheme.onSurface,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        AnimatedThemeSwatchCard(
+                            label = "Aurora",
+                            themeMode = LunaThemeMode.AURORA,
+                            keyColor = Color(0xCC122538),
+                            accentColor = Color(0xFF2DD4BF),
+                            selected = preferences.themeMode == LunaThemeMode.AURORA,
+                            onClick = { onThemeModeChange(LunaThemeMode.AURORA) },
+                            testTag = "theme_aurora",
+                            modifier = Modifier.weight(1f),
+                        )
+                        AnimatedThemeSwatchCard(
+                            label = "Nebula",
+                            themeMode = LunaThemeMode.NEBULA,
+                            keyColor = Color(0xCC221640),
+                            accentColor = Color(0xFFC084FC),
+                            selected = preferences.themeMode == LunaThemeMode.NEBULA,
+                            onClick = { onThemeModeChange(LunaThemeMode.NEBULA) },
+                            testTag = "theme_nebula",
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        AnimatedThemeSwatchCard(
+                            label = "Ocean Wave",
+                            themeMode = LunaThemeMode.OCEAN,
+                            keyColor = Color(0xCC0E283D),
+                            accentColor = Color(0xFF38BDF8),
+                            selected = preferences.themeMode == LunaThemeMode.OCEAN,
+                            onClick = { onThemeModeChange(LunaThemeMode.OCEAN) },
+                            testTag = "theme_ocean",
+                            modifier = Modifier.weight(1f),
+                        )
+                        AnimatedThemeSwatchCard(
+                            label = "Sakura",
+                            themeMode = LunaThemeMode.SAKURA,
+                            keyColor = Color(0xCC331930),
+                            accentColor = Color(0xFFF472B6),
+                            selected = preferences.themeMode == LunaThemeMode.SAKURA,
+                            onClick = { onThemeModeChange(LunaThemeMode.SAKURA) },
+                            testTag = "theme_sakura",
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
             }
         }
 
@@ -368,6 +449,17 @@ fun StudioTab(
                     .padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                PreferenceToggleItem(
+                    icon = Icons.Filled.Fullscreen,
+                    title = "Auto Fullscreen Mode",
+                    subtitle = "Hide the 3-button nav bar when using Luna app",
+                    checked = preferences.autoFullscreen,
+                    onCheckedChange = onAutoFullscreenChange,
+                    testTag = "switch_auto_fullscreen",
+                )
+
+                HorizontalDivider(color = colorScheme.outline.copy(alpha = 0.25f))
+
                 PreferenceToggleItem(
                     icon = Icons.Filled.Dialpad,
                     title = "Top Number Row",
@@ -449,9 +541,18 @@ private fun ThemeSwatchCard(
     modifier: Modifier = Modifier,
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val cardScale by animateFloatAsState(
+        targetValue = if (selected) 1.02f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "swatch_scale",
+    )
 
     Column(
         modifier = modifier
+            .graphicsLayer {
+                scaleX = cardScale
+                scaleY = cardScale
+            }
             .clip(RoundedCornerShape(16.dp))
             .background(
                 if (selected) colorScheme.primaryContainer else colorScheme.surfaceVariant
@@ -497,5 +598,108 @@ private fun ThemeSwatchCard(
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             color = if (selected) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+@Composable
+private fun AnimatedThemeSwatchCard(
+    label: String,
+    themeMode: LunaThemeMode,
+    keyColor: Color,
+    accentColor: Color,
+    selected: Boolean,
+    onClick: () -> Unit,
+    testTag: String,
+    modifier: Modifier = Modifier,
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val cardScale by animateFloatAsState(
+        targetValue = if (selected) 1.02f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "anim_swatch_scale",
+    )
+
+    Column(
+        modifier = modifier
+            .graphicsLayer {
+                scaleX = cardScale
+                scaleY = cardScale
+            }
+            .clip(RoundedCornerShape(16.dp))
+            .background(
+                if (selected) colorScheme.primaryContainer else colorScheme.surfaceVariant
+            )
+            .border(
+                width = if (selected) 2.dp else 1.dp,
+                color = if (selected) accentColor else colorScheme.outline.copy(alpha = 0.45f),
+                shape = RoundedCornerShape(16.dp),
+            )
+            .clickable(onClick = onClick)
+            .padding(10.dp)
+            .testTag(testTag),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .clip(RoundedCornerShape(10.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            AnimatedThemeBackdrop(
+                themeMode = themeMode,
+                modifier = Modifier.matchParentSize(),
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                repeat(2) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(16.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(keyColor),
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(0.9f)
+                        .height(16.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(accentColor),
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                color = if (selected) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
+            )
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(accentColor.copy(alpha = 0.18f))
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+            ) {
+                Text(
+                    text = "90fps",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = accentColor,
+                )
+            }
+        }
     }
 }
