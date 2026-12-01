@@ -26,8 +26,10 @@
     <string name="cd_shift">Shift</string>
     <string name="cd_backspace">Backspace</string>
     <string name="cd_emoji">Emoji picker</string>
+    <string name="cd_gif">Anime GIF picker</string>
     <string name="cd_clipboard">Clipboard history</string>
     <string name="cd_globe">Switch keyboard</string>
     <string name="cd_settings">Keyboard settings</string>
     <string name="cd_enter">Action key</string>
+    <string name="cd_goddess_luna">Goddess Luna exclusive theme</string>
 </resources>

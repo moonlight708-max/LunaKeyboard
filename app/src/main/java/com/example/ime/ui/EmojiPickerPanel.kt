@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -52,6 +53,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun EmojiPickerPanel(
     recentEmojis: List<String>,
+    isGoddessLunaActive: Boolean = false,
     onEmojiSelected: (String) -> Unit,
     onBackspace: (Boolean) -> Unit,
     onReturnToAbc: () -> Unit,
@@ -60,17 +62,32 @@ fun EmojiPickerPanel(
 ) {
     val colors = LocalLunaKeyboardColors.current
     val scope = rememberCoroutineScope()
-    var selectedTabIndex by remember { mutableIntStateOf(1) } // Start on Smileys; tab 0 is Recent
+    var selectedTabIndex by remember(isGoddessLunaActive) { mutableIntStateOf(1) }
 
-    val tabs = remember {
-        listOf("Recent" to "🕒") + EmojiCatalog.categories.map { it.label to it.icon }
+    val categoriesList = remember(isGoddessLunaActive) {
+        if (isGoddessLunaActive) {
+            listOf(
+                com.example.ime.model.EmojiCategory(
+                    id = "goddess_luna",
+                    label = "Luna",
+                    icon = "🌙",
+                    emojis = EmojiCatalog.goddessExclusiveEmojis,
+                )
+            ) + EmojiCatalog.categories
+        } else {
+            EmojiCatalog.categories
+        }
     }
 
-    val activeEmojis = remember(selectedTabIndex, recentEmojis) {
+    val tabs = remember(categoriesList) {
+        listOf("Recent" to "🕒") + categoriesList.map { it.label to it.icon }
+    }
+
+    val activeEmojis = remember(selectedTabIndex, recentEmojis, categoriesList) {
         if (selectedTabIndex == 0) {
             recentEmojis
         } else {
-            EmojiCatalog.categories.getOrNull(selectedTabIndex - 1)?.emojis.orEmpty()
+            categoriesList.getOrNull(selectedTabIndex - 1)?.emojis.orEmpty()
         }
     }
 
@@ -133,7 +150,18 @@ fun EmojiPickerPanel(
             horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            items(activeEmojis) { emoji ->
+            items(
+                items = activeEmojis,
+                span = { emoji ->
+                    GridItemSpan(
+                        when {
+                            emoji.length >= 8 -> 3
+                            emoji.length > 3 -> 2
+                            else -> 1
+                        }
+                    )
+                },
+            ) { emoji ->
                 Box(
                     modifier = Modifier
                         .height(44.dp)
@@ -147,7 +175,13 @@ fun EmojiPickerPanel(
                 ) {
                     Text(
                         text = emoji,
-                        fontSize = 24.sp,
+                        color = colors.keyText,
+                        fontSize = when {
+                            emoji.length >= 8 -> 12.sp
+                            emoji.length > 3 -> 14.sp
+                            else -> 24.sp
+                        },
+                        maxLines = 1,
                     )
                 }
             }

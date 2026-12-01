@@ -11,6 +11,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -41,9 +42,11 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.EmojiEmotions
+import androidx.compose.material.icons.filled.GifBox
 import androidx.compose.material.icons.filled.KeyboardCapslock
 import androidx.compose.material.icons.filled.KeyboardTab
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.HorizontalDivider
@@ -84,6 +87,7 @@ import com.example.R
 import com.example.data.KeyboardPreferences
 import com.example.dictionary.SuggestionItem
 import com.example.ime.KeyboardUiState
+import com.example.ime.gif.AnimeGifItem
 import com.example.ime.model.ImeActionType
 import com.example.ime.model.KeySpec
 import com.example.ime.model.KeyboardLayouts
@@ -95,6 +99,7 @@ import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.LocalLunaKeyboardColors
 import com.example.ui.theme.LocalLunaThemeMode
 import com.example.ui.theme.PlusJakartaSansFamily
+import com.example.ui.theme.drawGoddessKeyRipple
 import com.example.ui.theme.drawRoundedKeyGlow
 import com.example.ui.theme.toCenter
 import kotlinx.coroutines.delay
@@ -114,6 +119,7 @@ fun LunaKeyboardView(
     onSuggestionSelected: (SuggestionItem) -> Unit,
     onPageSelected: (KeyboardPage) -> Unit,
     onEmojiSelected: (String) -> Unit,
+    onGifSelected: (AnimeGifItem) -> Unit = {},
     onQuickPastePressed: () -> Unit = {},
     onDismissQuickPaste: () -> Unit = {},
     onClipboardItemSelected: (String) -> Unit = {},
@@ -183,6 +189,15 @@ fun LunaKeyboardView(
                     }
                     onPageSelected(nextPage)
                 },
+                onToggleGif = {
+                    onTapHaptic()
+                    val nextPage = if (uiState.currentPage == KeyboardPage.GIF) {
+                        KeyboardPage.QWERTY
+                    } else {
+                        KeyboardPage.GIF
+                    }
+                    onPageSelected(nextPage)
+                },
                 onToggleClipboard = {
                     onTapHaptic()
                     val nextPage = if (uiState.currentPage == KeyboardPage.CLIPBOARD) {
@@ -222,7 +237,18 @@ fun LunaKeyboardView(
                     KeyboardPage.EMOJI -> {
                         EmojiPickerPanel(
                             recentEmojis = uiState.recentEmojis,
+                            isGoddessLunaActive = themeMode.isExclusive,
                             onEmojiSelected = onEmojiSelected,
+                            onBackspace = onBackspacePressed,
+                            onReturnToAbc = { onPageSelected(KeyboardPage.QWERTY) },
+                            onTapFeedback = onTapHaptic,
+                        )
+                    }
+                    KeyboardPage.GIF -> {
+                        GifPickerPanel(
+                            recentGifs = uiState.recentGifs,
+                            statusMessage = uiState.gifStatusMessage,
+                            onGifSelected = onGifSelected,
                             onBackspace = onBackspacePressed,
                             onReturnToAbc = { onPageSelected(KeyboardPage.QWERTY) },
                             onTapFeedback = onTapHaptic,
@@ -252,7 +278,7 @@ fun LunaKeyboardView(
                                 )
                                 KeyboardPage.SYMBOLS_PRIMARY -> KeyboardLayouts.symbolsPrimaryRows
                                 KeyboardPage.SYMBOLS_SECONDARY -> KeyboardLayouts.symbolsSecondaryRows
-                                KeyboardPage.EMOJI, KeyboardPage.CLIPBOARD -> emptyList()
+                                KeyboardPage.EMOJI, KeyboardPage.GIF, KeyboardPage.CLIPBOARD -> emptyList()
                             }
                         }
 
@@ -327,29 +353,49 @@ private fun SuggestionAndToolbarStrip(
     onQuickPastePressed: () -> Unit,
     onDismissQuickPaste: () -> Unit,
     onToggleEmoji: () -> Unit,
+    onToggleGif: () -> Unit,
     onToggleClipboard: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     val colors = LocalLunaKeyboardColors.current
+    val isExclusiveLuna = LocalLunaThemeMode.current.isExclusive
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(44.dp)
             .background(colors.suggestionStripBackground)
-            .padding(horizontal = 6.dp),
+            .padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(
             onClick = onToggleEmoji,
             modifier = Modifier
-                .size(38.dp)
+                .size(34.dp)
                 .testTag("strip_emoji_button"),
         ) {
             Icon(
                 imageVector = Icons.Filled.EmojiEmotions,
                 contentDescription = stringResource(R.string.cd_emoji),
                 tint = if (uiState.currentPage == KeyboardPage.EMOJI) {
+                    colors.accentKeyBackground
+                } else {
+                    colors.modifierKeyText
+                },
+                modifier = Modifier.size(19.dp),
+            )
+        }
+
+        IconButton(
+            onClick = onToggleGif,
+            modifier = Modifier
+                .size(34.dp)
+                .testTag("strip_gif_button"),
+        ) {
+            Icon(
+                imageVector = Icons.Filled.GifBox,
+                contentDescription = stringResource(R.string.cd_gif),
+                tint = if (uiState.currentPage == KeyboardPage.GIF) {
                     colors.accentKeyBackground
                 } else {
                     colors.modifierKeyText
@@ -361,7 +407,7 @@ private fun SuggestionAndToolbarStrip(
         IconButton(
             onClick = onToggleClipboard,
             modifier = Modifier
-                .size(38.dp)
+                .size(34.dp)
                 .testTag("strip_clipboard_button"),
         ) {
             Icon(
@@ -372,7 +418,7 @@ private fun SuggestionAndToolbarStrip(
                 } else {
                     colors.modifierKeyText
                 },
-                modifier = Modifier.size(19.dp),
+                modifier = Modifier.size(18.dp),
             )
         }
 
@@ -476,20 +522,52 @@ private fun SuggestionAndToolbarStrip(
                 }
             }
         } else {
-            Spacer(modifier = Modifier.weight(1f))
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 4.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (isExclusiveLuna) {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(colors.suggestionPillBackground)
+                            .border(0.6.dp, colors.keyBorderAccent, RoundedCornerShape(10.dp))
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.NightsStay,
+                            contentDescription = stringResource(R.string.cd_goddess_luna),
+                            tint = colors.glowAccent,
+                            modifier = Modifier.size(13.dp),
+                        )
+                        Text(
+                            text = "Goddess Luna",
+                            color = colors.glowAccent,
+                            fontFamily = PlusJakartaSansFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
         }
 
         IconButton(
             onClick = onOpenSettings,
             modifier = Modifier
-                .size(38.dp)
+                .size(34.dp)
                 .testTag("strip_settings_button"),
         ) {
             Icon(
                 imageVector = Icons.Filled.Settings,
                 contentDescription = stringResource(R.string.cd_settings),
                 tint = colors.modifierKeyText,
-                modifier = Modifier.size(19.dp),
+                modifier = Modifier.size(18.dp),
             )
         }
     }
@@ -518,6 +596,7 @@ private fun KeyButton(
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalLunaKeyboardColors.current
+    val isExclusiveLuna = LocalLunaThemeMode.current.isExclusive
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
 
@@ -605,6 +684,13 @@ private fun KeyButton(
                 spotColor = colors.keyShadow,
             )
             .clip(KeyCornerShape)
+            .then(
+                if (colors.keyBorderAccent.alpha > 0f) {
+                    Modifier.border(0.65.dp, colors.keyBorderAccent, KeyCornerShape)
+                } else {
+                    Modifier
+                }
+            )
             .drawBehind {
                 val p = pressAnim.value.coerceIn(0f, 1f)
                 val bg = if (p <= 0.005f) {
@@ -614,12 +700,22 @@ private fun KeyButton(
                 }
                 drawRect(color = bg)
                 if (p > 0.01f) {
-                    drawRoundedKeyGlow(
-                        center = size.toCenter(),
-                        radius = size.maxDimension * 0.72f,
-                        color = colors.glowAccent,
-                        alpha = 0.42f * p,
-                    )
+                    if (isExclusiveLuna) {
+                        drawGoddessKeyRipple(
+                            center = size.toCenter(),
+                            maxRadius = size.maxDimension * 0.85f,
+                            primaryGlow = colors.glowAccent,
+                            secondaryGlow = colors.secondaryGlowAccent,
+                            pressFraction = p,
+                        )
+                    } else {
+                        drawRoundedKeyGlow(
+                            center = size.toCenter(),
+                            radius = size.maxDimension * 0.72f,
+                            color = colors.glowAccent,
+                            alpha = 0.42f * p,
+                        )
+                    }
                 }
             }
             .onGloballyPositioned { keyCoordinates = it }
@@ -802,7 +898,11 @@ private fun KeyButton(
                         modifier = Modifier.size(20.dp),
                     )
                     SpecialKeyType.SPACE -> Text(
-                        text = if (isSpaceSliding) "◄  Move cursor  ►" else "Luna • EN",
+                        text = when {
+                            isSpaceSliding -> "◄  Move cursor  ►"
+                            isExclusiveLuna -> "☾  Goddess Luna  ☽"
+                            else -> "Luna • EN"
+                        },
                         color = if (isSpaceSliding) colors.accentKeyBackground else colors.spacebarLabel,
                         fontFamily = InterFontFamily,
                         fontWeight = FontWeight.Medium,

@@ -7,6 +7,7 @@ import androidx.compose.runtime.Immutable
 import com.example.data.KeyboardPreferences
 import com.example.dictionary.EnglishDictionary
 import com.example.dictionary.SuggestionItem
+import com.example.ime.gif.AnimeGifItem
 import com.example.ime.model.EmojiCatalog
 import com.example.ime.model.ImeActionType
 import com.example.ime.model.KeyboardPage
@@ -79,6 +80,8 @@ data class KeyboardUiState(
     val shiftState: ShiftState = ShiftState.OFF,
     val suggestions: List<SuggestionItem> = emptyList(),
     val recentEmojis: List<String> = EmojiCatalog.defaultRecent,
+    val recentGifs: List<AnimeGifItem> = emptyList(),
+    val gifStatusMessage: String? = null,
     val clipboardHistory: List<String> = emptyList(),
     val quickPasteClip: String? = null,
     val imeAction: ImeActionType = ImeActionType.ENTER,
@@ -391,6 +394,27 @@ class KeyboardController(
             val updatedRecents = (listOf(emoji) + state.recentEmojis.filter { it != emoji }).take(16)
             state.copy(recentEmojis = updatedRecents)
         }
+    }
+
+    fun onGifUsed(gif: AnimeGifItem, statusMessage: String? = null) {
+        lastAutoCorrection = null
+        if (composingWord.isNotEmpty()) {
+            imeConnection.commitText(composingWord.toString(), 1)
+            composingWord.clear()
+            currentAutoCorrectWord = null
+            refreshSuggestions()
+        }
+        _uiState.update { state ->
+            val updatedRecents = (listOf(gif) + state.recentGifs.filter { it.url != gif.url }).take(16)
+            state.copy(
+                recentGifs = updatedRecents,
+                gifStatusMessage = statusMessage,
+            )
+        }
+    }
+
+    fun onSetGifStatus(message: String?) {
+        _uiState.update { it.copy(gifStatusMessage = message) }
     }
 
     fun onClipboardCopied(text: String) {

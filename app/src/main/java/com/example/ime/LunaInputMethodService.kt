@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.inputmethodservice.InputMethodService
+import android.net.Uri
 import android.os.Build
 import android.view.KeyEvent
 import android.view.View
@@ -15,6 +16,10 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.core.content.FileProvider
+import androidx.core.view.inputmethod.EditorInfoCompat
+import androidx.core.view.inputmethod.InputConnectionCompat
+import androidx.core.view.inputmethod.InputContentInfoCompat
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
@@ -22,6 +27,8 @@ import com.example.MainActivity
 import com.example.data.KeyboardPreferences
 import com.example.data.LunaSettingsRepository
 import com.example.dictionary.EnglishDictionary
+import com.example.ime.gif.AnimeGifItem
+import com.example.ime.gif.AnimeGifRepository
 import com.example.ime.ui.LunaKeyboardView
 import com.example.ui.theme.DisplayRefreshHelper
 import com.example.ui.theme.LunaTheme
@@ -30,6 +37,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
@@ -146,6 +154,7 @@ class LunaInputMethodService : InputMethodService() {
                         onSuggestionSelected = controller::onSuggestionSelected,
                         onPageSelected = controller::onPageSelected,
                         onEmojiSelected = controller::onEmojiSelected,
+                        onGifSelected = ::handleGifSelected,
                         onQuickPastePressed = controller::onQuickPastePressed,
                         onDismissQuickPaste = controller::onDismissQuickPaste,
                         onClipboardItemSelected = controller::onClipboardItemSelected,
@@ -257,6 +266,76 @@ class LunaInputMethodService : InputMethodService() {
                     settingsRepository.addClipboardClip(text)
                 }
             }
+        }
+    }
+
+    private fun handleGifSelected(gif: AnimeGifItem) {
+        val ic = currentInputConnection
+        val editorInfo = currentInputEditorInfo
+        if (ic == null || editorInfo == null) {
+            controller.onSetGifStatus("Open a chat field to send GIFs")
+            return
+        }
+
+        val acceptedMimes = EditorInfoCompat.getContentMimeTypes(editorInfo)
+        val supportsGif = acceptedMimes.any { mime ->
+            ClipDescription.compareMimeTypes(mime, "image/gif")
+        }
+
+        if (!supportsGif) {
+            controller.onGifUsed(gif, statusMessage = "Inserted link (app doesn't support GIF files)")
+            ic.commitText(gif.url, 1)
+            scheduleClearGifStatus()
+            return
+        }
+
+        controller.onSetGifStatus("Sending ${gif.title}…")
+        serviceScope.launch {
+            val fileResult = AnimeGifRepository.downloadGifToShareCache(applicationContext, gif.url)
+            fileResult.onSuccess { gifFile ->
+                val uri = runCatching {
+                    FileProvider.getUriForFile(
+                        applicationContext,
+                        "$packageName.fileprovider",
+                        gifFile,
+                    )
+                }.getOrNull()
+
+                if (uri != null) {
+                    val contentInfo = InputContentInfoCompat(
+                        uri,
+                        ClipDescription(gif.title, arrayOf("image/gif")),
+                        Uri.parse(gif.url),
+                    )
+                    val committed = InputConnectionCompat.commitContent(
+                        ic,
+                        editorInfo,
+                        contentInfo,
+                        InputConnectionCompat.INPUT_CONTENT_GRANT_READ_URI_PERMISSION,
+                        null,
+                    )
+                    if (committed) {
+                        controller.onGifUsed(gif, statusMessage = "Sent anime GIF!")
+                    } else {
+                        ic.commitText(gif.url, 1)
+                        controller.onGifUsed(gif, statusMessage = "Inserted GIF link")
+                    }
+                } else {
+                    ic.commitText(gif.url, 1)
+                    controller.onGifUsed(gif, statusMessage = "Inserted GIF link")
+                }
+            }.onFailure {
+                ic.commitText(gif.url, 1)
+                controller.onGifUsed(gif, statusMessage = "Inserted GIF link (offline cache)")
+            }
+            scheduleClearGifStatus()
+        }
+    }
+
+    private fun scheduleClearGifStatus() {
+        serviceScope.launch {
+            delay(2600L)
+            controller.onSetGifStatus(null)
         }
     }
 }

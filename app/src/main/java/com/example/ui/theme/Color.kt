@@ -70,6 +70,17 @@ val SakuraSurface = Color(0xFF221220)
 val SakuraSurfaceVariant = Color(0xFF321B2F)
 val SakuraOutline = Color(0xFF542D4E)
 
+// Goddess Luna Exclusive Theme Tokens
+val GoddessLunaPrimary = Color(0xFFFDE68A)
+val GoddessLunaOnPrimary = Color(0xFF241642)
+val GoddessLunaPrimaryContainer = Color(0xFF2E1E59)
+val GoddessLunaOnPrimaryContainer = Color(0xFFFFF4CC)
+val GoddessLunaSecondary = Color(0xFFC4B5FD)
+val GoddessLunaBackground = Color(0xFF070514)
+val GoddessLunaSurface = Color(0xFF110D29)
+val GoddessLunaSurfaceVariant = Color(0xFF1D1640)
+val GoddessLunaOutline = Color(0xFF4C3A85)
+
 @Immutable
 data class LunaKeyboardColors(
     val deckBackground: Color,
@@ -94,6 +105,8 @@ data class LunaKeyboardColors(
     val divider: Color,
     val spacebarLabel: Color,
     val glowAccent: Color,
+    val secondaryGlowAccent: Color = glowAccent,
+    val keyBorderAccent: Color = Color.Transparent,
 )
 
 val DarkLunaKeyboardColors = LunaKeyboardColors(
@@ -244,4 +257,31 @@ val SakuraLunaKeyboardColors = LunaKeyboardColors(
     divider = Color(0x55F472B6),
     spacebarLabel = Color(0xFFF9A8D4),
     glowAccent = Color(0xFFF472B6),
+)
+
+val GoddessLunaKeyboardColors = LunaKeyboardColors(
+    deckBackground = Color.Transparent,
+    suggestionStripBackground = Color(0x660B081F),
+    keyBackground = Color(0xC2171233),
+    keyPressedBackground = Color(0xEB302263),
+    modifierKeyBackground = Color(0xBA110D29),
+    modifierKeyPressedBackground = Color(0xE6261C52),
+    accentKeyBackground = Color(0xFF9D7BF8),
+    accentKeyPressedBackground = Color(0xFF7C55EC),
+    keyText = Color(0xFFFAF6FF),
+    modifierKeyText = Color(0xFFE9DDFF),
+    accentKeyText = Color(0xFFFFFFFF),
+    keyHintText = Color(0xFFFDE68A),
+    keyShadow = Color(0xB804020D),
+    popupBackground = Color(0xFF22184A),
+    popupBorder = Color(0xFFFDE68A),
+    popupText = Color(0xFFFFFBEB),
+    suggestionPillBackground = Color(0xC2181236),
+    suggestionAutoCorrectBackground = Color(0xE0312363),
+    suggestionText = Color(0xFFFFF8DC),
+    divider = Color(0x55FDE68A),
+    spacebarLabel = Color(0xFFFDE68A),
+    glowAccent = Color(0xFFFDE68A),
+    secondaryGlowAccent = Color(0xFFA78BFA),
+    keyBorderAccent = Color(0x4AFDE68A),
 )

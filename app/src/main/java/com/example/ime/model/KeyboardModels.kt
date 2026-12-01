@@ -7,6 +7,7 @@ enum class KeyboardPage {
     SYMBOLS_PRIMARY,
     SYMBOLS_SECONDARY,
     EMOJI,
+    GIF,
     CLIPBOARD,
 }
 

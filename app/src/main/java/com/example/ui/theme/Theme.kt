@@ -105,6 +105,22 @@ private val SakuraColorScheme = darkColorScheme(
     outline = SakuraOutline,
 )
 
+private val GoddessLunaColorScheme = darkColorScheme(
+    primary = GoddessLunaPrimary,
+    onPrimary = GoddessLunaOnPrimary,
+    primaryContainer = GoddessLunaPrimaryContainer,
+    onPrimaryContainer = GoddessLunaOnPrimaryContainer,
+    secondary = GoddessLunaSecondary,
+    onSecondary = GoddessLunaOnPrimary,
+    background = GoddessLunaBackground,
+    onBackground = LunaOnSurfaceDark,
+    surface = GoddessLunaSurface,
+    onSurface = LunaOnSurfaceDark,
+    surfaceVariant = GoddessLunaSurfaceVariant,
+    onSurfaceVariant = LunaOnSurfaceVariantDark,
+    outline = GoddessLunaOutline,
+)
+
 private object ColorTokens {
     val AuroraSecondary = androidx.compose.ui.graphics.Color(0xFF7DD3FC)
     val NebulaSecondary = androidx.compose.ui.graphics.Color(0xFFF472B6)
@@ -118,6 +134,7 @@ val LocalLunaThemeMode = staticCompositionLocalOf { LunaThemeMode.AUTO }
 fun isLunaThemeDark(themeMode: LunaThemeMode, systemDark: Boolean): Boolean = when (themeMode) {
     LunaThemeMode.AUTO -> systemDark
     LunaThemeMode.LIGHT -> false
+    LunaThemeMode.GODDESS_LUNA,
     LunaThemeMode.DARK,
     LunaThemeMode.AURORA,
     LunaThemeMode.NEBULA,
@@ -137,6 +154,7 @@ fun LunaTheme(
     }
 
     val colorScheme = when (effectiveMode) {
+        LunaThemeMode.GODDESS_LUNA -> GoddessLunaColorScheme
         LunaThemeMode.LIGHT -> LunaLightColorScheme
         LunaThemeMode.DARK, LunaThemeMode.AUTO -> LunaDarkColorScheme
         LunaThemeMode.AURORA -> AuroraColorScheme
@@ -146,6 +164,7 @@ fun LunaTheme(
     }
 
     val keyboardColors = when (effectiveMode) {
+        LunaThemeMode.GODDESS_LUNA -> GoddessLunaKeyboardColors
         LunaThemeMode.LIGHT -> LightLunaKeyboardColors
         LunaThemeMode.DARK, LunaThemeMode.AUTO -> DarkLunaKeyboardColors
         LunaThemeMode.AURORA -> AuroraLunaKeyboardColors

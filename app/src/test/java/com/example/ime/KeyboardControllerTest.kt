@@ -4,6 +4,7 @@ import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import com.example.data.KeyboardPreferences
 import com.example.dictionary.EnglishDictionary
+import com.example.ime.gif.AnimeGifItem
 import com.example.ime.model.ImeActionType
 import com.example.ime.model.KeySpec
 import com.example.ime.model.KeyboardLayouts
@@ -199,5 +200,32 @@ class KeyboardControllerTest {
             }
             assertFalse(hasEmojiActionKey)
         }
+    }
+
+    @Test
+    fun `gif selection updates recent anime gifs and status message`() {
+        controller.onPageSelected(KeyboardPage.GIF)
+        assertEquals(KeyboardPage.GIF, controller.uiState.value.currentPage)
+
+        val loveGif = AnimeGifItem(
+            url = "https://nekos.best/api/v2/hug/sample1.gif",
+            tag = "hug",
+            title = "Anime Hug",
+        )
+        val danceGif = AnimeGifItem(
+            url = "https://nekos.best/api/v2/dance/sample2.gif",
+            tag = "dance",
+            title = "Anime Dance",
+        )
+
+        controller.onGifUsed(loveGif, "Sent anime GIF!")
+        controller.onGifUsed(danceGif, "Sent anime GIF!")
+        controller.onGifUsed(loveGif, "Sent anime GIF!")
+
+        assertEquals(listOf(loveGif, danceGif), controller.uiState.value.recentGifs)
+        assertEquals("Sent anime GIF!", controller.uiState.value.gifStatusMessage)
+
+        controller.onSetGifStatus(null)
+        assertNull(controller.uiState.value.gifStatusMessage)
     }
 }

@@ -3,6 +3,7 @@ package com.example.data
 import androidx.compose.runtime.Immutable
 
 enum class LunaThemeMode {
+    GODDESS_LUNA,
     AUTO,
     DARK,
     LIGHT,
@@ -12,7 +13,13 @@ enum class LunaThemeMode {
     SAKURA;
 
     val isAnimated: Boolean
-        get() = this == AURORA || this == NEBULA || this == OCEAN || this == SAKURA
+        get() = this == GODDESS_LUNA || this == AURORA || this == NEBULA || this == OCEAN || this == SAKURA
+
+    val isExclusive: Boolean
+        get() = this == GODDESS_LUNA
+
+    val isPinned: Boolean
+        get() = this == GODDESS_LUNA
 }
 
 @Immutable

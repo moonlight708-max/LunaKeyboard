@@ -1,0 +1,547 @@
+package com.example.ime.ui
+
+import android.os.Build
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Backspace
+import androidx.compose.material.icons.filled.GifBox
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.ImageLoader
+import coil.compose.SubcomposeAsyncImage
+import coil.decode.GifDecoder
+import coil.decode.ImageDecoderDecoder
+import coil.request.ImageRequest
+import com.example.R
+import com.example.ime.gif.AnimeGifCatalog
+import com.example.ime.gif.AnimeGifItem
+import com.example.ime.gif.AnimeGifRepository
+import com.example.ui.theme.InterFontFamily
+import com.example.ui.theme.LocalLunaKeyboardColors
+import com.example.ui.theme.PlusJakartaSansFamily
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+@Composable
+fun GifPickerPanel(
+    recentGifs: List<AnimeGifItem>,
+    statusMessage: String?,
+    onGifSelected: (AnimeGifItem) -> Unit,
+    onBackspace: (Boolean) -> Unit,
+    onReturnToAbc: () -> Unit,
+    onTapFeedback: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalLunaKeyboardColors.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    val gifImageLoader = remember(context) {
+        ImageLoader.Builder(context)
+            .components {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    add(ImageDecoderDecoder.Factory())
+                } else {
+                    add(GifDecoder.Factory())
+                }
+            }
+            .crossfade(true)
+            .build()
+    }
+
+    // Tab 0 = Recent, Tab 1..N = AnimeGifCatalog.categories
+    var selectedTabIndex by remember { mutableIntStateOf(1) }
+    var selectedSubTag by remember { mutableStateOf<String?>(null) }
+    var refreshNonce by remember { mutableIntStateOf(0) }
+    var items by remember { mutableStateOf<List<AnimeGifItem>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(false) }
+    var loadError by remember { mutableStateOf<String?>(null) }
+
+    val tabs = remember {
+        listOf("Recent" to "🕒") + AnimeGifCatalog.categories.map { it.label to it.icon }
+    }
+    val activeCategory = remember(selectedTabIndex) {
+        if (selectedTabIndex == 0) null else AnimeGifCatalog.categories.getOrNull(selectedTabIndex - 1)
+    }
+
+    LaunchedEffect(selectedTabIndex, selectedSubTag, refreshNonce, recentGifs) {
+        if (selectedTabIndex == 0) {
+            isLoading = false
+            loadError = null
+            items = recentGifs
+        } else if (activeCategory != null) {
+            isLoading = true
+            loadError = null
+            val result = AnimeGifRepository.fetchCategoryGifs(
+                category = activeCategory,
+                selectedTag = selectedSubTag,
+                forceRefresh = refreshNonce > 0,
+            )
+            result.onSuccess { fetched ->
+                items = fetched
+                loadError = null
+            }.onFailure { err ->
+                items = emptyList()
+                loadError = err.localizedMessage ?: "Couldn't load Anime GIFs"
+            }
+            isLoading = false
+        }
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(colors.deckBackground)
+            .padding(top = 4.dp),
+    ) {
+        // Primary Anime Category Strip
+        LazyRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            itemsIndexed(tabs) { index, (label, iconGlyph) ->
+                val isSelected = index == selectedTabIndex
+                Box(
+                    modifier = Modifier
+                        .height(34.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(
+                            if (isSelected) colors.accentKeyBackground else colors.modifierKeyBackground
+                        )
+                        .clickable {
+                            onTapFeedback()
+                            selectedTabIndex = index
+                            selectedSubTag = null
+                        }
+                        .padding(horizontal = 10.dp)
+                        .testTag("gif_tab_$index"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (index == 0) {
+                        Icon(
+                            imageVector = Icons.Filled.Schedule,
+                            contentDescription = label,
+                            tint = if (isSelected) colors.accentKeyText else colors.modifierKeyText,
+                            modifier = Modifier.size(17.dp),
+                        )
+                    } else {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(text = iconGlyph, fontSize = 13.sp)
+                            Text(
+                                text = label,
+                                color = if (isSelected) colors.accentKeyText else colors.modifierKeyText,
+                                fontFamily = PlusJakartaSansFamily,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                fontSize = 12.sp,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Sub-tag reaction pills (hug, kiss, cuddle, blush, dance, sleep, cry...)
+        if (activeCategory != null) {
+            LazyRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                item {
+                    val allSelected = selectedSubTag == null
+                    GifSubTagChip(
+                        label = "All",
+                        selected = allSelected,
+                        onClick = {
+                            onTapFeedback()
+                            selectedSubTag = null
+                        },
+                    )
+                }
+                items(activeCategory.tags) { tag ->
+                    GifSubTagChip(
+                        label = AnimeGifCatalog.tagDisplayName(tag),
+                        selected = selectedSubTag == tag,
+                        onClick = {
+                            onTapFeedback()
+                            selectedSubTag = tag
+                        },
+                    )
+                }
+            }
+        }
+
+        // Animated Anime GIF Grid
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(176.dp)
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            when {
+                isLoading && items.isEmpty() -> {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        CircularProgressIndicator(
+                            color = colors.accentKeyBackground,
+                            strokeWidth = 2.5.dp,
+                            modifier = Modifier.size(26.dp),
+                        )
+                        Text(
+                            text = "Loading anime GIFs…",
+                            color = colors.keyHintText,
+                            fontFamily = InterFontFamily,
+                            fontSize = 12.sp,
+                        )
+                    }
+                }
+                loadError != null && items.isEmpty() -> {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.GifBox,
+                            contentDescription = null,
+                            tint = colors.keyHintText,
+                            modifier = Modifier.size(26.dp),
+                        )
+                        Text(
+                            text = "Connect to the internet to browse Anime GIFs",
+                            color = colors.keyText,
+                            fontFamily = PlusJakartaSansFamily,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 12.sp,
+                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(colors.accentKeyBackground)
+                                .clickable {
+                                    onTapFeedback()
+                                    refreshNonce++
+                                }
+                                .padding(horizontal = 14.dp, vertical = 6.dp)
+                                .testTag("gif_retry_button"),
+                        ) {
+                            Text(
+                                text = "Retry",
+                                color = colors.accentKeyText,
+                                fontFamily = PlusJakartaSansFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 12.sp,
+                            )
+                        }
+                    }
+                }
+                items.isEmpty() -> {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.GifBox,
+                            contentDescription = null,
+                            tint = colors.keyHintText,
+                            modifier = Modifier.size(26.dp),
+                        )
+                        Text(
+                            text = "No recent Anime GIFs yet",
+                            color = colors.keyText,
+                            fontFamily = PlusJakartaSansFamily,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 13.sp,
+                        )
+                        Text(
+                            text = "Tap any Trending or Love anime GIF to save it here.",
+                            color = colors.keyHintText,
+                            fontFamily = InterFontFamily,
+                            fontSize = 11.sp,
+                        )
+                    }
+                }
+                else -> {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(2),
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(vertical = 2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        items(items, key = { it.url }) { gifItem ->
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(96.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(colors.keyBackground)
+                                    .border(0.75.dp, colors.divider, RoundedCornerShape(12.dp))
+                                    .clickable {
+                                        onTapFeedback()
+                                        onGifSelected(gifItem)
+                                    }
+                                    .testTag("gif_item_${gifItem.tag}"),
+                            ) {
+                                SubcomposeAsyncImage(
+                                    model = ImageRequest.Builder(context)
+                                        .data(gifItem.url)
+                                        .crossfade(true)
+                                        .build(),
+                                    imageLoader = gifImageLoader,
+                                    contentDescription = gifItem.title,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize(),
+                                    loading = {
+                                        Box(
+                                            modifier = Modifier.fillMaxSize(),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            CircularProgressIndicator(
+                                                color = colors.accentKeyBackground,
+                                                strokeWidth = 2.dp,
+                                                modifier = Modifier.size(20.dp),
+                                            )
+                                        }
+                                    },
+                                )
+
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomStart)
+                                        .fillMaxWidth()
+                                        .background(
+                                            Brush.verticalGradient(
+                                                colors = listOf(Color.Transparent, Color(0xCC070912))
+                                            )
+                                        )
+                                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                                ) {
+                                    Text(
+                                        text = gifItem.title,
+                                        color = Color.White,
+                                        fontFamily = InterFontFamily,
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 10.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Bottom Bar: ABC + Status + Refresh + Backspace
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .height(42.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(colors.modifierKeyBackground)
+                    .clickable {
+                        onTapFeedback()
+                        onReturnToAbc()
+                    }
+                    .padding(horizontal = 18.dp)
+                    .testTag("gif_abc_button"),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "ABC",
+                    color = colors.modifierKeyText,
+                    fontFamily = PlusJakartaSansFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 14.sp,
+                )
+            }
+
+            if (!statusMessage.isNullOrBlank()) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(34.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(colors.suggestionAutoCorrectBackground)
+                        .padding(horizontal = 10.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    Text(
+                        text = statusMessage,
+                        color = colors.suggestionText,
+                        fontFamily = InterFontFamily,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            } else {
+                Spacer(modifier = Modifier.weight(1f))
+            }
+
+            if (activeCategory != null) {
+                IconButton(
+                    onClick = {
+                        onTapFeedback()
+                        refreshNonce++
+                    },
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(colors.modifierKeyBackground)
+                        .testTag("gif_refresh_button"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Refresh,
+                        contentDescription = "Refresh GIFs",
+                        tint = colors.modifierKeyText,
+                        modifier = Modifier.size(19.dp),
+                    )
+                }
+            }
+
+            val currentOnBackspace by rememberUpdatedState(onBackspace)
+            val currentTapFeedback by rememberUpdatedState(onTapFeedback)
+            var backspacePressed by remember { mutableStateOf(false) }
+
+            Box(
+                modifier = Modifier
+                    .height(42.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(
+                        if (backspacePressed) colors.modifierKeyPressedBackground else colors.modifierKeyBackground
+                    )
+                    .pointerInput(Unit) {
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false)
+                            backspacePressed = true
+                            currentTapFeedback()
+                            currentOnBackspace(false)
+                            val repeatJob = scope.launch {
+                                delay(380L)
+                                while (true) {
+                                    currentOnBackspace(true)
+                                    delay(55L)
+                                }
+                            }
+                            waitForUpOrCancellation()
+                            repeatJob.cancel()
+                            backspacePressed = false
+                        }
+                    }
+                    .padding(horizontal = 20.dp)
+                    .testTag("gif_backspace_button"),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.Backspace,
+                    contentDescription = stringResource(R.string.cd_backspace),
+                    tint = colors.modifierKeyText,
+                    modifier = Modifier.size(19.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun GifSubTagChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = LocalLunaKeyboardColors.current
+    Box(
+        modifier = Modifier
+            .height(26.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(
+                if (selected) colors.suggestionAutoCorrectBackground else colors.suggestionPillBackground
+            )
+            .border(
+                width = 0.75.dp,
+                color = if (selected) colors.accentKeyBackground else colors.divider,
+                shape = RoundedCornerShape(8.dp),
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            color = if (selected) colors.suggestionText else colors.keyHintText,
+            fontFamily = InterFontFamily,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            fontSize = 11.sp,
+        )
+    }
+}
