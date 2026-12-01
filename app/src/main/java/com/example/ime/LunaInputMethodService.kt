@@ -173,6 +173,16 @@ class LunaInputMethodService : InputMethodService() {
                         onMoveCursor = controller::onMoveCursor,
                         onGlobePressed = controller::onGlobePressed,
                         onSettingsPressed = controller::onSettingsPressed,
+                        onUpdateGoddessStyle = { offsetX, offsetY, scale, keyOpacity ->
+                            serviceScope.launch {
+                                settingsRepository.setGoddessStyle(
+                                    offsetX = offsetX,
+                                    offsetY = offsetY,
+                                    scale = scale,
+                                    keyOpacity = keyOpacity,
+                                )
+                            }
+                        },
                         onTapHaptic = {
                             hapticHelper.triggerKeyTap(
                                 view = rootComposeView,

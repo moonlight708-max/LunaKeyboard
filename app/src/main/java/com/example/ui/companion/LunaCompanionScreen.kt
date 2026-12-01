@@ -78,6 +78,7 @@ fun LunaCompanionScreen(
     onHapticStrengthChange: (Int) -> Unit,
     onAddCustomWord: (String) -> Unit,
     onRemoveCustomWord: (String) -> Unit,
+    onUpdateGoddessStyle: (Float, Float, Float, Float) -> Unit = { _, _, _, _ -> },
 ) {
     val colorScheme = MaterialTheme.colorScheme
 
@@ -217,6 +218,7 @@ fun LunaCompanionScreen(
                                     onHapticEnabledChange = onHapticEnabledChange,
                                     onHapticStrengthChange = onHapticStrengthChange,
                                     onAutoFullscreenChange = onAutoFullscreenChange,
+                                    onUpdateGoddessStyle = onUpdateGoddessStyle,
                                     onTestHaptic = onTestHaptic,
                                 )
                                 CompanionTab.TYPING -> TypingTab(

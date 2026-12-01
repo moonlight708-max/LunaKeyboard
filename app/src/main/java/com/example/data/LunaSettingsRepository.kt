@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
@@ -31,6 +32,10 @@ class LunaSettingsRepository(private val context: Context) {
         val AUTO_FULLSCREEN = booleanPreferencesKey("auto_fullscreen")
         val CUSTOM_WORDS = stringSetPreferencesKey("custom_words")
         val CLIPBOARD_HISTORY = stringPreferencesKey("clipboard_history_json")
+        val GODDESS_OFFSET_X = floatPreferencesKey("goddess_offset_x")
+        val GODDESS_OFFSET_Y = floatPreferencesKey("goddess_offset_y")
+        val GODDESS_SCALE = floatPreferencesKey("goddess_scale")
+        val GODDESS_KEY_OPACITY = floatPreferencesKey("goddess_key_opacity")
     }
 
     val preferencesFlow: Flow<KeyboardPreferences> = context.lunaDataStore.data.map { prefs ->
@@ -49,6 +54,10 @@ class LunaSettingsRepository(private val context: Context) {
             autoFullscreen = prefs[Keys.AUTO_FULLSCREEN] ?: true,
             customWords = prefs[Keys.CUSTOM_WORDS] ?: emptySet(),
             clipboardHistory = decodeClipboardHistory(prefs[Keys.CLIPBOARD_HISTORY]),
+            goddessOffsetX = (prefs[Keys.GODDESS_OFFSET_X] ?: 0f).coerceIn(-1f, 1f),
+            goddessOffsetY = (prefs[Keys.GODDESS_OFFSET_Y] ?: -0.10f).coerceIn(-1f, 1f),
+            goddessScale = (prefs[Keys.GODDESS_SCALE] ?: 1.08f).coerceIn(0.85f, 1.45f),
+            goddessKeyOpacity = (prefs[Keys.GODDESS_KEY_OPACITY] ?: 0.58f).coerceIn(0.12f, 1.0f),
         )
     }
 
@@ -86,6 +95,20 @@ class LunaSettingsRepository(private val context: Context) {
 
     suspend fun setAutoFullscreen(enabled: Boolean) {
         context.lunaDataStore.edit { it[Keys.AUTO_FULLSCREEN] = enabled }
+    }
+
+    suspend fun setGoddessStyle(
+        offsetX: Float,
+        offsetY: Float,
+        scale: Float,
+        keyOpacity: Float,
+    ) {
+        context.lunaDataStore.edit { prefs ->
+            prefs[Keys.GODDESS_OFFSET_X] = offsetX.coerceIn(-1f, 1f)
+            prefs[Keys.GODDESS_OFFSET_Y] = offsetY.coerceIn(-1f, 1f)
+            prefs[Keys.GODDESS_SCALE] = scale.coerceIn(0.85f, 1.45f)
+            prefs[Keys.GODDESS_KEY_OPACITY] = keyOpacity.coerceIn(0.12f, 1.0f)
+        }
     }
 
     suspend fun addCustomWord(word: String) {

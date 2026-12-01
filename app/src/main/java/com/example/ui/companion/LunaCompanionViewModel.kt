@@ -115,6 +115,20 @@ class LunaCompanionViewModel(application: Application) : AndroidViewModel(applic
         repository.setThemeMode(mode)
     }
 
+    fun updateGoddessStyle(
+        offsetX: Float,
+        offsetY: Float,
+        scale: Float,
+        keyOpacity: Float,
+    ) = viewModelScope.launch {
+        repository.setGoddessStyle(
+            offsetX = offsetX,
+            offsetY = offsetY,
+            scale = scale,
+            keyOpacity = keyOpacity,
+        )
+    }
+
     fun setShowNumberRow(enabled: Boolean) = viewModelScope.launch {
         repository.setShowNumberRow(enabled)
     }

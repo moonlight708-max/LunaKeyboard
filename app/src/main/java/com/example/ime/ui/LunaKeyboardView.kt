@@ -15,6 +15,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
@@ -32,6 +34,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Backspace
@@ -47,11 +50,16 @@ import androidx.compose.material.icons.filled.KeyboardCapslock
 import androidx.compose.material.icons.filled.KeyboardTab
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.NightsStay
+import androidx.compose.material.icons.filled.OpenWith
+import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -128,6 +136,7 @@ fun LunaKeyboardView(
     onMoveCursor: (Int) -> Unit = {},
     onGlobePressed: () -> Unit,
     onSettingsPressed: () -> Unit,
+    onUpdateGoddessStyle: (offsetX: Float, offsetY: Float, scale: Float, keyOpacity: Float) -> Unit = { _, _, _, _ -> },
     onTapHaptic: () -> Unit,
     onLongPressHaptic: () -> Unit,
     applyNavigationBarsPadding: Boolean = true,
@@ -139,6 +148,13 @@ fun LunaKeyboardView(
     var rootWidthPx by remember { mutableIntStateOf(0) }
     var activeKeyPopup by remember { mutableStateOf<ActiveKeyPopup?>(null) }
     var longPressPopup by remember { mutableStateOf<LongPressPopupState?>(null) }
+    var showGoddessCustomizer by remember { mutableStateOf(false) }
+
+    LaunchedEffect(themeMode) {
+        if (!themeMode.isExclusive) {
+            showGoddessCustomizer = false
+        }
+    }
 
     val safeKeyboardInsets = WindowInsets.navigationBars.union(
         WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)
@@ -152,6 +168,9 @@ fun LunaKeyboardView(
     ) {
         AnimatedThemeBackdrop(
             themeMode = themeMode,
+            goddessOffsetX = preferences.goddessOffsetX,
+            goddessOffsetY = preferences.goddessOffsetY,
+            goddessScale = preferences.goddessScale,
             modifier = Modifier.matchParentSize(),
         )
 
@@ -211,6 +230,11 @@ fun LunaKeyboardView(
                     onTapHaptic()
                     onSettingsPressed()
                 },
+                onToggleGoddessCustomizer = {
+                    onTapHaptic()
+                    showGoddessCustomizer = !showGoddessCustomizer
+                },
+                isGoddessCustomizerOpen = showGoddessCustomizer,
             )
 
             HorizontalDivider(thickness = 0.5.dp, color = colors.divider)
@@ -310,6 +334,7 @@ fun LunaKeyboardView(
                                             imeAction = uiState.imeAction,
                                             isNumberRow = isNumberRow,
                                             keyPopupEnabled = preferences.keyPopupEnabled,
+                                            keyOpacity = if (themeMode.isExclusive) preferences.goddessKeyOpacity else 1f,
                                             rootCoordinatesProvider = { rootCoordinates },
                                             onShowPreview = { activeKeyPopup = it },
                                             onShowLongPress = { longPressPopup = it },
@@ -334,6 +359,15 @@ fun LunaKeyboardView(
             }
         }
 
+        if (themeMode.isExclusive && showGoddessCustomizer) {
+            GoddessKeyboardCustomizerOverlay(
+                preferences = preferences,
+                onUpdateGoddessStyle = onUpdateGoddessStyle,
+                onClose = { showGoddessCustomizer = false },
+                modifier = Modifier.matchParentSize(),
+            )
+        }
+
         // Floating overlays rendered above keys
         KeyPreviewPopupOverlay(
             popup = if (longPressPopup == null) activeKeyPopup else null,
@@ -356,6 +390,8 @@ private fun SuggestionAndToolbarStrip(
     onToggleGif: () -> Unit,
     onToggleClipboard: () -> Unit,
     onOpenSettings: () -> Unit,
+    onToggleGoddessCustomizer: () -> Unit,
+    isGoddessCustomizerOpen: Boolean,
 ) {
     val colors = LocalLunaKeyboardColors.current
     val isExclusiveLuna = LocalLunaThemeMode.current.isExclusive
@@ -532,9 +568,17 @@ private fun SuggestionAndToolbarStrip(
                     Row(
                         modifier = Modifier
                             .clip(RoundedCornerShape(10.dp))
-                            .background(colors.suggestionPillBackground)
-                            .border(0.6.dp, colors.keyBorderAccent, RoundedCornerShape(10.dp))
-                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                            .background(
+                                if (isGoddessCustomizerOpen) {
+                                    colors.suggestionAutoCorrectBackground
+                                } else {
+                                    colors.suggestionPillBackground
+                                }
+                            )
+                            .border(0.7.dp, colors.keyBorderAccent, RoundedCornerShape(10.dp))
+                            .clickable(onClick = onToggleGoddessCustomizer)
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                            .testTag("goddess_quick_customize_button"),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
@@ -551,6 +595,12 @@ private fun SuggestionAndToolbarStrip(
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 11.sp,
                             maxLines = 1,
+                        )
+                        Icon(
+                            imageVector = Icons.Filled.Tune,
+                            contentDescription = "Customize Goddess Luna",
+                            tint = colors.glowAccent.copy(alpha = 0.85f),
+                            modifier = Modifier.size(12.dp),
                         )
                     }
                 }
@@ -574,12 +624,185 @@ private fun SuggestionAndToolbarStrip(
 }
 
 @Composable
+private fun GoddessKeyboardCustomizerOverlay(
+    preferences: KeyboardPreferences,
+    onUpdateGoddessStyle: (offsetX: Float, offsetY: Float, scale: Float, keyOpacity: Float) -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalLunaKeyboardColors.current
+    val currentPrefs by rememberUpdatedState(preferences)
+    val currentUpdate by rememberUpdatedState(onUpdateGoddessStyle)
+
+    Box(
+        modifier = modifier
+            .pointerInput(Unit) {
+                detectDragGestures { change, dragAmount ->
+                    change.consume()
+                    val width = size.width.coerceAtLeast(1).toFloat()
+                    val height = size.height.coerceAtLeast(1).toFloat()
+                    val nextX = (currentPrefs.goddessOffsetX + (dragAmount.x / (width * 0.32f))).coerceIn(-1f, 1f)
+                    val nextY = (currentPrefs.goddessOffsetY + (dragAmount.y / (height * 0.32f))).coerceIn(-1f, 1f)
+                    currentUpdate(nextX, nextY, currentPrefs.goddessScale, currentPrefs.goddessKeyOpacity)
+                }
+            }
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .clip(CircleShape)
+                .background(androidx.compose.ui.graphics.Color(0xD90E0A24))
+                .border(0.8.dp, colors.glowAccent.copy(alpha = 0.65f), CircleShape)
+                .padding(horizontal = 12.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Filled.OpenWith,
+                contentDescription = null,
+                tint = colors.glowAccent,
+                modifier = Modifier.size(14.dp),
+            )
+            Text(
+                text = "Drag anywhere to move Goddess",
+                color = colors.keyText,
+                fontFamily = InterFontFamily,
+                fontWeight = FontWeight.Medium,
+                fontSize = 11.sp,
+            )
+        }
+
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(androidx.compose.ui.graphics.Color(0xE0110D29))
+                .border(0.9.dp, colors.glowAccent.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Key Opacity • ${(preferences.goddessKeyOpacity * 100).toInt()}%",
+                    color = colors.glowAccent,
+                    fontFamily = PlusJakartaSansFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 12.sp,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(colors.suggestionPillBackground)
+                            .clickable {
+                                onUpdateGoddessStyle(0f, -0.10f, 1.08f, 0.58f)
+                            }
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                            .testTag("goddess_overlay_reset"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.RestartAlt,
+                            contentDescription = "Reset Goddess",
+                            tint = colors.modifierKeyText,
+                            modifier = Modifier.size(13.dp),
+                        )
+                        Text(
+                            text = "Reset",
+                            color = colors.modifierKeyText,
+                            fontFamily = InterFontFamily,
+                            fontSize = 11.sp,
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(colors.glowAccent)
+                            .clickable(onClick = onClose)
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                            .testTag("goddess_overlay_done"),
+                    ) {
+                        Text(
+                            text = "Done",
+                            color = androidx.compose.ui.graphics.Color(0xFF241642),
+                            fontFamily = PlusJakartaSansFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.sp,
+                        )
+                    }
+                }
+            }
+
+            Slider(
+                value = preferences.goddessKeyOpacity,
+                onValueChange = { nextOpacity ->
+                    onUpdateGoddessStyle(
+                        preferences.goddessOffsetX,
+                        preferences.goddessOffsetY,
+                        preferences.goddessScale,
+                        nextOpacity,
+                    )
+                },
+                valueRange = 0.12f..1.0f,
+                colors = SliderDefaults.colors(
+                    thumbColor = colors.glowAccent,
+                    activeTrackColor = colors.glowAccent,
+                    inactiveTrackColor = colors.accentKeyBackground.copy(alpha = 0.3f),
+                ),
+                modifier = Modifier
+                    .height(26.dp)
+                    .testTag("goddess_overlay_opacity_slider"),
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Zoom • ${((preferences.goddessScale * 100).toInt())}%",
+                    color = colors.modifierKeyText,
+                    fontFamily = InterFontFamily,
+                    fontSize = 11.sp,
+                )
+            }
+            Slider(
+                value = preferences.goddessScale,
+                onValueChange = { nextScale ->
+                    onUpdateGoddessStyle(
+                        preferences.goddessOffsetX,
+                        preferences.goddessOffsetY,
+                        nextScale,
+                        preferences.goddessKeyOpacity,
+                    )
+                },
+                valueRange = 0.85f..1.45f,
+                colors = SliderDefaults.colors(
+                    thumbColor = colors.secondaryGlowAccent,
+                    activeTrackColor = colors.secondaryGlowAccent,
+                    inactiveTrackColor = colors.accentKeyBackground.copy(alpha = 0.25f),
+                ),
+                modifier = Modifier.height(26.dp),
+            )
+        }
+    }
+}
+
+@Composable
 private fun KeyButton(
     keySpec: KeySpec,
     shiftState: ShiftState,
     imeAction: ImeActionType,
     isNumberRow: Boolean,
     keyPopupEnabled: Boolean,
+    keyOpacity: Float,
     rootCoordinatesProvider: () -> LayoutCoordinates?,
     onShowPreview: (ActiveKeyPopup?) -> Unit,
     onShowLongPress: (LongPressPopupState?) -> Unit,
@@ -629,20 +852,26 @@ private fun KeyButton(
         keySpec.type == SpecialKeyType.SHIFT &&
         shiftState != ShiftState.OFF
 
-    val baseBackgroundColor = when {
+    val rawBaseBackgroundColor = when {
         isAccent -> colors.accentKeyBackground
         isShiftActive -> colors.accentKeyBackground
         isAction && keySpec.type == SpecialKeyType.SPACE -> colors.keyBackground
         isAction -> colors.modifierKeyBackground
         else -> colors.keyBackground
     }
-    val pressedBackgroundColor = when {
+    val rawPressedBackgroundColor = when {
         isAccent -> colors.accentKeyPressedBackground
         isShiftActive -> colors.accentKeyPressedBackground
         isAction && keySpec.type == SpecialKeyType.SPACE -> colors.keyPressedBackground
         isAction -> colors.modifierKeyPressedBackground
         else -> colors.keyPressedBackground
     }
+    val baseBackgroundColor = rawBaseBackgroundColor.copy(
+        alpha = if (isExclusiveLuna) (rawBaseBackgroundColor.alpha * keyOpacity).coerceIn(0.06f, 0.96f) else rawBaseBackgroundColor.alpha
+    )
+    val pressedBackgroundColor = rawPressedBackgroundColor.copy(
+        alpha = if (isExclusiveLuna) (rawPressedBackgroundColor.alpha * (keyOpacity + 0.28f)).coerceIn(0.22f, 0.96f) else rawPressedBackgroundColor.alpha
+    )
 
     val pressAnim = remember { Animatable(0f) }
     LaunchedEffect(isPressed) {
@@ -678,7 +907,7 @@ private fun KeyButton(
                 translationY = p * pressDepthPx
             }
             .shadow(
-                elevation = 1.5.dp,
+                elevation = if (isExclusiveLuna) (1.5f * keyOpacity).dp else 1.5.dp,
                 shape = KeyCornerShape,
                 ambientColor = colors.keyShadow,
                 spotColor = colors.keyShadow,

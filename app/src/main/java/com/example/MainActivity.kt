@@ -91,6 +91,7 @@ class MainActivity : ComponentActivity() {
                     onInspectWord = viewModel::inspectEnglishWord,
                     onTestHaptic = viewModel::testHapticTap,
                     onThemeModeChange = viewModel::setThemeMode,
+                    onUpdateGoddessStyle = viewModel::updateGoddessStyle,
                     onShowNumberRowChange = viewModel::setShowNumberRow,
                     onAutoCorrectChange = viewModel::setAutoCorrectEnabled,
                     onAutoCapChange = viewModel::setAutoCapEnabled,

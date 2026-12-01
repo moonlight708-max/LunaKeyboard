@@ -1,5 +1,6 @@
 package com.example.ui.companion
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -7,6 +8,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,42 +24,59 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.OpenWith
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.data.KeyboardPreferences
 import com.example.data.LunaThemeMode
 import com.example.ui.theme.AnimatedThemeBackdrop
 import com.example.ui.theme.rememberFrameClockSeconds
+import kotlin.math.roundToInt
 
 @Composable
 fun StudioAppearanceCard(
-    selectedTheme: LunaThemeMode,
+    preferences: KeyboardPreferences,
     onThemeModeChange: (LunaThemeMode) -> Unit,
+    onUpdateGoddessStyle: (Float, Float, Float, Float) -> Unit = { _, _, _, _ -> },
     modifier: Modifier = Modifier,
 ) {
+    val selectedTheme = preferences.themeMode
     val colorScheme = MaterialTheme.colorScheme
     val sharedSwatchTime = rememberFrameClockSeconds(active = true)
 
@@ -100,8 +119,10 @@ fun StudioAppearanceCard(
             // Pinned #1 Exclusive Goddess Luna Theme
             PinnedGoddessLunaCard(
                 selected = selectedTheme == LunaThemeMode.GODDESS_LUNA,
+                preferences = preferences,
                 sharedTimeState = sharedSwatchTime,
                 onClick = { onThemeModeChange(LunaThemeMode.GODDESS_LUNA) },
+                onUpdateGoddessStyle = onUpdateGoddessStyle,
             )
 
             HorizontalDivider(color = colorScheme.outline.copy(alpha = 0.25f))
@@ -223,9 +244,15 @@ fun StudioAppearanceCard(
 @Composable
 private fun PinnedGoddessLunaCard(
     selected: Boolean,
+    preferences: KeyboardPreferences,
     sharedTimeState: State<Float>,
     onClick: () -> Unit,
+    onUpdateGoddessStyle: (Float, Float, Float, Float) -> Unit,
 ) {
+    val latestPrefs by rememberUpdatedState(preferences)
+    val latestOnUpdate by rememberUpdatedState(onUpdateGoddessStyle)
+    var bannerSize by remember { mutableStateOf(IntSize.Zero) }
+    val keyOpacity = preferences.goddessKeyOpacity.coerceIn(0.12f, 1.0f)
     val gold = Color(0xFFFDE68A)
     val violet = Color(0xFFA78BFA)
     val borderBrush = Brush.linearGradient(
@@ -339,21 +366,73 @@ private fun PinnedGoddessLunaCard(
             }
         }
 
-        // Live Celestial Moon Goddess Preview Banner
+        // Live Celestial Moon Goddess Preview Banner (directly draggable when equipped)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(132.dp)
+                .height(148.dp)
                 .clip(RoundedCornerShape(14.dp))
-                .border(0.75.dp, gold.copy(alpha = 0.42f), RoundedCornerShape(14.dp)),
+                .border(0.75.dp, gold.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                .onSizeChanged { bannerSize = it }
+                .then(
+                    if (selected) {
+                        Modifier.pointerInput(selected) {
+                            detectDragGestures { change, dragAmount ->
+                                change.consume()
+                                val w = bannerSize.width.coerceAtLeast(1)
+                                val h = bannerSize.height.coerceAtLeast(1)
+                                val nextX = (latestPrefs.goddessOffsetX + dragAmount.x / (w * 0.42f)).coerceIn(-1f, 1f)
+                                val nextY = (latestPrefs.goddessOffsetY + dragAmount.y / (h * 0.42f)).coerceIn(-1f, 1f)
+                                latestOnUpdate(
+                                    nextX,
+                                    nextY,
+                                    latestPrefs.goddessScale,
+                                    latestPrefs.goddessKeyOpacity,
+                                )
+                            }
+                        }
+                    } else {
+                        Modifier
+                    }
+                ),
         ) {
             AnimatedThemeBackdrop(
                 themeMode = LunaThemeMode.GODDESS_LUNA,
+                goddessOffsetX = preferences.goddessOffsetX,
+                goddessOffsetY = preferences.goddessOffsetY,
+                goddessScale = preferences.goddessScale,
                 modifier = Modifier.matchParentSize(),
                 externalTimeState = sharedTimeState,
             )
 
-            // Compact frosted pearl-gold bordered keycap dock at the bottom
+            if (selected) {
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(8.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xA60E0924))
+                        .border(0.75.dp, gold.copy(alpha = 0.50f), CircleShape)
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.OpenWith,
+                        contentDescription = null,
+                        tint = gold,
+                        modifier = Modifier.size(11.dp),
+                    )
+                    Text(
+                        text = "Drag Goddess",
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = gold,
+                    )
+                }
+            }
+
+            // Compact frosted pearl-gold bordered keycap dock reflecting live key opacity
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -371,8 +450,8 @@ private fun PinnedGoddessLunaCard(
                                 .weight(1f)
                                 .height(13.dp)
                                 .clip(RoundedCornerShape(4.dp))
-                                .background(Color(0x9E140F2E))
-                                .border(0.6.dp, gold.copy(alpha = 0.42f), RoundedCornerShape(4.dp)),
+                                .background(Color(0xFF140F2E).copy(alpha = 0.85f * keyOpacity))
+                                .border(0.6.dp, gold.copy(alpha = 0.48f), RoundedCornerShape(4.dp)),
                         )
                     }
                 }
@@ -385,16 +464,16 @@ private fun PinnedGoddessLunaCard(
                             .weight(1f)
                             .height(14.dp)
                             .clip(RoundedCornerShape(4.dp))
-                            .background(Color(0x940F0B26))
-                            .border(0.6.dp, gold.copy(alpha = 0.35f), RoundedCornerShape(4.dp)),
+                            .background(Color(0xFF0F0B26).copy(alpha = 0.82f * keyOpacity))
+                            .border(0.6.dp, gold.copy(alpha = 0.40f), RoundedCornerShape(4.dp)),
                     )
                     Box(
                         modifier = Modifier
                             .weight(2.6f)
                             .height(14.dp)
                             .clip(RoundedCornerShape(4.dp))
-                            .background(Color(0xAA140F2E))
-                            .border(0.6.dp, gold.copy(alpha = 0.50f), RoundedCornerShape(4.dp)),
+                            .background(Color(0xFF140F2E).copy(alpha = 0.88f * keyOpacity))
+                            .border(0.6.dp, gold.copy(alpha = 0.55f), RoundedCornerShape(4.dp)),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
@@ -410,7 +489,7 @@ private fun PinnedGoddessLunaCard(
                             .weight(1f)
                             .height(14.dp)
                             .clip(RoundedCornerShape(4.dp))
-                            .background(Color(0xFF9D7BF8)),
+                            .background(Color(0xFF9D7BF8).copy(alpha = (0.35f + 0.65f * keyOpacity).coerceIn(0.35f, 1f))),
                     )
                 }
             }
@@ -512,10 +591,146 @@ private fun PinnedGoddessLunaCard(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
+            ExclusivePerkChip("Movable Goddess")
+            ExclusivePerkChip("Adjustable Key Opacity")
             ExclusivePerkChip("Lunar Ripple Keys")
             ExclusivePerkChip("🌙 Luna Emoji & Kaomoji Tab")
             ExclusivePerkChip("Gold Pearl Key Borders")
             ExclusivePerkChip("Signature Spacebar")
+        }
+
+        // Exclusive Customization Controls (visible when Goddess Luna is equipped)
+        AnimatedVisibility(visible = selected) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0xFF150E31))
+                    .border(0.75.dp, gold.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Tune,
+                            contentDescription = null,
+                            tint = gold,
+                            modifier = Modifier.size(15.dp),
+                        )
+                        Text(
+                            text = "Goddess Exclusive Controls",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = gold,
+                        )
+                    }
+                    TextButton(
+                        onClick = { onUpdateGoddessStyle(0f, -0.10f, 1.08f, 0.58f) },
+                        modifier = Modifier.testTag("studio_goddess_reset"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.RestartAlt,
+                            contentDescription = "Reset Goddess layout",
+                            tint = Color(0xFFD8CCFF),
+                            modifier = Modifier.size(15.dp),
+                        )
+                        Text(
+                            text = "Reset",
+                            fontSize = 11.sp,
+                            color = Color(0xFFD8CCFF),
+                            modifier = Modifier.padding(start = 3.dp),
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Key Opacity",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Color(0xFFEBE4FF),
+                    )
+                    Text(
+                        text = "${(keyOpacity * 100f).roundToInt()}%",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = gold,
+                    )
+                }
+                Slider(
+                    value = keyOpacity,
+                    onValueChange = { nextOpacity ->
+                        onUpdateGoddessStyle(
+                            preferences.goddessOffsetX,
+                            preferences.goddessOffsetY,
+                            preferences.goddessScale,
+                            nextOpacity,
+                        )
+                    },
+                    valueRange = 0.12f..1.0f,
+                    colors = SliderDefaults.colors(
+                        thumbColor = gold,
+                        activeTrackColor = violet,
+                        inactiveTrackColor = Color(0xFF2D2258),
+                    ),
+                    modifier = Modifier.testTag("studio_goddess_opacity_slider"),
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Goddess Zoom",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Color(0xFFEBE4FF),
+                    )
+                    Text(
+                        text = "${(preferences.goddessScale * 100f).roundToInt()}%",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = gold,
+                    )
+                }
+                Slider(
+                    value = preferences.goddessScale,
+                    onValueChange = { nextScale ->
+                        onUpdateGoddessStyle(
+                            preferences.goddessOffsetX,
+                            preferences.goddessOffsetY,
+                            nextScale,
+                            preferences.goddessKeyOpacity,
+                        )
+                    },
+                    valueRange = 0.85f..1.45f,
+                    colors = SliderDefaults.colors(
+                        thumbColor = gold,
+                        activeTrackColor = Color(0xFF60A5FA),
+                        inactiveTrackColor = Color(0xFF2D2258),
+                    ),
+                    modifier = Modifier.testTag("studio_goddess_zoom_slider"),
+                )
+
+                Text(
+                    text = "Tip: Drag the preview above or tap \"☾ Goddess Luna\" on the keyboard bar anytime.",
+                    fontSize = 10.5.sp,
+                    color = Color(0xFFC4B5FD),
+                )
+            }
         }
     }
 }

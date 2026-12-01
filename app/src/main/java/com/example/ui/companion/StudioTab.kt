@@ -139,6 +139,7 @@ fun StudioTab(
     onHapticEnabledChange: (Boolean) -> Unit,
     onHapticStrengthChange: (Int) -> Unit,
     onAutoFullscreenChange: (Boolean) -> Unit = {},
+    onUpdateGoddessStyle: (Float, Float, Float, Float) -> Unit = { _, _, _, _ -> },
     onTestHaptic: () -> Unit,
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -266,6 +267,7 @@ fun StudioTab(
                             onMoveCursor = previewController::onMoveCursor,
                             onGlobePressed = {},
                             onSettingsPressed = {},
+                            onUpdateGoddessStyle = onUpdateGoddessStyle,
                             onTapHaptic = {
                                 if (preferences.hapticEnabled) onTestHaptic()
                             },
@@ -283,8 +285,9 @@ fun StudioTab(
 
         // Visual Theme Swatches (with Pinned Goddess Luna Exclusive)
         StudioAppearanceCard(
-            selectedTheme = preferences.themeMode,
+            preferences = preferences,
             onThemeModeChange = onThemeModeChange,
+            onUpdateGoddessStyle = onUpdateGoddessStyle,
         )
 
         // Layout & Tactile Feedback Controls

@@ -35,4 +35,8 @@ data class KeyboardPreferences(
     val autoFullscreen: Boolean = true,
     val customWords: Set<String> = emptySet(),
     val clipboardHistory: List<String> = emptyList(),
+    val goddessOffsetX: Float = 0f,
+    val goddessOffsetY: Float = -0.10f,
+    val goddessScale: Float = 1.08f,
+    val goddessKeyOpacity: Float = 0.58f,
 )

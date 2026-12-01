@@ -31,11 +31,16 @@ class ExampleUnitTest {
 
   @Test
   fun goddess_luna_is_pinned_first_and_exclusive() {
+    val prefs = KeyboardPreferences()
     assertEquals(LunaThemeMode.GODDESS_LUNA, LunaThemeMode.entries.first())
     assertTrue(LunaThemeMode.GODDESS_LUNA.isPinned)
     assertTrue(LunaThemeMode.GODDESS_LUNA.isExclusive)
     assertFalse(LunaThemeMode.AURORA.isExclusive)
     assertFalse(LunaThemeMode.AURORA.isPinned)
+    assertEquals(0f, prefs.goddessOffsetX, 0.0001f)
+    assertEquals(-0.10f, prefs.goddessOffsetY, 0.0001f)
+    assertEquals(1.08f, prefs.goddessScale, 0.0001f)
+    assertEquals(0.58f, prefs.goddessKeyOpacity, 0.0001f)
     assertTrue(EmojiCatalog.goddessExclusiveEmojis.any { it.contains("🌙") || it.contains("☾") })
   }
 
