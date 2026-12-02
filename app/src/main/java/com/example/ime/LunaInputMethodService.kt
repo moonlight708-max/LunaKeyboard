@@ -146,7 +146,10 @@ class LunaInputMethodService : InputMethodService() {
                 val uiState by controller.uiState.collectAsState()
                 val prefs by preferencesFlow.collectAsState()
 
-                LunaTheme(themeMode = prefs.themeMode) {
+                LunaTheme(
+                    themeMode = prefs.themeMode,
+                    fontStyle = prefs.fontStyle,
+                ) {
                     LunaKeyboardView(
                         uiState = uiState,
                         preferences = prefs,

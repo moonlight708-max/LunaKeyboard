@@ -49,6 +49,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.KeyboardPreferences
+import com.example.data.LunaFontStyle
 import com.example.data.LunaThemeMode
 import com.example.data.OneHandedMode
 import com.example.dictionary.EnglishDictionary
@@ -70,6 +71,7 @@ fun LunaCompanionScreen(
     onInspectWord: (String) -> SuggestionResult,
     onTestHaptic: () -> Unit,
     onThemeModeChange: (LunaThemeMode) -> Unit,
+    onFontStyleChange: (LunaFontStyle) -> Unit = {},
     onShowNumberRowChange: (Boolean) -> Unit,
     onAutoCorrectChange: (Boolean) -> Unit,
     onAutoCapChange: (Boolean) -> Unit,
@@ -89,6 +91,7 @@ fun LunaCompanionScreen(
     onClearCustomBackground: () -> Unit = {},
     onCustomBackgroundDimChange: (Float) -> Unit = {},
     onCustomKeyAlphaChange: (Float) -> Unit = {},
+    onCustomTextAlphaChange: (Float) -> Unit = {},
 ) {
     val colorScheme = MaterialTheme.colorScheme
 
@@ -224,11 +227,13 @@ fun LunaCompanionScreen(
                                     preferences = preferences,
                                     dictionary = dictionary,
                                     onThemeModeChange = onThemeModeChange,
+                                    onFontStyleChange = onFontStyleChange,
                                     onAnimationTargetFpsChange = onAnimationTargetFpsChange,
                                     onPickCustomBackgroundUri = onPickCustomBackgroundUri,
                                     onClearCustomBackground = onClearCustomBackground,
                                     onCustomBackgroundDimChange = onCustomBackgroundDimChange,
                                     onCustomKeyAlphaChange = onCustomKeyAlphaChange,
+                                    onCustomTextAlphaChange = onCustomTextAlphaChange,
                                     onKeyboardHeightScaleChange = onKeyboardHeightScaleChange,
                                     onOneHandedModeChange = onOneHandedModeChange,
                                     onShowNumberRowChange = onShowNumberRowChange,

@@ -7,6 +7,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
+import com.example.data.LunaFontStyle
 import com.example.data.LunaThemeMode
 
 private val LunaDarkColorScheme = darkColorScheme(
@@ -105,15 +106,85 @@ private val SakuraColorScheme = darkColorScheme(
     outline = SakuraOutline,
 )
 
+private val CyberNeonColorScheme = darkColorScheme(
+    primary = CyberNeonPrimary,
+    onPrimary = CyberNeonOnPrimary,
+    primaryContainer = CyberNeonPrimaryContainer,
+    onPrimaryContainer = CyberNeonOnPrimaryContainer,
+    secondary = ColorTokens.CyberSecondary,
+    onSecondary = CyberNeonOnPrimary,
+    background = CyberNeonBackground,
+    onBackground = LunaOnSurfaceDark,
+    surface = CyberNeonSurface,
+    onSurface = LunaOnSurfaceDark,
+    surfaceVariant = CyberNeonSurfaceVariant,
+    onSurfaceVariant = LunaOnSurfaceVariantDark,
+    outline = CyberNeonOutline,
+)
+
+private val GoldenColorScheme = darkColorScheme(
+    primary = GoldenPrimary,
+    onPrimary = GoldenOnPrimary,
+    primaryContainer = GoldenPrimaryContainer,
+    onPrimaryContainer = GoldenOnPrimaryContainer,
+    secondary = ColorTokens.GoldenSecondary,
+    onSecondary = GoldenOnPrimary,
+    background = GoldenBackground,
+    onBackground = LunaOnSurfaceDark,
+    surface = GoldenSurface,
+    onSurface = LunaOnSurfaceDark,
+    surfaceVariant = GoldenSurfaceVariant,
+    onSurfaceVariant = LunaOnSurfaceVariantDark,
+    outline = GoldenOutline,
+)
+
+private val CrimsonColorScheme = darkColorScheme(
+    primary = CrimsonPrimary,
+    onPrimary = CrimsonOnPrimary,
+    primaryContainer = CrimsonPrimaryContainer,
+    onPrimaryContainer = CrimsonOnPrimaryContainer,
+    secondary = ColorTokens.CrimsonSecondary,
+    onSecondary = CrimsonOnPrimary,
+    background = CrimsonBackground,
+    onBackground = LunaOnSurfaceDark,
+    surface = CrimsonSurface,
+    onSurface = LunaOnSurfaceDark,
+    surfaceVariant = CrimsonSurfaceVariant,
+    onSurfaceVariant = LunaOnSurfaceVariantDark,
+    outline = CrimsonOutline,
+)
+
+private val EmeraldColorScheme = darkColorScheme(
+    primary = EmeraldPrimary,
+    onPrimary = EmeraldOnPrimary,
+    primaryContainer = EmeraldPrimaryContainer,
+    onPrimaryContainer = EmeraldOnPrimaryContainer,
+    secondary = ColorTokens.EmeraldSecondary,
+    onSecondary = EmeraldOnPrimary,
+    background = EmeraldBackground,
+    onBackground = LunaOnSurfaceDark,
+    surface = EmeraldSurface,
+    onSurface = LunaOnSurfaceDark,
+    surfaceVariant = EmeraldSurfaceVariant,
+    onSurfaceVariant = LunaOnSurfaceVariantDark,
+    outline = EmeraldOutline,
+)
+
 private object ColorTokens {
     val AuroraSecondary = androidx.compose.ui.graphics.Color(0xFF7DD3FC)
     val NebulaSecondary = androidx.compose.ui.graphics.Color(0xFFF472B6)
     val OceanSecondary = androidx.compose.ui.graphics.Color(0xFF2DD4BF)
     val SakuraSecondary = androidx.compose.ui.graphics.Color(0xFFFDA4AF)
+    val CyberSecondary = androidx.compose.ui.graphics.Color(0xFFF472B6)
+    val GoldenSecondary = androidx.compose.ui.graphics.Color(0xFFC4B5FD)
+    val CrimsonSecondary = androidx.compose.ui.graphics.Color(0xFFFDA4AF)
+    val EmeraldSecondary = androidx.compose.ui.graphics.Color(0xFF6EE7B7)
 }
 
 val LocalLunaKeyboardColors = staticCompositionLocalOf { DarkLunaKeyboardColors }
 val LocalLunaThemeMode = staticCompositionLocalOf { LunaThemeMode.AUTO }
+val LocalLunaKeyFontFamily = staticCompositionLocalOf { PlusJakartaSansFamily }
+val LocalLunaHintFontFamily = staticCompositionLocalOf { InterFontFamily }
 
 fun isLunaThemeDark(themeMode: LunaThemeMode, systemDark: Boolean): Boolean = when (themeMode) {
     LunaThemeMode.AUTO -> systemDark
@@ -122,12 +193,17 @@ fun isLunaThemeDark(themeMode: LunaThemeMode, systemDark: Boolean): Boolean = wh
     LunaThemeMode.AURORA,
     LunaThemeMode.NEBULA,
     LunaThemeMode.OCEAN,
-    LunaThemeMode.SAKURA -> true
+    LunaThemeMode.SAKURA,
+    LunaThemeMode.CYBER_NEON,
+    LunaThemeMode.GOLDEN_ECLIPSE,
+    LunaThemeMode.CRIMSON_VELVET,
+    LunaThemeMode.EMERALD_MIST -> true
 }
 
 @Composable
 fun LunaTheme(
     themeMode: LunaThemeMode = LunaThemeMode.AUTO,
+    fontStyle: LunaFontStyle = LunaFontStyle.MODERN,
     content: @Composable () -> Unit,
 ) {
     val systemDark = isSystemInDarkTheme()
@@ -143,6 +219,10 @@ fun LunaTheme(
         LunaThemeMode.NEBULA -> NebulaColorScheme
         LunaThemeMode.OCEAN -> OceanColorScheme
         LunaThemeMode.SAKURA -> SakuraColorScheme
+        LunaThemeMode.CYBER_NEON -> CyberNeonColorScheme
+        LunaThemeMode.GOLDEN_ECLIPSE -> GoldenColorScheme
+        LunaThemeMode.CRIMSON_VELVET -> CrimsonColorScheme
+        LunaThemeMode.EMERALD_MIST -> EmeraldColorScheme
     }
 
     val keyboardColors = when (effectiveMode) {
@@ -152,15 +232,25 @@ fun LunaTheme(
         LunaThemeMode.NEBULA -> NebulaLunaKeyboardColors
         LunaThemeMode.OCEAN -> OceanLunaKeyboardColors
         LunaThemeMode.SAKURA -> SakuraLunaKeyboardColors
+        LunaThemeMode.CYBER_NEON -> CyberNeonLunaKeyboardColors
+        LunaThemeMode.GOLDEN_ECLIPSE -> GoldenEclipseLunaKeyboardColors
+        LunaThemeMode.CRIMSON_VELVET -> CrimsonVelvetLunaKeyboardColors
+        LunaThemeMode.EMERALD_MIST -> EmeraldMistLunaKeyboardColors
     }
+
+    val keyFont = fontFamilyForStyle(fontStyle)
+    val hintFont = secondaryFontFamilyForStyle(fontStyle)
+    val typography = lunaTypographyFor(fontStyle)
 
     CompositionLocalProvider(
         LocalLunaKeyboardColors provides keyboardColors,
         LocalLunaThemeMode provides effectiveMode,
+        LocalLunaKeyFontFamily provides keyFont,
+        LocalLunaHintFontFamily provides hintFont,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = LunaTypography,
+            typography = typography,
             content = content,
         )
     }

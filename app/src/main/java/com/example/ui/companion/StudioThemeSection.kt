@@ -18,11 +18,15 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PermMedia
@@ -49,24 +53,30 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.CustomBackgroundType
+import com.example.data.LunaFontStyle
 import com.example.data.LunaThemeMode
 import com.example.ui.theme.AnimatedThemeBackdrop
+import com.example.ui.theme.fontFamilyForStyle
 import com.example.ui.theme.rememberFrameClockSeconds
 import kotlin.math.roundToInt
 
 @Composable
 fun StudioAppearanceCard(
     selectedTheme: LunaThemeMode,
+    selectedFontStyle: LunaFontStyle = LunaFontStyle.MODERN,
     targetFps: Int = 90,
     customBackgroundType: CustomBackgroundType = CustomBackgroundType.NONE,
-    customBackgroundDim: Float = 0.42f,
-    customKeyAlpha: Float = 0.78f,
+    customBackgroundDim: Float = 0.35f,
+    customKeyAlpha: Float = 0.48f,
+    customTextAlpha: Float = 1.0f,
     onThemeModeChange: (LunaThemeMode) -> Unit,
+    onFontStyleChange: (LunaFontStyle) -> Unit = {},
     onTargetFpsChange: (Int) -> Unit = {},
     onPickCustomBackground: () -> Unit = {},
     onClearCustomBackground: () -> Unit = {},
     onCustomBackgroundDimChange: (Float) -> Unit = {},
     onCustomKeyAlphaChange: (Float) -> Unit = {},
+    onCustomTextAlphaChange: (Float) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -258,6 +268,138 @@ fun StudioAppearanceCard(
                         modifier = Modifier.weight(1f),
                     )
                 }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    AnimatedThemeSwatchCard(
+                        label = "Cyber Neon",
+                        themeMode = LunaThemeMode.CYBER_NEON,
+                        targetFps = targetFps,
+                        keyColor = Color(0xCC141236),
+                        accentColor = Color(0xFF22D3EE),
+                        selected = !hasCustomBg && selectedTheme == LunaThemeMode.CYBER_NEON,
+                        sharedTimeState = sharedSwatchTime,
+                        onClick = { onThemeModeChange(LunaThemeMode.CYBER_NEON) },
+                        testTag = "theme_cyber_neon",
+                        modifier = Modifier.weight(1f),
+                    )
+                    AnimatedThemeSwatchCard(
+                        label = "Golden Moon",
+                        themeMode = LunaThemeMode.GOLDEN_ECLIPSE,
+                        targetFps = targetFps,
+                        keyColor = Color(0xCC1E192E),
+                        accentColor = Color(0xFFFBBF24),
+                        selected = !hasCustomBg && selectedTheme == LunaThemeMode.GOLDEN_ECLIPSE,
+                        sharedTimeState = sharedSwatchTime,
+                        onClick = { onThemeModeChange(LunaThemeMode.GOLDEN_ECLIPSE) },
+                        testTag = "theme_golden_eclipse",
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    AnimatedThemeSwatchCard(
+                        label = "Crimson Rose",
+                        themeMode = LunaThemeMode.CRIMSON_VELVET,
+                        targetFps = targetFps,
+                        keyColor = Color(0xCC2E121F),
+                        accentColor = Color(0xFFFB7185),
+                        selected = !hasCustomBg && selectedTheme == LunaThemeMode.CRIMSON_VELVET,
+                        sharedTimeState = sharedSwatchTime,
+                        onClick = { onThemeModeChange(LunaThemeMode.CRIMSON_VELVET) },
+                        testTag = "theme_crimson_velvet",
+                        modifier = Modifier.weight(1f),
+                    )
+                    AnimatedThemeSwatchCard(
+                        label = "Emerald Mist",
+                        themeMode = LunaThemeMode.EMERALD_MIST,
+                        targetFps = targetFps,
+                        keyColor = Color(0xCC0F2E23),
+                        accentColor = Color(0xFF34D399),
+                        selected = !hasCustomBg && selectedTheme == LunaThemeMode.EMERALD_MIST,
+                        sharedTimeState = sharedSwatchTime,
+                        onClick = { onThemeModeChange(LunaThemeMode.EMERALD_MIST) },
+                        testTag = "theme_emerald_mist",
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+
+            HorizontalDivider(color = colorScheme.outline.copy(alpha = 0.25f))
+
+            // Font Style Selector
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.FormatSize,
+                        contentDescription = null,
+                        tint = colorScheme.primary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Column {
+                        Text(
+                            text = "Keyboard & App Font Style",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = colorScheme.onSurface,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            text = "Applies across every keycap, suggestion pill & screen",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(LunaFontStyle.entries) { style ->
+                        val isSelected = selectedFontStyle == style
+                        val previewFamily = fontFamilyForStyle(style)
+                        Column(
+                            modifier = Modifier
+                                .widthIn(min = 76.dp)
+                                .heightIn(min = 56.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(
+                                    if (isSelected) colorScheme.primaryContainer else colorScheme.surfaceVariant
+                                )
+                                .border(
+                                    width = if (isSelected) 1.8.dp else 1.dp,
+                                    color = if (isSelected) colorScheme.primary else colorScheme.outline.copy(alpha = 0.4f),
+                                    shape = RoundedCornerShape(14.dp),
+                                )
+                                .clickable { onFontStyleChange(style) }
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                                .testTag("font_style_${style.name.lowercase()}"),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = style.previewSample,
+                                fontFamily = previewFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 18.sp,
+                                color = if (isSelected) colorScheme.onPrimaryContainer else colorScheme.primary,
+                            )
+                            Text(
+                                text = style.label,
+                                fontFamily = previewFamily,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                fontSize = 11.5.sp,
+                                color = if (isSelected) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
             }
 
             HorizontalDivider(color = colorScheme.outline.copy(alpha = 0.25f))
@@ -381,7 +523,7 @@ fun StudioAppearanceCard(
                         Slider(
                             value = customBackgroundDim,
                             onValueChange = onCustomBackgroundDimChange,
-                            valueRange = 0.10f..0.85f,
+                            valueRange = 0.0f..0.85f,
                             modifier = Modifier.testTag("slider_bg_dim"),
                         )
 
@@ -390,7 +532,7 @@ fun StudioAppearanceCard(
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Text(
-                                text = "Key Opacity",
+                                text = "Key Box Opacity",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colorScheme.onSurfaceVariant,
                             )
@@ -403,8 +545,30 @@ fun StudioAppearanceCard(
                         Slider(
                             value = customKeyAlpha,
                             onValueChange = onCustomKeyAlphaChange,
-                            valueRange = 0.35f..0.95f,
+                            valueRange = 0.0f..0.95f,
                             modifier = Modifier.testTag("slider_key_opacity"),
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = "Text & Icon Opacity",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                text = "${(customTextAlpha * 100f).roundToInt()}%",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colorScheme.primary,
+                            )
+                        }
+                        Slider(
+                            value = customTextAlpha,
+                            onValueChange = onCustomTextAlphaChange,
+                            valueRange = 0.30f..1.0f,
+                            modifier = Modifier.testTag("slider_text_opacity"),
                         )
                     }
                 }

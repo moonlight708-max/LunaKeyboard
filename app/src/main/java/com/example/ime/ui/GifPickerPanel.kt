@@ -80,9 +80,9 @@ import com.example.R
 import com.example.ime.gif.AnimeGifCatalog
 import com.example.ime.gif.AnimeGifItem
 import com.example.ime.gif.AnimeGifRepository
-import com.example.ui.theme.InterFontFamily
+import com.example.ui.theme.LocalLunaHintFontFamily
+import com.example.ui.theme.LocalLunaKeyFontFamily
 import com.example.ui.theme.LocalLunaKeyboardColors
-import com.example.ui.theme.PlusJakartaSansFamily
 import com.example.ui.theme.rememberFrameClockSeconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -102,6 +102,8 @@ fun GifPickerPanel(
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalLunaKeyboardColors.current
+    val keyFont = LocalLunaKeyFontFamily.current
+    val hintFont = LocalLunaHintFontFamily.current
     val scope = rememberCoroutineScope()
 
     // Tab 0 = Recent, Tab 1..N = AnimeGifCatalog.categories
@@ -206,7 +208,7 @@ fun GifPickerPanel(
                             Text(
                                 text = label,
                                 color = if (isSelected) colors.accentKeyText else colors.modifierKeyText,
-                                fontFamily = PlusJakartaSansFamily,
+                                fontFamily = keyFont,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                 fontSize = 12.sp,
                             )
@@ -249,7 +251,7 @@ fun GifPickerPanel(
         }
 
         // Responsive Multi-Column Animated Anime GIF Grid
-        val gridHeight = 192.dp * heightScale.coerceIn(0.80f, 1.25f)
+        val gridHeight = 176.dp * heightScale.coerceIn(0.80f, 1.25f)
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
@@ -282,7 +284,7 @@ fun GifPickerPanel(
                         Text(
                             text = "Loading real anime GIFs…",
                             color = colors.keyHintText,
-                            fontFamily = InterFontFamily,
+                            fontFamily = hintFont,
                             fontSize = 12.sp,
                         )
                     }
@@ -302,7 +304,7 @@ fun GifPickerPanel(
                         Text(
                             text = errorMessage ?: "Unable to connect",
                             color = colors.keyHintText,
-                            fontFamily = InterFontFamily,
+                            fontFamily = hintFont,
                             fontSize = 11.5.sp,
                             textAlign = TextAlign.Center,
                         )
@@ -320,7 +322,7 @@ fun GifPickerPanel(
                             Text(
                                 text = "Retry",
                                 color = colors.accentKeyText,
-                                fontFamily = PlusJakartaSansFamily,
+                                fontFamily = keyFont,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 12.sp,
                             )
@@ -341,14 +343,14 @@ fun GifPickerPanel(
                         Text(
                             text = "No recent Anime GIFs yet",
                             color = colors.keyText,
-                            fontFamily = PlusJakartaSansFamily,
+                            fontFamily = keyFont,
                             fontWeight = FontWeight.Medium,
                             fontSize = 13.sp,
                         )
                         Text(
                             text = "Tap any Trending or Love anime GIF to save it here.",
                             color = colors.keyHintText,
-                            fontFamily = InterFontFamily,
+                            fontFamily = hintFont,
                             fontSize = 11.sp,
                         )
                     }
@@ -402,7 +404,7 @@ fun GifPickerPanel(
                                     Text(
                                         text = gifItem.title,
                                         color = Color.White,
-                                        fontFamily = InterFontFamily,
+                                        fontFamily = hintFont,
                                         fontWeight = FontWeight.Medium,
                                         fontSize = 9.5.sp,
                                         maxLines = 1,
@@ -434,7 +436,7 @@ fun GifPickerPanel(
                                         Text(
                                             text = if (isLoadingMore) "Loading more anime GIFs…" else "+ Load more anime GIFs",
                                             color = colors.accentKeyBackground,
-                                            fontFamily = PlusJakartaSansFamily,
+                                            fontFamily = keyFont,
                                             fontWeight = FontWeight.SemiBold,
                                             fontSize = 11.5.sp,
                                         )
@@ -471,7 +473,7 @@ fun GifPickerPanel(
                 Text(
                     text = "ABC",
                     color = colors.modifierKeyText,
-                    fontFamily = PlusJakartaSansFamily,
+                    fontFamily = keyFont,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 14.sp,
                 )
@@ -490,7 +492,7 @@ fun GifPickerPanel(
                     Text(
                         text = statusMessage,
                         color = colors.suggestionText,
-                        fontFamily = InterFontFamily,
+                        fontFamily = hintFont,
                         fontWeight = FontWeight.Medium,
                         fontSize = 11.sp,
                         maxLines = 1,
@@ -592,7 +594,7 @@ private fun GifSubTagChip(
         Text(
             text = label,
             color = if (selected) colors.suggestionText else colors.keyHintText,
-            fontFamily = InterFontFamily,
+            fontFamily = LocalLunaHintFontFamily.current,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             fontSize = 11.sp,
         )

@@ -24,11 +24,13 @@ class LunaSettingsRepository(private val context: Context) {
 
     private object Keys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        val FONT_STYLE = stringPreferencesKey("font_style")
         val ANIMATION_TARGET_FPS = intPreferencesKey("animation_target_fps")
         val CUSTOM_BG_PATH = stringPreferencesKey("custom_bg_path")
         val CUSTOM_BG_TYPE = stringPreferencesKey("custom_bg_type")
         val CUSTOM_BG_DIM = floatPreferencesKey("custom_bg_dim")
         val CUSTOM_KEY_ALPHA = floatPreferencesKey("custom_key_alpha")
+        val CUSTOM_TEXT_ALPHA = floatPreferencesKey("custom_text_alpha")
         val SHOW_NUMBER_ROW = booleanPreferencesKey("show_number_row")
         val HAPTIC_ENABLED = booleanPreferencesKey("haptic_enabled")
         val HAPTIC_STRENGTH_MS = intPreferencesKey("haptic_strength_ms")
@@ -48,6 +50,9 @@ class LunaSettingsRepository(private val context: Context) {
         val themeName = prefs[Keys.THEME_MODE] ?: LunaThemeMode.AUTO.name
         val themeMode = runCatching { LunaThemeMode.valueOf(themeName) }
             .getOrDefault(LunaThemeMode.AUTO)
+        val fontName = prefs[Keys.FONT_STYLE] ?: LunaFontStyle.MODERN.name
+        val fontStyle = runCatching { LunaFontStyle.valueOf(fontName) }
+            .getOrDefault(LunaFontStyle.MODERN)
         val oneHandedName = prefs[Keys.ONE_HANDED_MODE] ?: OneHandedMode.OFF.name
         val oneHandedMode = runCatching { OneHandedMode.valueOf(oneHandedName) }
             .getOrDefault(OneHandedMode.OFF)
@@ -57,11 +62,13 @@ class LunaSettingsRepository(private val context: Context) {
         val targetFps = if ((prefs[Keys.ANIMATION_TARGET_FPS] ?: 90) >= 90) 90 else 60
         KeyboardPreferences(
             themeMode = themeMode,
+            fontStyle = fontStyle,
             animationTargetFps = targetFps,
             customBackgroundPath = prefs[Keys.CUSTOM_BG_PATH].orEmpty(),
             customBackgroundType = bgType,
-            customBackgroundDim = (prefs[Keys.CUSTOM_BG_DIM] ?: 0.42f).coerceIn(0.10f, 0.85f),
-            customKeyAlpha = (prefs[Keys.CUSTOM_KEY_ALPHA] ?: 0.78f).coerceIn(0.35f, 0.95f),
+            customBackgroundDim = (prefs[Keys.CUSTOM_BG_DIM] ?: 0.35f).coerceIn(0.0f, 0.85f),
+            customKeyAlpha = (prefs[Keys.CUSTOM_KEY_ALPHA] ?: 0.48f).coerceIn(0.0f, 0.95f),
+            customTextAlpha = (prefs[Keys.CUSTOM_TEXT_ALPHA] ?: 1.0f).coerceIn(0.30f, 1.0f),
             showNumberRow = prefs[Keys.SHOW_NUMBER_ROW] ?: true,
             hapticEnabled = prefs[Keys.HAPTIC_ENABLED] ?: true,
             hapticStrengthMs = (prefs[Keys.HAPTIC_STRENGTH_MS] ?: 18).coerceIn(8, 40),
@@ -80,6 +87,10 @@ class LunaSettingsRepository(private val context: Context) {
 
     suspend fun setThemeMode(mode: LunaThemeMode) {
         context.lunaDataStore.edit { it[Keys.THEME_MODE] = mode.name }
+    }
+
+    suspend fun setFontStyle(style: LunaFontStyle) {
+        context.lunaDataStore.edit { it[Keys.FONT_STYLE] = style.name }
     }
 
     suspend fun setAnimationTargetFps(targetFps: Int) {
@@ -102,11 +113,15 @@ class LunaSettingsRepository(private val context: Context) {
     }
 
     suspend fun setCustomBackgroundDim(dim: Float) {
-        context.lunaDataStore.edit { it[Keys.CUSTOM_BG_DIM] = dim.coerceIn(0.10f, 0.85f) }
+        context.lunaDataStore.edit { it[Keys.CUSTOM_BG_DIM] = dim.coerceIn(0.0f, 0.85f) }
     }
 
     suspend fun setCustomKeyAlpha(alpha: Float) {
-        context.lunaDataStore.edit { it[Keys.CUSTOM_KEY_ALPHA] = alpha.coerceIn(0.35f, 0.95f) }
+        context.lunaDataStore.edit { it[Keys.CUSTOM_KEY_ALPHA] = alpha.coerceIn(0.0f, 0.95f) }
+    }
+
+    suspend fun setCustomTextAlpha(alpha: Float) {
+        context.lunaDataStore.edit { it[Keys.CUSTOM_TEXT_ALPHA] = alpha.coerceIn(0.30f, 1.0f) }
     }
 
     suspend fun setShowNumberRow(enabled: Boolean) {

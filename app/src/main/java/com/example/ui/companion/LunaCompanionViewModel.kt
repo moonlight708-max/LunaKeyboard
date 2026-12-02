@@ -10,6 +10,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.KeyboardMediaStorage
 import com.example.data.KeyboardPreferences
+import com.example.data.LunaFontStyle
 import com.example.data.LunaSettingsRepository
 import com.example.data.LunaThemeMode
 import com.example.data.OneHandedMode
@@ -118,6 +119,10 @@ class LunaCompanionViewModel(application: Application) : AndroidViewModel(applic
         repository.setThemeMode(mode)
     }
 
+    fun setFontStyle(style: LunaFontStyle) = viewModelScope.launch {
+        repository.setFontStyle(style)
+    }
+
     fun setAnimationTargetFps(targetFps: Int) = viewModelScope.launch {
         repository.setAnimationTargetFps(targetFps)
     }
@@ -144,6 +149,10 @@ class LunaCompanionViewModel(application: Application) : AndroidViewModel(applic
 
     fun setCustomKeyAlpha(alpha: Float) = viewModelScope.launch {
         repository.setCustomKeyAlpha(alpha)
+    }
+
+    fun setCustomTextAlpha(alpha: Float) = viewModelScope.launch {
+        repository.setCustomTextAlpha(alpha)
     }
 
     fun setKeyboardHeightScale(scale: Float) = viewModelScope.launch {

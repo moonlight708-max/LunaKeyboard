@@ -77,6 +77,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -87,6 +88,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -108,10 +110,10 @@ import com.example.ime.model.ShiftState
 import com.example.ime.model.SpecialKeyType
 import com.example.ui.theme.AnimatedThemeBackdrop
 import com.example.ui.theme.CustomMediaBackdrop
-import com.example.ui.theme.InterFontFamily
+import com.example.ui.theme.LocalLunaHintFontFamily
+import com.example.ui.theme.LocalLunaKeyFontFamily
 import com.example.ui.theme.LocalLunaKeyboardColors
 import com.example.ui.theme.LocalLunaThemeMode
-import com.example.ui.theme.PlusJakartaSansFamily
 import com.example.ui.theme.drawRoundedKeyGlow
 import com.example.ui.theme.toCenter
 import kotlinx.coroutines.delay
@@ -165,20 +167,48 @@ fun LunaKeyboardView(
     val hasCustomBg = preferences.customBackgroundType != CustomBackgroundType.NONE &&
         preferences.customBackgroundPath.isNotBlank()
 
-    val effectiveColors = remember(baseColors, hasCustomBg, preferences.customKeyAlpha) {
+    val effectiveColors = remember(
+        baseColors,
+        hasCustomBg,
+        preferences.customKeyAlpha,
+        preferences.customTextAlpha,
+    ) {
         if (!hasCustomBg) {
             baseColors
         } else {
-            val keyAlpha = preferences.customKeyAlpha.coerceIn(0.35f, 0.95f)
-            val modAlpha = (keyAlpha + 0.08f).coerceAtMost(0.95f)
+            val keyAlpha = preferences.customKeyAlpha.coerceIn(0.0f, 0.95f)
+            val modAlpha = if (keyAlpha <= 0.02f) 0f else (keyAlpha + 0.08f).coerceAtMost(0.95f)
+            val textAlpha = preferences.customTextAlpha.coerceIn(0.30f, 1.0f)
             baseColors.copy(
-                deckBackground = Color(0xCC090D18),
-                suggestionStripBackground = Color(0xB3090D18),
+                deckBackground = Color.Transparent,
+                suggestionStripBackground = Color(0x52090D18),
                 keyBackground = baseColors.keyBackground.copy(alpha = keyAlpha),
-                keyPressedBackground = baseColors.keyPressedBackground.copy(alpha = (keyAlpha + 0.14f).coerceAtMost(0.98f)),
+                keyPressedBackground = baseColors.keyPressedBackground.copy(
+                    alpha = (keyAlpha + 0.22f).coerceIn(0.24f, 0.98f)
+                ),
                 modifierKeyBackground = baseColors.modifierKeyBackground.copy(alpha = modAlpha),
-                modifierKeyPressedBackground = baseColors.modifierKeyPressedBackground.copy(alpha = 0.95f),
-                suggestionPillBackground = baseColors.suggestionPillBackground.copy(alpha = 0.82f),
+                modifierKeyPressedBackground = baseColors.modifierKeyPressedBackground.copy(
+                    alpha = (modAlpha + 0.24f).coerceIn(0.26f, 0.98f)
+                ),
+                accentKeyBackground = baseColors.accentKeyBackground.copy(
+                    alpha = (keyAlpha + 0.34f).coerceIn(0.55f, 0.98f)
+                ),
+                accentKeyPressedBackground = baseColors.accentKeyPressedBackground.copy(
+                    alpha = (keyAlpha + 0.44f).coerceIn(0.68f, 1.0f)
+                ),
+                keyText = baseColors.keyText.copy(alpha = textAlpha),
+                modifierKeyText = baseColors.modifierKeyText.copy(alpha = textAlpha),
+                accentKeyText = baseColors.accentKeyText.copy(alpha = textAlpha),
+                keyHintText = baseColors.keyHintText.copy(alpha = (textAlpha * 0.92f).coerceIn(0.25f, 1.0f)),
+                suggestionText = baseColors.suggestionText.copy(alpha = textAlpha),
+                spacebarLabel = baseColors.spacebarLabel.copy(alpha = textAlpha),
+                suggestionPillBackground = baseColors.suggestionPillBackground.copy(
+                    alpha = (keyAlpha + 0.14f).coerceIn(0.18f, 0.88f)
+                ),
+                divider = Color.White.copy(alpha = 0.14f),
+                keyBorderAccent = Color.White.copy(
+                    alpha = (0.14f + (1f - keyAlpha) * 0.14f).coerceIn(0.10f, 0.28f)
+                ),
             )
         }
     }
@@ -188,7 +218,7 @@ fun LunaKeyboardView(
     var activeKeyPopup by remember { mutableStateOf<ActiveKeyPopup?>(null) }
     var longPressPopup by remember { mutableStateOf<LongPressPopupState?>(null) }
 
-    val safeKeyboardInsets = WindowInsets.navigationBars.union(
+    val safeKeyboardInsets = WindowInsets.navigationBars.only(WindowInsetsSides.Bottom).union(
         WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)
     )
 
@@ -205,37 +235,37 @@ fun LunaKeyboardView(
             val metrics = remember(effectiveWidth, oneHandedMode) {
                 when {
                     effectiveWidth < 330.dp -> ResponsiveKeyboardMetrics(
-                        keyBaseHeight = 43.dp,
-                        numberRowBaseHeight = 36.dp,
+                        keyBaseHeight = 39.dp,
+                        numberRowBaseHeight = 33.dp,
                         horizontalGap = 3.dp,
-                        verticalGap = 5.5.dp,
+                        verticalGap = 4.5.dp,
                         horizontalMargin = 3.dp,
                         row2SideIndent = 8.dp,
                         letterFontSize = 17.sp,
-                        numberFontSize = 15.sp,
+                        numberFontSize = 14.5.sp,
                         hintFontSize = 8.sp,
                     )
                     effectiveWidth < 420.dp -> ResponsiveKeyboardMetrics(
-                        keyBaseHeight = 48.dp,
-                        numberRowBaseHeight = 40.dp,
-                        horizontalGap = if (oneHandedMode == OneHandedMode.OFF) 4.5.dp else 3.5.dp,
-                        verticalGap = 7.dp,
+                        keyBaseHeight = 43.dp,
+                        numberRowBaseHeight = 36.dp,
+                        horizontalGap = if (oneHandedMode == OneHandedMode.OFF) 4.dp else 3.dp,
+                        verticalGap = 5.5.dp,
                         horizontalMargin = 4.dp,
-                        row2SideIndent = 13.dp,
-                        letterFontSize = 19.5.sp,
-                        numberFontSize = 16.5.sp,
-                        hintFontSize = 9.sp,
+                        row2SideIndent = 11.dp,
+                        letterFontSize = 19.sp,
+                        numberFontSize = 16.sp,
+                        hintFontSize = 8.5.sp,
                     )
                     else -> ResponsiveKeyboardMetrics(
-                        keyBaseHeight = 51.dp,
-                        numberRowBaseHeight = 42.dp,
-                        horizontalGap = 5.5.dp,
-                        verticalGap = 7.5.dp,
-                        horizontalMargin = 6.dp,
-                        row2SideIndent = 18.dp,
-                        letterFontSize = 20.5.sp,
-                        numberFontSize = 17.sp,
-                        hintFontSize = 9.5.sp,
+                        keyBaseHeight = 46.dp,
+                        numberRowBaseHeight = 38.dp,
+                        horizontalGap = 5.dp,
+                        verticalGap = 6.dp,
+                        horizontalMargin = 5.dp,
+                        row2SideIndent = 14.dp,
+                        letterFontSize = 20.sp,
+                        numberFontSize = 16.5.sp,
+                        hintFontSize = 9.sp,
                     )
                 }
             }
@@ -413,7 +443,7 @@ fun LunaKeyboardView(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = metrics.horizontalMargin, vertical = 6.dp),
+                                    .padding(horizontal = metrics.horizontalMargin, vertical = 4.dp),
                                 verticalArrangement = Arrangement.spacedBy(metrics.verticalGap * heightScale),
                             ) {
                                 rows.forEachIndexed { rowIndex, rowKeys ->
@@ -556,11 +586,13 @@ private fun SuggestionAndToolbarStrip(
     onOpenSettings: () -> Unit,
 ) {
     val colors = LocalLunaKeyboardColors.current
+    val keyFont = LocalLunaKeyFontFamily.current
+    val hintFont = LocalLunaHintFontFamily.current
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(44.dp)
+            .height(38.dp)
             .background(colors.suggestionStripBackground)
             .padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -568,7 +600,7 @@ private fun SuggestionAndToolbarStrip(
         IconButton(
             onClick = onToggleEmoji,
             modifier = Modifier
-                .size(34.dp)
+                .size(32.dp)
                 .testTag("strip_emoji_button"),
         ) {
             Icon(
@@ -579,14 +611,14 @@ private fun SuggestionAndToolbarStrip(
                 } else {
                     colors.modifierKeyText
                 },
-                modifier = Modifier.size(19.dp),
+                modifier = Modifier.size(18.dp),
             )
         }
 
         IconButton(
             onClick = onToggleGif,
             modifier = Modifier
-                .size(34.dp)
+                .size(32.dp)
                 .testTag("strip_gif_button"),
         ) {
             Icon(
@@ -597,14 +629,14 @@ private fun SuggestionAndToolbarStrip(
                 } else {
                     colors.modifierKeyText
                 },
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(19.dp),
             )
         }
 
         IconButton(
             onClick = onToggleClipboard,
             modifier = Modifier
-                .size(34.dp)
+                .size(32.dp)
                 .testTag("strip_clipboard_button"),
         ) {
             Icon(
@@ -615,7 +647,7 @@ private fun SuggestionAndToolbarStrip(
                 } else {
                     colors.modifierKeyText
                 },
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(17.dp),
             )
         }
 
@@ -629,8 +661,8 @@ private fun SuggestionAndToolbarStrip(
                 Text(
                     text = "Password mode • Suggestions paused",
                     color = colors.keyHintText,
-                    fontFamily = InterFontFamily,
-                    fontSize = 12.sp,
+                    fontFamily = hintFont,
+                    fontSize = 11.5.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -640,7 +672,7 @@ private fun SuggestionAndToolbarStrip(
                 modifier = Modifier
                     .weight(1f)
                     .padding(horizontal = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 uiState.suggestions.take(3).forEachIndexed { index, item ->
@@ -652,7 +684,7 @@ private fun SuggestionAndToolbarStrip(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .height(32.dp)
+                            .height(28.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .background(
                                 if (item.isAutoCorrect) {
@@ -669,9 +701,9 @@ private fun SuggestionAndToolbarStrip(
                         Text(
                             text = display,
                             color = colors.suggestionText,
-                            fontFamily = PlusJakartaSansFamily,
+                            fontFamily = keyFont,
                             fontWeight = if (item.isAutoCorrect) FontWeight.Bold else FontWeight.Medium,
-                            fontSize = 14.sp,
+                            fontSize = 13.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -683,8 +715,8 @@ private fun SuggestionAndToolbarStrip(
                 modifier = Modifier
                     .weight(1f)
                     .padding(horizontal = 4.dp)
-                    .height(32.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .height(28.dp)
+                    .clip(RoundedCornerShape(9.dp))
                     .background(colors.suggestionAutoCorrectBackground)
                     .clickable(onClick = onQuickPastePressed)
                     .padding(start = 10.dp, end = 4.dp)
@@ -696,14 +728,14 @@ private fun SuggestionAndToolbarStrip(
                     imageVector = Icons.Filled.ContentPaste,
                     contentDescription = null,
                     tint = colors.accentKeyBackground,
-                    modifier = Modifier.size(15.dp),
+                    modifier = Modifier.size(14.dp),
                 )
                 Text(
                     text = uiState.quickPasteClip.replace('\n', ' '),
                     color = colors.suggestionText,
-                    fontFamily = InterFontFamily,
+                    fontFamily = hintFont,
                     fontWeight = FontWeight.Medium,
-                    fontSize = 13.sp,
+                    fontSize = 12.5.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
@@ -711,7 +743,7 @@ private fun SuggestionAndToolbarStrip(
                 IconButton(
                     onClick = onDismissQuickPaste,
                     modifier = Modifier
-                        .size(26.dp)
+                        .size(24.dp)
                         .testTag("dismiss_quick_paste_button"),
                 ) {
                     Icon(
@@ -729,14 +761,14 @@ private fun SuggestionAndToolbarStrip(
         IconButton(
             onClick = onOpenSettings,
             modifier = Modifier
-                .size(34.dp)
+                .size(32.dp)
                 .testTag("strip_settings_button"),
         ) {
             Icon(
                 imageVector = Icons.Filled.Settings,
                 contentDescription = stringResource(R.string.cd_settings),
                 tint = colors.modifierKeyText,
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(17.dp),
             )
         }
     }
@@ -767,6 +799,8 @@ private fun KeyButton(
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalLunaKeyboardColors.current
+    val keyFont = LocalLunaKeyFontFamily.current
+    val hintFont = LocalLunaHintFontFamily.current
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
 
@@ -814,6 +848,13 @@ private fun KeyButton(
         else -> colors.keyPressedBackground
     }
 
+    val isTranslucentKey = baseBackgroundColor.alpha < 0.95f
+    val borderColor = when {
+        colors.keyBorderAccent != Color.Transparent -> colors.keyBorderAccent
+        isTranslucentKey -> Color.White.copy(alpha = 0.16f)
+        else -> Color.Transparent
+    }
+
     val pressAnim = remember { Animatable(0f) }
     LaunchedEffect(isPressed) {
         val target = if (isPressed) 1f else 0f
@@ -835,7 +876,7 @@ private fun KeyButton(
     }
 
     val keyHeight = ((if (isNumberRow) metrics.numberRowBaseHeight else metrics.keyBaseHeight) * heightScale.coerceIn(0.80f, 1.25f))
-        .coerceIn(32.dp, 64.dp)
+        .coerceIn(30.dp, 60.dp)
     val cellWidthPx = with(density) { 40.dp.toPx() }
     val pressDepthPx = with(density) { 2.dp.toPx() }
 
@@ -848,13 +889,26 @@ private fun KeyButton(
                 scaleY = 1f - 0.082f * p
                 translationY = p * pressDepthPx
             }
-            .shadow(
-                elevation = 1.5.dp,
-                shape = KeyCornerShape,
-                ambientColor = colors.keyShadow,
-                spotColor = colors.keyShadow,
+            .then(
+                if (!isTranslucentKey) {
+                    Modifier.shadow(
+                        elevation = 1.5.dp,
+                        shape = KeyCornerShape,
+                        ambientColor = colors.keyShadow,
+                        spotColor = colors.keyShadow,
+                    )
+                } else {
+                    Modifier
+                }
             )
             .clip(KeyCornerShape)
+            .then(
+                if (borderColor != Color.Transparent) {
+                    Modifier.border(0.75.dp, borderColor, KeyCornerShape)
+                } else {
+                    Modifier
+                }
+            )
             .drawBehind {
                 val p = pressAnim.value.coerceIn(0f, 1f)
                 val bg = if (p <= 0.005f) {
@@ -1002,11 +1056,12 @@ private fun KeyButton(
     ) {
         when (keySpec) {
             is KeySpec.CharKey -> {
+                val needsTextShadow = baseBackgroundColor.alpha < 0.35f
                 if (!keySpec.hint.isNullOrEmpty()) {
                     Text(
                         text = keySpec.hint,
                         color = colors.keyHintText,
-                        fontFamily = InterFontFamily,
+                        fontFamily = hintFont,
                         fontSize = metrics.hintFontSize,
                         modifier = Modifier
                             .align(Alignment.TopEnd)
@@ -1016,9 +1071,20 @@ private fun KeyButton(
                 Text(
                     text = displayLabel,
                     color = colors.keyText,
-                    fontFamily = PlusJakartaSansFamily,
+                    fontFamily = keyFont,
                     fontWeight = if (isNumberRow) FontWeight.Medium else FontWeight.Normal,
                     fontSize = if (isNumberRow) metrics.numberFontSize else metrics.letterFontSize,
+                    style = if (needsTextShadow) {
+                        TextStyle(
+                            shadow = Shadow(
+                                color = Color(0xCC000000),
+                                offset = Offset(0f, 1.5f),
+                                blurRadius = 4f,
+                            )
+                        )
+                    } else {
+                        TextStyle.Default
+                    },
                     maxLines = 1,
                 )
             }
@@ -1032,32 +1098,32 @@ private fun KeyButton(
                         },
                         contentDescription = stringResource(R.string.cd_shift),
                         tint = if (isShiftActive) colors.accentKeyText else colors.modifierKeyText,
-                        modifier = Modifier.size(21.dp),
+                        modifier = Modifier.size(20.dp),
                     )
                     SpecialKeyType.BACKSPACE -> Icon(
                         imageVector = Icons.AutoMirrored.Filled.Backspace,
                         contentDescription = stringResource(R.string.cd_backspace),
                         tint = colors.modifierKeyText,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(19.dp),
                     )
                     SpecialKeyType.EMOJI -> Icon(
                         imageVector = Icons.Filled.EmojiEmotions,
                         contentDescription = stringResource(R.string.cd_emoji),
                         tint = colors.modifierKeyText,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(19.dp),
                     )
                     SpecialKeyType.GLOBE -> Icon(
                         imageVector = Icons.Filled.Language,
                         contentDescription = stringResource(R.string.cd_globe),
                         tint = colors.modifierKeyText,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(19.dp),
                     )
                     SpecialKeyType.SPACE -> Text(
                         text = if (isSpaceSliding) "◄  Move cursor  ►" else "Luna • EN",
                         color = if (isSpaceSliding) colors.accentKeyBackground else colors.spacebarLabel,
-                        fontFamily = InterFontFamily,
+                        fontFamily = hintFont,
                         fontWeight = FontWeight.Medium,
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                     )
                     SpecialKeyType.ENTER -> {
                         val actionIcon = when (imeAction) {
@@ -1071,7 +1137,7 @@ private fun KeyButton(
                             imageVector = actionIcon,
                             contentDescription = stringResource(R.string.cd_enter),
                             tint = colors.accentKeyText,
-                            modifier = Modifier.size(21.dp),
+                            modifier = Modifier.size(20.dp),
                         )
                     }
                     SpecialKeyType.SYMBOLS_PRIMARY,
@@ -1079,9 +1145,9 @@ private fun KeyButton(
                     SpecialKeyType.ABC -> Text(
                         text = keySpec.label,
                         color = colors.modifierKeyText,
-                        fontFamily = PlusJakartaSansFamily,
+                        fontFamily = keyFont,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 14.sp,
+                        fontSize = 13.5.sp,
                     )
                 }
             }

@@ -53,6 +53,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.KeyboardPreferences
+import com.example.data.LunaFontStyle
 import com.example.data.LunaThemeMode
 import com.example.data.OneHandedMode
 import com.example.dictionary.EnglishDictionary
@@ -146,11 +147,13 @@ fun StudioTab(
     preferences: KeyboardPreferences,
     dictionary: EnglishDictionary,
     onThemeModeChange: (LunaThemeMode) -> Unit,
+    onFontStyleChange: (LunaFontStyle) -> Unit = {},
     onAnimationTargetFpsChange: (Int) -> Unit = {},
     onPickCustomBackgroundUri: (Uri) -> Unit = {},
     onClearCustomBackground: () -> Unit = {},
     onCustomBackgroundDimChange: (Float) -> Unit = {},
     onCustomKeyAlphaChange: (Float) -> Unit = {},
+    onCustomTextAlphaChange: (Float) -> Unit = {},
     onKeyboardHeightScaleChange: (Float) -> Unit = {},
     onOneHandedModeChange: (OneHandedMode) -> Unit = {},
     onShowNumberRowChange: (Boolean) -> Unit,
@@ -268,7 +271,10 @@ fun StudioTab(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(bottomStart = 22.dp, bottomEnd = 22.dp)),
                 ) {
-                    LunaTheme(themeMode = preferences.themeMode) {
+                    LunaTheme(
+                        themeMode = preferences.themeMode,
+                        fontStyle = preferences.fontStyle,
+                    ) {
                         LunaKeyboardView(
                             uiState = previewUiState,
                             preferences = preferences,
@@ -313,14 +319,17 @@ fun StudioTab(
         // Visual Theme Swatches, 90fps Control & Custom Photo/Video Background
         StudioAppearanceCard(
             selectedTheme = preferences.themeMode,
+            selectedFontStyle = preferences.fontStyle,
             targetFps = preferences.animationTargetFps,
             customBackgroundType = preferences.customBackgroundType,
             customBackgroundDim = preferences.customBackgroundDim,
             customKeyAlpha = preferences.customKeyAlpha,
+            customTextAlpha = preferences.customTextAlpha,
             onThemeModeChange = { mode ->
                 onClearCustomBackground()
                 onThemeModeChange(mode)
             },
+            onFontStyleChange = onFontStyleChange,
             onTargetFpsChange = onAnimationTargetFpsChange,
             onPickCustomBackground = {
                 mediaPickerLauncher.launch(
@@ -330,6 +339,7 @@ fun StudioTab(
             onClearCustomBackground = onClearCustomBackground,
             onCustomBackgroundDimChange = onCustomBackgroundDimChange,
             onCustomKeyAlphaChange = onCustomKeyAlphaChange,
+            onCustomTextAlphaChange = onCustomTextAlphaChange,
         )
 
         // Layout & Tactile Feedback Controls

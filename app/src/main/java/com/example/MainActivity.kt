@@ -70,7 +70,10 @@ class MainActivity : ComponentActivity() {
                 onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
             }
 
-            LunaTheme(themeMode = preferences.themeMode) {
+            LunaTheme(
+                themeMode = preferences.themeMode,
+                fontStyle = preferences.fontStyle,
+            ) {
                 LunaCompanionScreen(
                     selectedTab = selectedTab,
                     preferences = preferences,
@@ -95,11 +98,13 @@ class MainActivity : ComponentActivity() {
                     onInspectWord = viewModel::inspectEnglishWord,
                     onTestHaptic = viewModel::testHapticTap,
                     onThemeModeChange = viewModel::setThemeMode,
+                    onFontStyleChange = viewModel::setFontStyle,
                     onAnimationTargetFpsChange = viewModel::setAnimationTargetFps,
                     onPickCustomBackgroundUri = { uri -> viewModel.setCustomBackgroundFromUri(uri) },
                     onClearCustomBackground = viewModel::clearCustomBackground,
                     onCustomBackgroundDimChange = viewModel::setCustomBackgroundDim,
                     onCustomKeyAlphaChange = viewModel::setCustomKeyAlpha,
+                    onCustomTextAlphaChange = viewModel::setCustomTextAlpha,
                     onKeyboardHeightScaleChange = viewModel::setKeyboardHeightScale,
                     onOneHandedModeChange = viewModel::setOneHandedMode,
                     onShowNumberRowChange = viewModel::setShowNumberRow,

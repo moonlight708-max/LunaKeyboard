@@ -45,8 +45,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.ime.model.EmojiCatalog
+import com.example.ui.theme.LocalLunaKeyFontFamily
 import com.example.ui.theme.LocalLunaKeyboardColors
-import com.example.ui.theme.PlusJakartaSansFamily
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -131,7 +131,7 @@ fun EmojiPickerPanel(
             columns = GridCells.Adaptive(minSize = 46.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(210.dp * heightScale.coerceIn(0.80f, 1.25f))
+                .height(184.dp * heightScale.coerceIn(0.80f, 1.25f))
                 .padding(horizontal = 6.dp),
             contentPadding = PaddingValues(vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -198,7 +198,7 @@ fun EmojiPickerPanel(
                 Text(
                     text = "ABC",
                     color = colors.modifierKeyText,
-                    fontFamily = PlusJakartaSansFamily,
+                    fontFamily = LocalLunaKeyFontFamily.current,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 15.sp,
                 )

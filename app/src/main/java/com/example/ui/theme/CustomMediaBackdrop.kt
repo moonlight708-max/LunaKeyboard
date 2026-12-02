@@ -45,7 +45,7 @@ fun CustomMediaBackdrop(
     dimAlpha: Float,
     modifier: Modifier = Modifier,
 ) {
-    val safeDim = dimAlpha.coerceIn(0.10f, 0.85f)
+    val safeDim = dimAlpha.coerceIn(0.0f, 0.85f)
 
     Box(modifier = modifier.clipToBounds()) {
         when (mediaType) {

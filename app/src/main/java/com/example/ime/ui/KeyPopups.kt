@@ -32,8 +32,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import com.example.ui.theme.LocalLunaKeyFontFamily
 import com.example.ui.theme.LocalLunaKeyboardColors
-import com.example.ui.theme.PlusJakartaSansFamily
 import kotlin.math.roundToInt
 
 @Immutable
@@ -100,7 +100,7 @@ fun KeyPreviewPopupOverlay(
         Text(
             text = popup.label,
             color = colors.popupText,
-            fontFamily = PlusJakartaSansFamily,
+            fontFamily = LocalLunaKeyFontFamily.current,
             fontWeight = FontWeight.SemiBold,
             fontSize = 26.sp,
         )
@@ -184,7 +184,7 @@ fun LongPressPopupOverlay(
                 Text(
                     text = charOption,
                     color = if (selected) colors.accentKeyText else colors.popupText,
-                    fontFamily = PlusJakartaSansFamily,
+                    fontFamily = LocalLunaKeyFontFamily.current,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 19.sp,
                 )

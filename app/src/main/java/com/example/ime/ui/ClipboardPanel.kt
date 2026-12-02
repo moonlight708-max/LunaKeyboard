@@ -49,9 +49,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
-import com.example.ui.theme.InterFontFamily
+import com.example.ui.theme.LocalLunaHintFontFamily
+import com.example.ui.theme.LocalLunaKeyFontFamily
 import com.example.ui.theme.LocalLunaKeyboardColors
-import com.example.ui.theme.PlusJakartaSansFamily
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -73,6 +73,8 @@ fun ClipboardPanel(
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalLunaKeyboardColors.current
+    val keyFont = LocalLunaKeyFontFamily.current
+    val hintFont = LocalLunaHintFontFamily.current
     val scope = rememberCoroutineScope()
     var pendingDeletePrompt by remember { mutableStateOf<ClipboardDeletePrompt?>(null) }
 
@@ -107,7 +109,7 @@ fun ClipboardPanel(
                     Text(
                         text = "Clipboard",
                         color = colors.keyText,
-                        fontFamily = PlusJakartaSansFamily,
+                        fontFamily = keyFont,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 14.sp,
                     )
@@ -128,7 +130,7 @@ fun ClipboardPanel(
                         Text(
                             text = "Clear all",
                             color = colors.modifierKeyText,
-                            fontFamily = InterFontFamily,
+                            fontFamily = hintFont,
                             fontWeight = FontWeight.Medium,
                             fontSize = 12.sp,
                         )
@@ -137,7 +139,7 @@ fun ClipboardPanel(
             }
 
             // Clipboard List
-            val listHeight = 200.dp * heightScale.coerceIn(0.80f, 1.25f)
+            val listHeight = 180.dp * heightScale.coerceIn(0.80f, 1.25f)
             if (items.isEmpty()) {
                 Box(
                     modifier = Modifier
@@ -159,14 +161,14 @@ fun ClipboardPanel(
                         Text(
                             text = "Clipboard is empty",
                             color = colors.keyText,
-                            fontFamily = PlusJakartaSansFamily,
+                            fontFamily = keyFont,
                             fontWeight = FontWeight.Medium,
                             fontSize = 14.sp,
                         )
                         Text(
                             text = "Copy any text to save it here for 1-tap pasting.",
                             color = colors.keyHintText,
-                            fontFamily = InterFontFamily,
+                            fontFamily = hintFont,
                             fontSize = 12.sp,
                         )
                     }
@@ -198,7 +200,7 @@ fun ClipboardPanel(
                             Text(
                                 text = clip,
                                 color = colors.keyText,
-                                fontFamily = InterFontFamily,
+                                fontFamily = hintFont,
                                 fontSize = 13.sp,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
@@ -249,7 +251,7 @@ fun ClipboardPanel(
                     Text(
                         text = "ABC",
                         color = colors.modifierKeyText,
-                        fontFamily = PlusJakartaSansFamily,
+                        fontFamily = keyFont,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 15.sp,
                     )
@@ -324,7 +326,7 @@ fun ClipboardPanel(
                             "Delete this copied text?"
                         },
                         color = colors.popupText,
-                        fontFamily = PlusJakartaSansFamily,
+                        fontFamily = keyFont,
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp,
                     )
@@ -335,7 +337,7 @@ fun ClipboardPanel(
                             "Are you sure you want to remove all saved clipboard items?"
                         },
                         color = colors.keyHintText,
-                        fontFamily = InterFontFamily,
+                        fontFamily = hintFont,
                         fontSize = 13.sp,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,

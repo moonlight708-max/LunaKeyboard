@@ -211,6 +211,10 @@ fun AnimatedThemeBackdrop(
             LunaThemeMode.NEBULA -> drawNebula(t)
             LunaThemeMode.OCEAN -> drawOcean(t, path1, path2)
             LunaThemeMode.SAKURA -> drawSakura(t, petalPath)
+            LunaThemeMode.CYBER_NEON -> drawCyberNeon(t)
+            LunaThemeMode.GOLDEN_ECLIPSE -> drawGoldenEclipse(t)
+            LunaThemeMode.CRIMSON_VELVET -> drawCrimsonVelvet(t, path1, path2)
+            LunaThemeMode.EMERALD_MIST -> drawEmeraldMist(t, path1, path2)
             LunaThemeMode.LIGHT -> {
                 drawRect(color = LightLunaKeyboardColors.deckBackground)
             }
@@ -457,7 +461,7 @@ private fun DrawScope.drawSakura(t: Float, petalPath: Path) {
     }
 }
 
-private fun DrawScope.drawScaledOrb(
+internal fun DrawScope.drawScaledOrb(
     brush: Brush,
     cx: Float,
     cy: Float,
@@ -691,7 +695,7 @@ private fun DrawScope.drawCelestialSparkle(
     drawPath(path = path, color = color.copy(alpha = (0.85f * pulse).coerceIn(0f, 1f)))
 }
 
-private fun DrawScope.drawStars(t: Float, alphaScale: Float, tint: Color) {
+internal fun DrawScope.drawStars(t: Float, alphaScale: Float, tint: Color) {
     val w = size.width
     val h = size.height
     StarSeeds.forEach { star ->
