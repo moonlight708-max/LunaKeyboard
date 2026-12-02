@@ -91,7 +91,8 @@ class MainActivity : ComponentActivity() {
                     onInspectWord = viewModel::inspectEnglishWord,
                     onTestHaptic = viewModel::testHapticTap,
                     onThemeModeChange = viewModel::setThemeMode,
-                    onUpdateGoddessStyle = viewModel::updateGoddessStyle,
+                    onKeyboardHeightScaleChange = viewModel::setKeyboardHeightScale,
+                    onOneHandedModeChange = viewModel::setOneHandedMode,
                     onShowNumberRowChange = viewModel::setShowNumberRow,
                     onAutoCorrectChange = viewModel::setAutoCorrectEnabled,
                     onAutoCapChange = viewModel::setAutoCapEnabled,
@@ -102,6 +103,8 @@ class MainActivity : ComponentActivity() {
                     onHapticStrengthChange = viewModel::setHapticStrengthMs,
                     onAddCustomWord = viewModel::addCustomWord,
                     onRemoveCustomWord = viewModel::removeCustomWord,
+                    onAddTextShortcut = viewModel::setTextShortcut,
+                    onRemoveTextShortcut = viewModel::removeTextShortcut,
                 )
             }
         }

@@ -3,7 +3,6 @@ package com.example
 import com.example.data.KeyboardPreferences
 import com.example.data.LunaThemeMode
 import com.example.ime.gif.AnimeGifCatalog
-import com.example.ime.model.EmojiCatalog
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -22,34 +21,34 @@ class ExampleUnitTest {
     assertFalse(LunaThemeMode.AUTO.isAnimated)
     assertFalse(LunaThemeMode.DARK.isAnimated)
     assertFalse(LunaThemeMode.LIGHT.isAnimated)
-    assertTrue(LunaThemeMode.GODDESS_LUNA.isAnimated)
     assertTrue(LunaThemeMode.AURORA.isAnimated)
     assertTrue(LunaThemeMode.NEBULA.isAnimated)
     assertTrue(LunaThemeMode.OCEAN.isAnimated)
     assertTrue(LunaThemeMode.SAKURA.isAnimated)
+    assertEquals(7, LunaThemeMode.entries.size)
   }
 
   @Test
-  fun goddess_luna_is_pinned_first_and_exclusive() {
+  fun keyboard_height_one_handed_and_shortcut_defaults() {
     val prefs = KeyboardPreferences()
-    assertEquals(LunaThemeMode.GODDESS_LUNA, LunaThemeMode.entries.first())
-    assertTrue(LunaThemeMode.GODDESS_LUNA.isPinned)
-    assertTrue(LunaThemeMode.GODDESS_LUNA.isExclusive)
-    assertFalse(LunaThemeMode.AURORA.isExclusive)
-    assertFalse(LunaThemeMode.AURORA.isPinned)
-    assertEquals(0f, prefs.goddessOffsetX, 0.0001f)
-    assertEquals(-0.10f, prefs.goddessOffsetY, 0.0001f)
-    assertEquals(1.08f, prefs.goddessScale, 0.0001f)
-    assertEquals(0.58f, prefs.goddessKeyOpacity, 0.0001f)
-    assertTrue(EmojiCatalog.goddessExclusiveEmojis.any { it.contains("🌙") || it.contains("☾") })
+    assertEquals(1.0f, prefs.keyboardHeightScale, 0.0001f)
+    assertEquals(com.example.data.OneHandedMode.OFF, prefs.oneHandedMode)
+    assertTrue(prefs.textShortcuts.isEmpty())
+    assertFalse(com.example.ime.model.EmojiCatalog.categories.isEmpty())
   }
 
   @Test
-  fun anime_gif_catalog_has_trending_love_and_mood_categories() {
+  fun anime_gif_catalog_has_categories_and_offline_fallback_pack() {
     val ids = AnimeGifCatalog.categories.map { it.id }
     assertTrue(ids.containsAll(listOf("trending", "love", "happy", "cute", "mood")))
     val loveCategory = AnimeGifCatalog.categories.first { it.id == "love" }
     assertTrue(loveCategory.tags.contains("hug"))
     assertTrue(loveCategory.tags.contains("kiss"))
+    assertEquals(10, AnimeGifCatalog.offlinePack.size)
+    AnimeGifCatalog.categories.forEach { category ->
+      val fallback = AnimeGifCatalog.offlineItemsFor(category, selectedTag = null)
+      assertTrue("Offline fallback for ${category.id} should not be empty", fallback.isNotEmpty())
+      assertTrue(fallback.all { it.isLocalAsset })
+    }
   }
 }

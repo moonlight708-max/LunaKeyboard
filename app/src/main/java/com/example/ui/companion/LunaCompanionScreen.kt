@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.KeyboardPreferences
 import com.example.data.LunaThemeMode
+import com.example.data.OneHandedMode
 import com.example.dictionary.EnglishDictionary
 import com.example.dictionary.SuggestionResult
 
@@ -78,7 +79,10 @@ fun LunaCompanionScreen(
     onHapticStrengthChange: (Int) -> Unit,
     onAddCustomWord: (String) -> Unit,
     onRemoveCustomWord: (String) -> Unit,
-    onUpdateGoddessStyle: (Float, Float, Float, Float) -> Unit = { _, _, _, _ -> },
+    onKeyboardHeightScaleChange: (Float) -> Unit = {},
+    onOneHandedModeChange: (OneHandedMode) -> Unit = {},
+    onAddTextShortcut: (String, String) -> Unit = { _, _ -> },
+    onRemoveTextShortcut: (String) -> Unit = {},
 ) {
     val colorScheme = MaterialTheme.colorScheme
 
@@ -213,12 +217,13 @@ fun LunaCompanionScreen(
                                     preferences = preferences,
                                     dictionary = dictionary,
                                     onThemeModeChange = onThemeModeChange,
+                                    onKeyboardHeightScaleChange = onKeyboardHeightScaleChange,
+                                    onOneHandedModeChange = onOneHandedModeChange,
                                     onShowNumberRowChange = onShowNumberRowChange,
                                     onKeyPopupChange = onKeyPopupChange,
                                     onHapticEnabledChange = onHapticEnabledChange,
                                     onHapticStrengthChange = onHapticStrengthChange,
                                     onAutoFullscreenChange = onAutoFullscreenChange,
-                                    onUpdateGoddessStyle = onUpdateGoddessStyle,
                                     onTestHaptic = onTestHaptic,
                                 )
                                 CompanionTab.TYPING -> TypingTab(
@@ -230,6 +235,8 @@ fun LunaCompanionScreen(
                                     onDoubleSpacePeriodChange = onDoubleSpacePeriodChange,
                                     onAddCustomWord = onAddCustomWord,
                                     onRemoveCustomWord = onRemoveCustomWord,
+                                    onAddTextShortcut = onAddTextShortcut,
+                                    onRemoveTextShortcut = onRemoveTextShortcut,
                                 )
                             }
                         }

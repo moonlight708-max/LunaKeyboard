@@ -13,6 +13,8 @@ import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import org.json.JSONArray
+import org.json.JSONObject
+import java.util.Locale
 
 private val Context.lunaDataStore: DataStore<Preferences> by preferencesDataStore(
     name = "luna_keyboard_preferences"
@@ -30,18 +32,20 @@ class LunaSettingsRepository(private val context: Context) {
         val AUTO_CAP_ENABLED = booleanPreferencesKey("auto_cap_enabled")
         val DOUBLE_SPACE_PERIOD = booleanPreferencesKey("double_space_period")
         val AUTO_FULLSCREEN = booleanPreferencesKey("auto_fullscreen")
+        val KEYBOARD_HEIGHT_SCALE = floatPreferencesKey("keyboard_height_scale")
+        val ONE_HANDED_MODE = stringPreferencesKey("one_handed_mode")
+        val TEXT_SHORTCUTS = stringPreferencesKey("text_shortcuts_json")
         val CUSTOM_WORDS = stringSetPreferencesKey("custom_words")
         val CLIPBOARD_HISTORY = stringPreferencesKey("clipboard_history_json")
-        val GODDESS_OFFSET_X = floatPreferencesKey("goddess_offset_x")
-        val GODDESS_OFFSET_Y = floatPreferencesKey("goddess_offset_y")
-        val GODDESS_SCALE = floatPreferencesKey("goddess_scale")
-        val GODDESS_KEY_OPACITY = floatPreferencesKey("goddess_key_opacity")
     }
 
     val preferencesFlow: Flow<KeyboardPreferences> = context.lunaDataStore.data.map { prefs ->
         val themeName = prefs[Keys.THEME_MODE] ?: LunaThemeMode.AUTO.name
         val themeMode = runCatching { LunaThemeMode.valueOf(themeName) }
             .getOrDefault(LunaThemeMode.AUTO)
+        val oneHandedName = prefs[Keys.ONE_HANDED_MODE] ?: OneHandedMode.OFF.name
+        val oneHandedMode = runCatching { OneHandedMode.valueOf(oneHandedName) }
+            .getOrDefault(OneHandedMode.OFF)
         KeyboardPreferences(
             themeMode = themeMode,
             showNumberRow = prefs[Keys.SHOW_NUMBER_ROW] ?: true,
@@ -52,12 +56,11 @@ class LunaSettingsRepository(private val context: Context) {
             autoCapEnabled = prefs[Keys.AUTO_CAP_ENABLED] ?: true,
             doubleSpacePeriod = prefs[Keys.DOUBLE_SPACE_PERIOD] ?: true,
             autoFullscreen = prefs[Keys.AUTO_FULLSCREEN] ?: true,
+            keyboardHeightScale = (prefs[Keys.KEYBOARD_HEIGHT_SCALE] ?: 1.0f).coerceIn(0.80f, 1.25f),
+            oneHandedMode = oneHandedMode,
+            textShortcuts = decodeTextShortcuts(prefs[Keys.TEXT_SHORTCUTS]),
             customWords = prefs[Keys.CUSTOM_WORDS] ?: emptySet(),
             clipboardHistory = decodeClipboardHistory(prefs[Keys.CLIPBOARD_HISTORY]),
-            goddessOffsetX = (prefs[Keys.GODDESS_OFFSET_X] ?: 0f).coerceIn(-1f, 1f),
-            goddessOffsetY = (prefs[Keys.GODDESS_OFFSET_Y] ?: -0.10f).coerceIn(-1f, 1f),
-            goddessScale = (prefs[Keys.GODDESS_SCALE] ?: 1.08f).coerceIn(0.85f, 1.45f),
-            goddessKeyOpacity = (prefs[Keys.GODDESS_KEY_OPACITY] ?: 0.58f).coerceIn(0.12f, 1.0f),
         )
     }
 
@@ -97,17 +100,32 @@ class LunaSettingsRepository(private val context: Context) {
         context.lunaDataStore.edit { it[Keys.AUTO_FULLSCREEN] = enabled }
     }
 
-    suspend fun setGoddessStyle(
-        offsetX: Float,
-        offsetY: Float,
-        scale: Float,
-        keyOpacity: Float,
-    ) {
+    suspend fun setKeyboardHeightScale(scale: Float) {
+        context.lunaDataStore.edit { it[Keys.KEYBOARD_HEIGHT_SCALE] = scale.coerceIn(0.80f, 1.25f) }
+    }
+
+    suspend fun setOneHandedMode(mode: OneHandedMode) {
+        context.lunaDataStore.edit { it[Keys.ONE_HANDED_MODE] = mode.name }
+    }
+
+    suspend fun setTextShortcut(trigger: String, expansion: String) {
+        val cleanKey = trigger.trim().lowercase(Locale.US)
+        val cleanExpansion = expansion.trim()
+        if (cleanKey.isEmpty() || cleanKey.length > 16 || cleanKey.any { it.isWhitespace() }) return
+        if (cleanExpansion.isEmpty() || cleanExpansion.length > 160) return
         context.lunaDataStore.edit { prefs ->
-            prefs[Keys.GODDESS_OFFSET_X] = offsetX.coerceIn(-1f, 1f)
-            prefs[Keys.GODDESS_OFFSET_Y] = offsetY.coerceIn(-1f, 1f)
-            prefs[Keys.GODDESS_SCALE] = scale.coerceIn(0.85f, 1.45f)
-            prefs[Keys.GODDESS_KEY_OPACITY] = keyOpacity.coerceIn(0.12f, 1.0f)
+            val current = decodeTextShortcuts(prefs[Keys.TEXT_SHORTCUTS]).toMutableMap()
+            current[cleanKey] = cleanExpansion
+            prefs[Keys.TEXT_SHORTCUTS] = encodeTextShortcuts(current)
+        }
+    }
+
+    suspend fun removeTextShortcut(trigger: String) {
+        val cleanKey = trigger.trim().lowercase(Locale.US)
+        context.lunaDataStore.edit { prefs ->
+            val current = decodeTextShortcuts(prefs[Keys.TEXT_SHORTCUTS]).toMutableMap()
+            current.remove(cleanKey)
+            prefs[Keys.TEXT_SHORTCUTS] = encodeTextShortcuts(current)
         }
     }
 
@@ -167,5 +185,26 @@ class LunaSettingsRepository(private val context: Context) {
         val arr = JSONArray()
         items.forEach { arr.put(it) }
         return arr.toString()
+    }
+
+    private fun decodeTextShortcuts(json: String?): Map<String, String> {
+        if (json.isNullOrBlank()) return emptyMap()
+        return runCatching {
+            val obj = JSONObject(json)
+            buildMap {
+                val keys = obj.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    val v = obj.optString(k)
+                    if (k.isNotBlank() && v.isNotBlank()) put(k, v)
+                }
+            }
+        }.getOrDefault(emptyMap())
+    }
+
+    private fun encodeTextShortcuts(map: Map<String, String>): String {
+        val obj = JSONObject()
+        map.forEach { (k, v) -> obj.put(k, v) }
+        return obj.toString()
     }
 }

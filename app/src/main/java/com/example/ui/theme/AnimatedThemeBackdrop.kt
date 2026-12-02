@@ -193,9 +193,6 @@ fun AnimatedThemeBackdrop(
     modifier: Modifier = Modifier,
     ambientStatic: Boolean = false,
     externalTimeState: State<Float>? = null,
-    goddessOffsetX: Float = 0f,
-    goddessOffsetY: Float = -0.10f,
-    goddessScale: Float = 1.08f,
 ) {
     val shouldAnimate = externalTimeState == null && (themeMode.isAnimated || ambientStatic)
     val internalTimeState = rememberFrameClockSeconds(active = shouldAnimate)
@@ -204,61 +201,84 @@ fun AnimatedThemeBackdrop(
     val path2 = remember { Path() }
     val petalPath = remember { Path() }
 
-    Box(modifier = modifier.clipToBounds()) {
-        if (themeMode == LunaThemeMode.GODDESS_LUNA) {
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .background(BackdropBrushes.GoddessSky),
-            )
-            Image(
-                painter = painterResource(id = R.drawable.img_goddess_luna),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                alignment = Alignment.TopCenter,
-                alpha = 0.90f,
-                modifier = Modifier
-                    .matchParentSize()
-                    .graphicsLayer {
-                        val t = timeState.value
-                        val floatY = sin(t * 0.72f) * 3.8.dp.toPx()
-                        val swayX = cos(t * 0.45f) * 2.0.dp.toPx()
-                        val breathe = 1.0f + 0.025f * sin(t * 0.52f)
-                        val clampedScale = goddessScale.coerceIn(0.85f, 1.45f) * breathe
-                        translationX = goddessOffsetX.coerceIn(-1f, 1f) * size.width * 0.32f + swayX
-                        translationY = goddessOffsetY.coerceIn(-1f, 1f) * size.height * 0.32f + floatY
-                        scaleX = clampedScale
-                        scaleY = clampedScale
-                        rotationZ = 0.75f * sin(t * 0.42f)
-                    },
-            )
-        }
-
-        Canvas(modifier = Modifier.matchParentSize()) {
-            val t = timeState.value
-            when (themeMode) {
-                LunaThemeMode.GODDESS_LUNA -> drawGoddessLuna(
-                    t = t,
-                    ribbonPath = path1,
-                    sparklePath = path2,
-                    offsetX = goddessOffsetX,
-                    offsetY = goddessOffsetY,
-                )
-                LunaThemeMode.AURORA -> drawAurora(t, path1, path2)
-                LunaThemeMode.NEBULA -> drawNebula(t)
-                LunaThemeMode.OCEAN -> drawOcean(t, path1, path2)
-                LunaThemeMode.SAKURA -> drawSakura(t, petalPath)
-                LunaThemeMode.LIGHT -> {
-                    drawRect(color = LightLunaKeyboardColors.deckBackground)
-                }
-                LunaThemeMode.DARK,
-                LunaThemeMode.AUTO -> {
-                    drawRect(color = DarkLunaKeyboardColors.deckBackground)
-                    if (ambientStatic) {
-                        drawStars(t, alphaScale = 0.45f, tint = Color(0xFFB4C8FF))
-                    }
+    Canvas(modifier = modifier.clipToBounds()) {
+        val t = timeState.value
+        when (themeMode) {
+            LunaThemeMode.AURORA -> drawAurora(t, path1, path2)
+            LunaThemeMode.NEBULA -> drawNebula(t)
+            LunaThemeMode.OCEAN -> drawOcean(t, path1, path2)
+            LunaThemeMode.SAKURA -> drawSakura(t, petalPath)
+            LunaThemeMode.LIGHT -> {
+                drawRect(color = LightLunaKeyboardColors.deckBackground)
+            }
+            LunaThemeMode.DARK,
+            LunaThemeMode.AUTO -> {
+                drawRect(color = DarkLunaKeyboardColors.deckBackground)
+                if (ambientStatic) {
+                    drawStars(t, alphaScale = 0.45f, tint = Color(0xFFB4C8FF))
                 }
             }
+        }
+    }
+}
+
+@Composable
+fun GoddessHeroBackdrop(
+    modifier: Modifier = Modifier,
+    externalTimeState: State<Float>? = null,
+) {
+    val internalTimeState = rememberFrameClockSeconds(active = externalTimeState == null)
+    val timeState = externalTimeState ?: internalTimeState
+    val ribbonPath = remember { Path() }
+    val sparklePath = remember { Path() }
+
+    Box(modifier = modifier.clipToBounds()) {
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .background(BackdropBrushes.GoddessSky),
+        )
+        Image(
+            painter = painterResource(id = R.drawable.img_goddess_luna),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            alignment = Alignment.TopCenter,
+            alpha = 0.92f,
+            modifier = Modifier
+                .matchParentSize()
+                .graphicsLayer {
+                    val t = timeState.value
+                    val floatY = sin(t * 0.72f) * 3.8.dp.toPx()
+                    val swayX = cos(t * 0.45f) * 2.0.dp.toPx()
+                    val breathe = 1.06f + 0.024f * sin(t * 0.52f)
+                    translationX = size.width * 0.14f + swayX
+                    translationY = -size.height * 0.06f + floatY
+                    scaleX = breathe
+                    scaleY = breathe
+                    rotationZ = 0.65f * sin(t * 0.42f)
+                },
+        )
+        // Left-side protective gradient scrim so Hero text & status pills stay crisp over the artwork
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .background(
+                    Brush.horizontalGradient(
+                        0.0f to Color(0xEE070515),
+                        0.46f to Color(0xBD0D0926),
+                        0.78f to Color(0x3D120C2E),
+                        1.0f to Color(0x24070515),
+                    )
+                ),
+        )
+        Canvas(modifier = Modifier.matchParentSize()) {
+            drawGoddessLuna(
+                t = timeState.value,
+                ribbonPath = ribbonPath,
+                sparklePath = sparklePath,
+                offsetX = 0.18f,
+                offsetY = -0.06f,
+            )
         }
     }
 }
@@ -693,34 +713,6 @@ fun DrawScope.drawRoundedKeyGlow(
         color = color.copy(alpha = (alpha * 0.52f).coerceIn(0f, 1f)),
         radius = radius * 0.62f,
         center = center,
-    )
-}
-
-fun DrawScope.drawGoddessKeyRipple(
-    center: Offset,
-    maxRadius: Float,
-    primaryGlow: Color,
-    secondaryGlow: Color,
-    pressFraction: Float,
-) {
-    if (pressFraction <= 0.01f) return
-    val p = pressFraction.coerceIn(0f, 1f)
-    drawCircle(
-        color = secondaryGlow.copy(alpha = (0.34f * p).coerceIn(0f, 1f)),
-        radius = maxRadius * 0.95f,
-        center = center,
-    )
-    drawCircle(
-        color = primaryGlow.copy(alpha = (0.48f * p).coerceIn(0f, 1f)),
-        radius = maxRadius * 0.55f,
-        center = center,
-    )
-    val ringRadius = maxRadius * (0.42f + 0.55f * p)
-    drawCircle(
-        color = primaryGlow.copy(alpha = (0.72f * p).coerceIn(0f, 1f)),
-        radius = ringRadius,
-        center = center,
-        style = Stroke(width = 1.4.dp.toPx()),
     )
 }
 

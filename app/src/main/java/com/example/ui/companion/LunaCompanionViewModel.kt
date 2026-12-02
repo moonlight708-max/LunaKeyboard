@@ -10,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.KeyboardPreferences
 import com.example.data.LunaSettingsRepository
 import com.example.data.LunaThemeMode
+import com.example.data.OneHandedMode
 import com.example.dictionary.EnglishDictionary
 import com.example.dictionary.SuggestionResult
 import com.example.ime.HapticHelper
@@ -115,18 +116,20 @@ class LunaCompanionViewModel(application: Application) : AndroidViewModel(applic
         repository.setThemeMode(mode)
     }
 
-    fun updateGoddessStyle(
-        offsetX: Float,
-        offsetY: Float,
-        scale: Float,
-        keyOpacity: Float,
-    ) = viewModelScope.launch {
-        repository.setGoddessStyle(
-            offsetX = offsetX,
-            offsetY = offsetY,
-            scale = scale,
-            keyOpacity = keyOpacity,
-        )
+    fun setKeyboardHeightScale(scale: Float) = viewModelScope.launch {
+        repository.setKeyboardHeightScale(scale)
+    }
+
+    fun setOneHandedMode(mode: OneHandedMode) = viewModelScope.launch {
+        repository.setOneHandedMode(mode)
+    }
+
+    fun setTextShortcut(trigger: String, phrase: String) = viewModelScope.launch {
+        repository.setTextShortcut(trigger, phrase)
+    }
+
+    fun removeTextShortcut(trigger: String) = viewModelScope.launch {
+        repository.removeTextShortcut(trigger)
     }
 
     fun setShowNumberRow(enabled: Boolean) = viewModelScope.launch {

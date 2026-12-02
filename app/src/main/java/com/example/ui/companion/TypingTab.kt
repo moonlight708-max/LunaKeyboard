@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoFixHigh
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.NightsStay
@@ -60,10 +61,14 @@ fun TypingTab(
     onDoubleSpacePeriodChange: (Boolean) -> Unit,
     onAddCustomWord: (String) -> Unit,
     onRemoveCustomWord: (String) -> Unit,
+    onAddTextShortcut: (String, String) -> Unit = { _, _ -> },
+    onRemoveTextShortcut: (String) -> Unit = {},
 ) {
     val colorScheme = MaterialTheme.colorScheme
     var inspectorQuery by remember { mutableStateOf("helo") }
     var newCustomWord by remember { mutableStateOf("") }
+    var shortcutTrigger by remember { mutableStateOf("") }
+    var shortcutPhrase by remember { mutableStateOf("") }
 
     val inspectionResult = remember(inspectorQuery, dictionaryLoaded, preferences.customWords) {
         onInspectWord(inspectorQuery)
@@ -230,6 +235,181 @@ fun TypingTab(
                                     colorScheme.onSurfaceVariant
                                 },
                             )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Personal Text Shortcuts
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, colorScheme.outline.copy(alpha = 0.45f), RoundedCornerShape(22.dp))
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Bolt,
+                        contentDescription = null,
+                        tint = colorScheme.primary,
+                    )
+                    Column {
+                        Text(
+                            text = "Personal Text Shortcuts",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = colorScheme.onSurface,
+                        )
+                        Text(
+                            text = "Type a short trigger + Space to expand instantly (Backspace undoes)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedTextField(
+                        value = shortcutTrigger,
+                        onValueChange = { value ->
+                            shortcutTrigger = value.filter { !it.isWhitespace() }.take(16)
+                        },
+                        placeholder = { Text("gm") },
+                        label = { Text("Trigger") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .weight(0.36f)
+                            .testTag("shortcut_trigger_input"),
+                    )
+                    OutlinedTextField(
+                        value = shortcutPhrase,
+                        onValueChange = { shortcutPhrase = it },
+                        placeholder = { Text("Good morning!") },
+                        label = { Text("Phrase") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .weight(0.64f)
+                            .testTag("shortcut_phrase_input"),
+                    )
+                    Button(
+                        onClick = {
+                            if (shortcutTrigger.isNotBlank() && shortcutPhrase.isNotBlank()) {
+                                onAddTextShortcut(shortcutTrigger, shortcutPhrase)
+                                shortcutTrigger = ""
+                                shortcutPhrase = ""
+                            }
+                        },
+                        modifier = Modifier
+                            .height(52.dp)
+                            .testTag("add_shortcut_button"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Add,
+                            contentDescription = "Add shortcut",
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+
+                val presetShortcuts = listOf(
+                    "gm" to "Good morning!",
+                    "omw" to "On my way!",
+                    "ty" to "Thank you so much!",
+                    "brb" to "Be right back!",
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    presetShortcuts.forEach { (trigger, phrase) ->
+                        val exists = preferences.textShortcuts.containsKey(trigger)
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(
+                                    if (exists) colorScheme.primaryContainer else colorScheme.surfaceVariant
+                                )
+                                .clickable {
+                                    if (!exists) onAddTextShortcut(trigger, phrase)
+                                }
+                                .padding(horizontal = 10.dp, vertical = 7.dp),
+                        ) {
+                            Text(
+                                text = if (exists) "✓ $trigger" else "+ $trigger → $phrase",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (exists) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+
+                if (preferences.textShortcuts.isEmpty()) {
+                    Text(
+                        text = "No text shortcuts saved yet. Tap a preset above or create your own.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        preferences.textShortcuts.entries.sortedBy { it.key }.forEach { (trigger, expansion) ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(colorScheme.surfaceVariant)
+                                    .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(colorScheme.primaryContainer)
+                                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                                ) {
+                                    Text(
+                                        text = "⚡ $trigger",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = colorScheme.onPrimaryContainer,
+                                    )
+                                }
+                                Text(
+                                    text = expansion,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = colorScheme.onSurface,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                IconButton(
+                                    onClick = { onRemoveTextShortcut(trigger) },
+                                    modifier = Modifier.size(48.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Close,
+                                        contentDescription = "Remove shortcut $trigger",
+                                        tint = colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
                         }
                     }
                 }

@@ -228,4 +228,25 @@ class KeyboardControllerTest {
         controller.onSetGifStatus(null)
         assertNull(controller.uiState.value.gifStatusMessage)
     }
+
+    @Test
+    fun `text shortcut suggests expansion, expands on space, and reverts on immediate backspace`() {
+        controller.updatePreferences(
+            KeyboardPreferences(
+                autoCapEnabled = false,
+                textShortcuts = mapOf("gm" to "Good morning!", "omw" to "On my way!"),
+            ),
+        )
+        "gm".forEach { controller.onCharTyped(it.toString()) }
+        val firstSuggestion = controller.uiState.value.suggestions.firstOrNull()
+        assertTrue(firstSuggestion != null && firstSuggestion.isShortcut)
+        assertEquals("Good morning!", firstSuggestion?.text)
+
+        controller.onSpacePressed()
+        assertEquals("Good morning! ", connection.buffer.toString())
+
+        controller.onBackspacePressed(isRepeat = false)
+        assertEquals("gm", connection.buffer.toString())
+        assertEquals("gm", connection.composing)
+    }
 }

@@ -14,6 +14,7 @@ data class SuggestionItem(
     val text: String,
     val isAutoCorrect: Boolean = false,
     val isRawKeep: Boolean = false,
+    val isShortcut: Boolean = false,
 )
 
 @Immutable

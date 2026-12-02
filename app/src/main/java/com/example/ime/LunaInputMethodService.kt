@@ -173,14 +173,9 @@ class LunaInputMethodService : InputMethodService() {
                         onMoveCursor = controller::onMoveCursor,
                         onGlobePressed = controller::onGlobePressed,
                         onSettingsPressed = controller::onSettingsPressed,
-                        onUpdateGoddessStyle = { offsetX, offsetY, scale, keyOpacity ->
+                        onOneHandedModeChange = { mode ->
                             serviceScope.launch {
-                                settingsRepository.setGoddessStyle(
-                                    offsetX = offsetX,
-                                    offsetY = offsetY,
-                                    scale = scale,
-                                    keyOpacity = keyOpacity,
-                                )
+                                settingsRepository.setOneHandedMode(mode)
                             }
                         },
                         onTapHaptic = {
@@ -292,9 +287,10 @@ class LunaInputMethodService : InputMethodService() {
             ClipDescription.compareMimeTypes(mime, "image/gif")
         }
 
+        val fallbackText = if (gif.isLocalAsset) gif.title else gif.url
         if (!supportsGif) {
-            controller.onGifUsed(gif, statusMessage = "Inserted link (app doesn't support GIF files)")
-            ic.commitText(gif.url, 1)
+            controller.onGifUsed(gif, statusMessage = "Inserted reaction (app doesn't support GIF files)")
+            ic.commitText(fallbackText, 1)
             scheduleClearGifStatus()
             return
         }
@@ -315,7 +311,7 @@ class LunaInputMethodService : InputMethodService() {
                     val contentInfo = InputContentInfoCompat(
                         uri,
                         ClipDescription(gif.title, arrayOf("image/gif")),
-                        Uri.parse(gif.url),
+                        if (gif.isLocalAsset) null else Uri.parse(gif.url),
                     )
                     val committed = InputConnectionCompat.commitContent(
                         ic,
@@ -327,16 +323,16 @@ class LunaInputMethodService : InputMethodService() {
                     if (committed) {
                         controller.onGifUsed(gif, statusMessage = "Sent anime GIF!")
                     } else {
-                        ic.commitText(gif.url, 1)
-                        controller.onGifUsed(gif, statusMessage = "Inserted GIF link")
+                        ic.commitText(fallbackText, 1)
+                        controller.onGifUsed(gif, statusMessage = "Inserted reaction")
                     }
                 } else {
-                    ic.commitText(gif.url, 1)
-                    controller.onGifUsed(gif, statusMessage = "Inserted GIF link")
+                    ic.commitText(fallbackText, 1)
+                    controller.onGifUsed(gif, statusMessage = "Inserted reaction")
                 }
             }.onFailure {
-                ic.commitText(gif.url, 1)
-                controller.onGifUsed(gif, statusMessage = "Inserted GIF link (offline cache)")
+                ic.commitText(fallbackText, 1)
+                controller.onGifUsed(gif, statusMessage = "Inserted reaction")
             }
             scheduleClearGifStatus()
         }

@@ -1,6 +1,5 @@
 package com.example.ui.companion
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -49,7 +48,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -59,8 +57,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
-import com.example.ui.theme.AnimatedThemeBackdrop
-import com.example.ui.theme.LocalLunaThemeMode
+import com.example.ui.theme.GoddessHeroBackdrop
 
 @Composable
 fun SetupHomeTab(
@@ -101,7 +98,6 @@ private fun CelestialHeroBanner(
     onOpenStudio: () -> Unit,
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    val activeThemeMode = LocalLunaThemeMode.current
     val statusText = when {
         imeStatus.isEnabled && imeStatus.isSelectedAsDefault -> stringResource(R.string.status_ready)
         imeStatus.isEnabled -> stringResource(R.string.status_enabled_only)
@@ -117,51 +113,18 @@ private fun CelestialHeroBanner(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(26.dp))
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(
-                        Color(0xFF0E1426),
-                        Color(0xFF1A2547),
-                    )
-                )
-            )
-            .border(1.dp, Color(0xFF334470), RoundedCornerShape(26.dp)),
+            .background(Color(0xFF0A0618))
+            .border(
+                width = 1.2.dp,
+                brush = Brush.linearGradient(
+                    colors = listOf(Color(0x77FDE68A), Color(0x66A78BFA), Color(0x55FDE68A))
+                ),
+                shape = RoundedCornerShape(26.dp),
+            ),
     ) {
-        if (activeThemeMode.isAnimated) {
-            AnimatedThemeBackdrop(
-                themeMode = activeThemeMode,
-                modifier = Modifier.matchParentSize(),
-            )
-        } else {
-            Canvas(modifier = Modifier.matchParentSize()) {
-                val w = size.width
-                val h = size.height
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(Color(0x4D7C9EFF), Color.Transparent),
-                        center = Offset(w * 0.18f, h * 0.35f),
-                        radius = w * 0.45f,
-                    ),
-                    radius = w * 0.45f,
-                    center = Offset(w * 0.18f, h * 0.35f),
-                )
-                val stars = listOf(
-                    Offset(0.72f, 0.22f) to 2.2f,
-                    Offset(0.84f, 0.18f) to 1.5f,
-                    Offset(0.91f, 0.42f) to 2.6f,
-                    Offset(0.65f, 0.78f) to 1.6f,
-                    Offset(0.79f, 0.66f) to 2.0f,
-                    Offset(0.55f, 0.16f) to 1.4f,
-                )
-                stars.forEach { (pos, radius) ->
-                    drawCircle(
-                        color = Color(0x99DCE6FF),
-                        radius = radius.dp.toPx(),
-                        center = Offset(w * pos.x, h * pos.y),
-                    )
-                }
-            }
-        }
+        GoddessHeroBackdrop(
+            modifier = Modifier.matchParentSize(),
+        )
 
         Column(
             modifier = Modifier

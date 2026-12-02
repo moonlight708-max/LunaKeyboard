@@ -53,7 +53,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun EmojiPickerPanel(
     recentEmojis: List<String>,
-    isGoddessLunaActive: Boolean = false,
+    heightScale: Float = 1.0f,
     onEmojiSelected: (String) -> Unit,
     onBackspace: (Boolean) -> Unit,
     onReturnToAbc: () -> Unit,
@@ -62,22 +62,9 @@ fun EmojiPickerPanel(
 ) {
     val colors = LocalLunaKeyboardColors.current
     val scope = rememberCoroutineScope()
-    var selectedTabIndex by remember(isGoddessLunaActive) { mutableIntStateOf(1) }
+    var selectedTabIndex by remember { mutableIntStateOf(1) }
 
-    val categoriesList = remember(isGoddessLunaActive) {
-        if (isGoddessLunaActive) {
-            listOf(
-                com.example.ime.model.EmojiCategory(
-                    id = "goddess_luna",
-                    label = "Luna",
-                    icon = "🌙",
-                    emojis = EmojiCatalog.goddessExclusiveEmojis,
-                )
-            ) + EmojiCatalog.categories
-        } else {
-            EmojiCatalog.categories
-        }
-    }
+    val categoriesList = EmojiCatalog.categories
 
     val tabs = remember(categoriesList) {
         listOf("Recent" to "🕒") + categoriesList.map { it.label to it.icon }
@@ -144,7 +131,7 @@ fun EmojiPickerPanel(
             columns = GridCells.Adaptive(minSize = 46.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(210.dp)
+                .height(210.dp * heightScale.coerceIn(0.80f, 1.25f))
                 .padding(horizontal = 6.dp),
             contentPadding = PaddingValues(vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(2.dp),

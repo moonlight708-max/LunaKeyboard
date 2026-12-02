@@ -63,6 +63,7 @@ private sealed interface ClipboardDeletePrompt {
 @Composable
 fun ClipboardPanel(
     items: List<String>,
+    heightScale: Float = 1.0f,
     onClipSelected: (String) -> Unit,
     onDeleteClip: (String) -> Unit,
     onClearAll: () -> Unit,
@@ -136,11 +137,12 @@ fun ClipboardPanel(
             }
 
             // Clipboard List
+            val listHeight = 200.dp * heightScale.coerceIn(0.80f, 1.25f)
             if (items.isEmpty()) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(200.dp)
+                        .height(listHeight)
                         .padding(horizontal = 24.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -173,7 +175,7 @@ fun ClipboardPanel(
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(200.dp)
+                        .height(listHeight)
                         .padding(horizontal = 8.dp),
                     contentPadding = PaddingValues(vertical = 4.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),

@@ -14,14 +14,6 @@ object EmojiCatalog {
         "😭", "😍", "🤔", "👏", "💯", "🥳", "🌙", "☕",
     )
 
-    val goddessExclusiveEmojis: List<String> = listOf(
-        "🌙", "☾", "☽", "✨", "💫", "🌟", "⭐", "🌠",
-        "🪐", "🌌", "🦋", "🌸", "🔮", "👑", "💎", "🕊️",
-        "✧", "✦", "⋆", "˚", "｡", "⁺", "₊", "♡",
-        "🌙✨", "☾⋆⁺₊⋆", "˗ˏˋ ★ ˎˊ˗", "(ﾉ◕ヮ◕)ﾉ*:･ﾟ✧",
-        "(｡•̀ᴗ-)✧", "(つ✧ω✧)つ", "(*˘︶˘*).｡*♡", "(っ˘ω˘ς)",
-    )
-
     val categories: List<EmojiCategory> = listOf(
         EmojiCategory(
             id = "smileys",

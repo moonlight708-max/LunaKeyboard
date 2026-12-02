@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import java.util.Locale
 
 interface ImeConnection {
     fun commitText(text: CharSequence, newCursorPosition: Int): Boolean
@@ -226,7 +227,12 @@ class KeyboardController(
 
         if (composingWord.isNotEmpty()) {
             val original = composingWord.toString()
-            val correction = if (preferences.autoCorrectEnabled && !state.isPasswordField) {
+            val shortcutExpansion = if (!state.isPasswordField) {
+                preferences.textShortcuts[original.lowercase(Locale.US)]
+            } else {
+                null
+            }
+            val correction = shortcutExpansion ?: if (preferences.autoCorrectEnabled && !state.isPasswordField) {
                 currentAutoCorrectWord
             } else {
                 null
@@ -508,11 +514,27 @@ class KeyboardController(
         }
 
         val result = dictionary.suggest(word, maxResults = 3)
-        currentAutoCorrectWord = if (preferences.autoCorrectEnabled) result.autoCorrectWord else null
-        val adjustedSuggestions = if (preferences.autoCorrectEnabled) {
+        val shortcutExpansion = if (word.isNotEmpty()) {
+            preferences.textShortcuts[word.lowercase(Locale.US)]
+        } else {
+            null
+        }
+        currentAutoCorrectWord = shortcutExpansion ?: if (preferences.autoCorrectEnabled) result.autoCorrectWord else null
+        val baseSuggestions = if (preferences.autoCorrectEnabled) {
             result.suggestions
         } else {
             result.suggestions.map { it.copy(isAutoCorrect = false) }
+        }
+        val adjustedSuggestions = if (shortcutExpansion != null) {
+            (listOf(
+                SuggestionItem(
+                    text = shortcutExpansion,
+                    isAutoCorrect = true,
+                    isShortcut = true,
+                )
+            ) + baseSuggestions.filterNot { it.text == shortcutExpansion }).take(3)
+        } else {
+            baseSuggestions
         }
 
         _uiState.update {

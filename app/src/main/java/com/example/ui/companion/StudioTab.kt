@@ -2,19 +2,25 @@ package com.example.ui.companion
 
 import android.text.InputType
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Dialpad
 import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.Height
+import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material3.AlertDialog
@@ -40,9 +46,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.KeyboardPreferences
 import com.example.data.LunaThemeMode
+import com.example.data.OneHandedMode
 import com.example.dictionary.EnglishDictionary
 import com.example.ime.ImeConnection
 import com.example.ime.KeyboardController
@@ -134,12 +142,13 @@ fun StudioTab(
     preferences: KeyboardPreferences,
     dictionary: EnglishDictionary,
     onThemeModeChange: (LunaThemeMode) -> Unit,
+    onKeyboardHeightScaleChange: (Float) -> Unit = {},
+    onOneHandedModeChange: (OneHandedMode) -> Unit = {},
     onShowNumberRowChange: (Boolean) -> Unit,
     onKeyPopupChange: (Boolean) -> Unit,
     onHapticEnabledChange: (Boolean) -> Unit,
     onHapticStrengthChange: (Int) -> Unit,
     onAutoFullscreenChange: (Boolean) -> Unit = {},
-    onUpdateGoddessStyle: (Float, Float, Float, Float) -> Unit = { _, _, _, _ -> },
     onTestHaptic: () -> Unit,
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -267,7 +276,7 @@ fun StudioTab(
                             onMoveCursor = previewController::onMoveCursor,
                             onGlobePressed = {},
                             onSettingsPressed = {},
-                            onUpdateGoddessStyle = onUpdateGoddessStyle,
+                            onOneHandedModeChange = onOneHandedModeChange,
                             onTapHaptic = {
                                 if (preferences.hapticEnabled) onTestHaptic()
                             },
@@ -283,11 +292,10 @@ fun StudioTab(
             }
         }
 
-        // Visual Theme Swatches (with Pinned Goddess Luna Exclusive)
+        // Visual Theme Swatches
         StudioAppearanceCard(
-            preferences = preferences,
+            selectedTheme = preferences.themeMode,
             onThemeModeChange = onThemeModeChange,
-            onUpdateGoddessStyle = onUpdateGoddessStyle,
         )
 
         // Layout & Tactile Feedback Controls
@@ -304,6 +312,139 @@ fun StudioTab(
                     .padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                // Keyboard Height Scale Slider (80% – 125%)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    val percent = (preferences.keyboardHeightScale * 100f).roundToInt()
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Height,
+                                contentDescription = null,
+                                tint = colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(22.dp),
+                            )
+                            Column {
+                                Text(
+                                    text = "Keyboard Height",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = "Scale key rows to $percent% for reachability or tall keys",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        if (percent != 100) {
+                            TextButton(
+                                onClick = { onKeyboardHeightScaleChange(1.0f) },
+                                modifier = Modifier.testTag("reset_keyboard_height_button"),
+                            ) {
+                                Text("Reset", style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                    }
+                    Slider(
+                        value = preferences.keyboardHeightScale,
+                        onValueChange = { raw ->
+                            val snapped = ((raw * 20f).roundToInt() / 20f).coerceIn(0.80f, 1.25f)
+                            onKeyboardHeightScaleChange(snapped)
+                        },
+                        valueRange = 0.80f..1.25f,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 34.dp)
+                            .testTag("slider_keyboard_height"),
+                    )
+                }
+
+                HorizontalDivider(color = colorScheme.outline.copy(alpha = 0.25f))
+
+                // One-Handed Mode Segmented Selector
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Smartphone,
+                            contentDescription = null,
+                            tint = colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(22.dp),
+                        )
+                        Column {
+                            Text(
+                                text = "One-Handed Mode",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = colorScheme.onSurface,
+                            )
+                            Text(
+                                text = "Compact keyboard to thumb side with quick swap dock",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 34.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        listOf(
+                            Triple(OneHandedMode.OFF, "Full", "one_handed_off"),
+                            Triple(OneHandedMode.LEFT, "Left Hand", "one_handed_left"),
+                            Triple(OneHandedMode.RIGHT, "Right Hand", "one_handed_right"),
+                        ).forEach { (mode, label, tag) ->
+                            val selected = preferences.oneHandedMode == mode
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(
+                                        if (selected) colorScheme.primaryContainer else colorScheme.surfaceVariant
+                                    )
+                                    .border(
+                                        width = if (selected) 1.5.dp else 1.dp,
+                                        color = if (selected) colorScheme.primary else colorScheme.outline.copy(alpha = 0.35f),
+                                        shape = RoundedCornerShape(12.dp),
+                                    )
+                                    .clickable { onOneHandedModeChange(mode) }
+                                    .testTag(tag),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (selected) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                HorizontalDivider(color = colorScheme.outline.copy(alpha = 0.25f))
+
                 PreferenceToggleItem(
                     icon = Icons.Filled.Fullscreen,
                     title = "Auto Fullscreen Mode",
