@@ -83,11 +83,41 @@ import com.example.profile.ProfileViewModel
 import com.example.profile.UserProfile
 import com.example.profile.authStateFlow
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
 
 @Composable
 fun ProfileTabGate(
+    appVersion: String,
+    onOpenStudio: () -> Unit,
+) {
+    val context = LocalContext.current
+    val firebaseReady = remember(context) {
+        runCatching {
+            val hasDefaultApp = FirebaseApp.getApps(context).isNotEmpty() ||
+                FirebaseApp.initializeApp(context) != null
+            val clientId = runCatching { context.getString(R.string.default_web_client_id) }.getOrNull()
+            hasDefaultApp && !clientId.isNullOrBlank()
+        }.getOrDefault(false)
+    }
+
+    if (!firebaseReady) {
+        LocalProfileGate(
+            appVersion = appVersion,
+            onOpenStudio = onOpenStudio,
+        )
+        return
+    }
+
+    FirebaseProfileGate(
+        appVersion = appVersion,
+        onOpenStudio = onOpenStudio,
+    )
+}
+
+@Composable
+private fun FirebaseProfileGate(
     appVersion: String,
     onOpenStudio: () -> Unit,
 ) {
@@ -486,7 +516,7 @@ private fun ProfileAuthenticatedScreen(
 }
 
 @Composable
-private fun ProfileShowcaseCard(
+internal fun ProfileShowcaseCard(
     profile: UserProfile,
     localAvatarPath: String?,
     localBannerPath: String?,
@@ -732,7 +762,7 @@ private fun ProfileShowcaseCard(
 }
 
 @Composable
-private fun ProfileEditorCard(
+internal fun ProfileEditorCard(
     title: String,
     subtitle: String,
     confirmLabel: String,

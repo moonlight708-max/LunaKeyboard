@@ -88,4 +88,15 @@ class ProfileValidationTest {
         assertTrue(admin.isAdminAccount)
         assertFalse(member.isAdminAccount)
     }
+
+    @Test
+    fun `local password hasher verifies matching and rejects non-matching passwords`() {
+        val (salt1, hash1) = LocalPasswordHasher.createSaltAndHash("LunaSecret99")
+        val (salt2, hash2) = LocalPasswordHasher.createSaltAndHash("LunaSecret99")
+        assertFalse(salt1 == salt2)
+        assertFalse(hash1 == hash2)
+        assertTrue(LocalPasswordHasher.verify("LunaSecret99", salt1, hash1))
+        assertTrue(LocalPasswordHasher.verify("LunaSecret99", salt2, hash2))
+        assertFalse(LocalPasswordHasher.verify("WrongPassword", salt1, hash1))
+    }
 }

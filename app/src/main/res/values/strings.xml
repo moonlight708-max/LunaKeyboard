@@ -22,7 +22,7 @@
     <string name="nav_home">Setup</string>
     <string name="nav_studio">Studio</string>
     <string name="nav_typing">Typing</string>
-    <string name="nav_profile">Hồ sơ</string>
+    <string name="nav_profile">Profile</string>
     <string name="cd_app_icon">Luna Keyboard icon</string>
     <string name="cd_shift">Shift</string>
     <string name="cd_backspace">Backspace</string>
