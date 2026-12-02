@@ -16,11 +16,11 @@ enum class AvatarPreset(
     val primaryColor: Color,
     val secondaryColor: Color,
 ) {
-    CRESCENT("CRESCENT", "Trăng Khuyết", "☾", Color(0xFF7C3AED), Color(0xFFFDE68A)),
-    AURORA("AURORA", "Cực Quang", "✦", Color(0xFF0EA5E9), Color(0xFFA855F7)),
-    NEBULA("NEBULA", "Tinh Vân", "❂", Color(0xFF6366F1), Color(0xFFEC4899)),
-    SAKURA("SAKURA", "Anh Đào", "✿", Color(0xFFF43F5E), Color(0xFFFBBF24)),
-    CUSTOM("CUSTOM", "Ảnh cá nhân", "★", Color(0xFF8B5CF6), Color(0xFF38BDF8));
+    CRESCENT("CRESCENT", "Crescent", "☾", Color(0xFF7C3AED), Color(0xFFFDE68A)),
+    AURORA("AURORA", "Aurora", "✦", Color(0xFF0EA5E9), Color(0xFFA855F7)),
+    NEBULA("NEBULA", "Nebula", "❂", Color(0xFF6366F1), Color(0xFFEC4899)),
+    SAKURA("SAKURA", "Sakura", "✿", Color(0xFFF43F5E), Color(0xFFFBBF24)),
+    CUSTOM("CUSTOM", "Custom Photo", "★", Color(0xFF8B5CF6), Color(0xFF38BDF8));
 
     companion object {
         fun fromKey(raw: String): AvatarPreset =
@@ -38,7 +38,7 @@ enum class BannerPreset(
 ) {
     LUNAR_AURORA(
         key = "LUNAR_AURORA",
-        label = "Nguyệt Cực Quang",
+        label = "Lunar Aurora",
         startColor = Color(0xFF0F172A),
         midColor = Color(0xFF312E81),
         endColor = Color(0xFF0E7490),
@@ -46,7 +46,7 @@ enum class BannerPreset(
     ),
     GOLDEN_ECLIPSE(
         key = "GOLDEN_ECLIPSE",
-        label = "Nhật Thực Vàng",
+        label = "Golden Eclipse",
         startColor = Color(0xFF140C1C),
         midColor = Color(0xFF4C1D95),
         endColor = Color(0xFF92400E),
@@ -54,7 +54,7 @@ enum class BannerPreset(
     ),
     STARLIGHT(
         key = "STARLIGHT",
-        label = "Dải Ngân Hà",
+        label = "Starlight",
         startColor = Color(0xFF09091A),
         midColor = Color(0xFF1E1B4B),
         endColor = Color(0xFF581C87),
@@ -62,7 +62,7 @@ enum class BannerPreset(
     ),
     SAKURA_NIGHT(
         key = "SAKURA_NIGHT",
-        label = "Đêm Anh Đào",
+        label = "Sakura Night",
         startColor = Color(0xFF1E112A),
         midColor = Color(0xFF831843),
         endColor = Color(0xFF4C1D95),
@@ -70,7 +70,7 @@ enum class BannerPreset(
     ),
     CUSTOM(
         key = "CUSTOM",
-        label = "Ảnh bìa riêng",
+        label = "Custom Banner",
         startColor = Color(0xFF0F172A),
         midColor = Color(0xFF1E1B4B),
         endColor = Color(0xFF312E81),
@@ -127,7 +127,7 @@ object ProfileValidation {
     const val BOOTSTRAPPED_ADMIN_EMAIL = "moonxz0q@gmail.com"
     const val DEFAULT_ADMIN_USERNAME = "MoonLight"
     const val DEFAULT_ADMIN_DISPLAY_NAME = "MoonLight"
-    const val DEFAULT_ADMIN_TAG = "Quản trị viên"
+    const val DEFAULT_ADMIN_TAG = "Admin"
 
     private val USERNAME_REGEX = Regex("^[a-zA-Z0-9_.\\-]+$")
 
@@ -149,19 +149,19 @@ object ProfileValidation {
         val cleanTag = customTag.trim()
 
         if (cleanUser.length !in 3..24) {
-            return "Tên đăng nhập phải từ 3 đến 24 ký tự."
+            return "Username must be 3 to 24 characters."
         }
         if (!USERNAME_REGEX.matches(cleanUser)) {
-            return "Tên đăng nhập chỉ gồm chữ cái không dấu, số, '_', '.' hoặc '-'."
+            return "Username may only contain letters, numbers, '_', '.', or '-'."
         }
         if (cleanName.isEmpty() || cleanName.length > 40) {
-            return "Tên hiển thị phải từ 1 đến 40 ký tự."
+            return "Display name must be 1 to 40 characters."
         }
         if (cleanBio.length > 180) {
-            return "Tiểu sử tối đa 180 ký tự."
+            return "Bio must be 180 characters or fewer."
         }
         if (cleanTag.length > 24) {
-            return "Thẻ (tag) tối đa 24 ký tự."
+            return "Tag must be 24 characters or fewer."
         }
         return null
     }

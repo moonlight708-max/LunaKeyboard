@@ -117,20 +117,20 @@ class LocalProfileRepository(private val context: Context) {
                 throw IllegalArgumentException(it)
             }
             if (password.length < 6) {
-                throw IllegalArgumentException("Mật khẩu phải có ít nhất 6 ký tự.")
+                throw IllegalArgumentException("Password must be at least 6 characters.")
             }
 
             val prefs = context.localProfileDataStore.data.first()
             val existing = decodeAccounts(prefs[Keys.ACCOUNTS_JSON])
             if (existing.any { it.profile.username.equals(normalizedUser, ignoreCase = true) }) {
-                throw IllegalArgumentException("Tên đăng nhập @$normalizedUser đã tồn tại.")
+                throw IllegalArgumentException("Username @$normalizedUser already exists.")
             }
             if (isAdmin && existing.any { it.profile.isAdminAccount }) {
-                throw IllegalArgumentException("Tài khoản Quản trị viên đã được tạo trước đó, hãy đăng nhập.")
+                throw IllegalArgumentException("An Admin account already exists. Please sign in.")
             }
 
             val uid = "local_${UUID.randomUUID().toString().replace("-", "").take(16)}"
-            val (saltB64, hashB64) = LocalPasswordHasher.createSaltAndHash(password)
+            val (saltHex, hashHex) = LocalPasswordHasher.createSaltAndHash(password)
             val newProfile = UserProfile(
                 id = uid,
                 userId = uid,
@@ -145,7 +145,7 @@ class LocalProfileRepository(private val context: Context) {
                 localBannerVersion = 0L,
                 appVersionCreated = appVersion.trim().take(20).ifBlank { "1.6.0" },
             )
-            val updated = existing + StoredLocalAccount(newProfile, saltB64, hashB64)
+            val updated = existing + StoredLocalAccount(newProfile, saltHex, hashHex)
             context.localProfileDataStore.edit { mutable ->
                 mutable[Keys.ACCOUNTS_JSON] = encodeAccounts(updated)
                 mutable[Keys.ACTIVE_USER_ID] = uid
@@ -158,16 +158,16 @@ class LocalProfileRepository(private val context: Context) {
         runCatching {
             val cleanUser = ProfileValidation.normalizeUsername(username)
             if (cleanUser.isBlank() || password.isEmpty()) {
-                throw IllegalArgumentException("Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu.")
+                throw IllegalArgumentException("Please enter both username and password.")
             }
             val prefs = context.localProfileDataStore.data.first()
             val accounts = decodeAccounts(prefs[Keys.ACCOUNTS_JSON])
             val found = accounts.firstOrNull {
                 it.profile.username.equals(cleanUser, ignoreCase = true)
-            } ?: throw IllegalArgumentException("Không tìm thấy tài khoản @$cleanUser.")
+            } ?: throw IllegalArgumentException("Account @$cleanUser not found.")
 
             if (!LocalPasswordHasher.verify(password, found.saltBase64, found.hashBase64)) {
-                throw IllegalArgumentException("Mật khẩu không chính xác.")
+                throw IllegalArgumentException("Incorrect password.")
             }
 
             context.localProfileDataStore.edit { mutable ->
@@ -195,7 +195,7 @@ class LocalProfileRepository(private val context: Context) {
             val prefs = context.localProfileDataStore.data.first()
             val accounts = decodeAccounts(prefs[Keys.ACCOUNTS_JSON]).toMutableList()
             val index = accounts.indexOfFirst { it.profile.userId == userId }
-            if (index < 0) throw IllegalStateException("Không tìm thấy hồ sơ hiện tại.")
+            if (index < 0) throw IllegalStateException("Active profile not found.")
 
             val current = accounts[index]
             val cleanTag = if (current.profile.isAdminAccount) {
@@ -211,7 +211,7 @@ class LocalProfileRepository(private val context: Context) {
                         it.profile.username.equals(normalizedUser, ignoreCase = true)
                 }
             ) {
-                throw IllegalArgumentException("Tên đăng nhập @$normalizedUser đã được sử dụng.")
+                throw IllegalArgumentException("Username @$normalizedUser is already taken.")
             }
 
             val updatedProfile = current.profile.copy(

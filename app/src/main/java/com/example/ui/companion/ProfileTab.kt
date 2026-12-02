@@ -20,14 +20,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Verified
@@ -232,7 +230,7 @@ private fun ProfileSignInView(
                             modifier = Modifier.size(16.dp),
                         )
                         Text(
-                            text = "Hồ sơ Luna Cloud • Bảo toàn qua các bản cập nhật",
+                            text = "Luna Cloud Profile • Persists Across Updates",
                             style = MaterialTheme.typography.labelMedium,
                             color = Color(0xFFFDE68A),
                         )
@@ -240,13 +238,13 @@ private fun ProfileSignInView(
                 }
 
                 Text(
-                    text = "Tài khoản & Hồ sơ cá nhân",
+                    text = "Account & Profile",
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                     color = Color.White,
                 )
                 Text(
-                    text = "Đăng nhập bằng Google để tạo hồ sơ cá nhân, tùy chỉnh ảnh đại diện, tên hiển thị và ảnh bìa (banner). Tài khoản quản trị viên MoonLight (${ProfileValidation.BOOTSTRAPPED_ADMIN_EMAIL}) sẽ tự động được cấp thẻ Quản trị viên.",
+                    text = "Sign in with Google to create your Luna profile and customize your avatar, display name, and banner. Admin account MoonLight (${ProfileValidation.BOOTSTRAPPED_ADMIN_EMAIL}) automatically receives the verified Admin badge.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = Color.White.copy(alpha = 0.84f),
                 )
@@ -295,7 +293,7 @@ private fun ProfileSignInView(
                             strokeWidth = 2.dp,
                         )
                         Spacer(modifier = Modifier.width(10.dp))
-                        Text("Đang kết nối Google…")
+                        Text("Connecting to Google…")
                     } else {
                         Icon(
                             imageVector = Icons.Filled.Person,
@@ -303,7 +301,7 @@ private fun ProfileSignInView(
                             modifier = Modifier.size(20.dp),
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Đăng nhập bằng Google / Tạo hồ sơ")
+                        Text("Sign in with Google")
                     }
                 }
             }
@@ -347,7 +345,7 @@ private fun ProfileAuthenticatedScreen(
                         modifier = Modifier.weight(1f),
                     )
                     TextButton(onClick = viewModel::clearFeedback) {
-                        Text("Đóng")
+                        Text("Close")
                     }
                 }
             }
@@ -368,7 +366,7 @@ private fun ProfileAuthenticatedScreen(
                     ) {
                         CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.5.dp)
                         Text(
-                            text = "Đang khôi phục hồ sơ Luna của bạn…",
+                            text = "Restoring your Luna profile…",
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
@@ -379,12 +377,12 @@ private fun ProfileAuthenticatedScreen(
                 val isAdmin = viewModel.isAdminEligible
                 ProfileEditorCard(
                     title = if (isAdmin) {
-                        "Khởi tạo hồ sơ Quản trị viên MoonLight"
+                        "Initialize MoonLight Admin Profile"
                     } else {
-                        "Tạo hồ sơ Luna Keyboard"
+                        "Create Luna Profile"
                     },
-                    subtitle = "Chỉ tạo một lần duy nhất. Khi bạn cập nhật lên phiên bản mới, hồ sơ và ảnh sẽ tự động được giữ lại.",
-                    confirmLabel = "Tạo hồ sơ",
+                    subtitle = "One-time setup. Your profile, avatar, and banner stay saved across future app updates.",
+                    confirmLabel = "Create Profile",
                     initialUsername = if (isAdmin) ProfileValidation.DEFAULT_ADMIN_USERNAME else {
                         ProfileValidation.normalizeUsername(
                             viewModel.suggestedDisplayName.orEmpty().ifBlank { "luna_user" }
@@ -393,7 +391,7 @@ private fun ProfileAuthenticatedScreen(
                     initialDisplayName = if (isAdmin) ProfileValidation.DEFAULT_ADMIN_DISPLAY_NAME else {
                         viewModel.suggestedDisplayName.orEmpty().ifBlank { "Luna User" }
                     },
-                    initialBio = if (isAdmin) "Quản trị viên chính thức của Luna Keyboard" else "",
+                    initialBio = if (isAdmin) "Official Luna Keyboard Administrator" else "",
                     initialCustomTag = if (isAdmin) ProfileValidation.DEFAULT_ADMIN_TAG else "",
                     initialAvatarPreset = AvatarPreset.CRESCENT,
                     initialBannerPreset = if (isAdmin) BannerPreset.GOLDEN_ECLIPSE else BannerPreset.LUNAR_AURORA,
@@ -432,9 +430,9 @@ private fun ProfileAuthenticatedScreen(
 
                 AnimatedVisibility(visible = isEditing) {
                     ProfileEditorCard(
-                        title = "Chỉnh sửa hồ sơ",
-                        subtitle = "Thay đổi tên hiển thị, @username, tiểu sử, ảnh đại diện hoặc banner.",
-                        confirmLabel = "Lưu thay đổi",
+                        title = "Edit Profile",
+                        subtitle = "Update your display name, @username, bio, avatar, or banner.",
+                        confirmLabel = "Save Changes",
                         initialUsername = state.profile.username,
                         initialDisplayName = state.profile.displayName,
                         initialBio = state.profile.bio,
@@ -476,7 +474,7 @@ private fun ProfileAuthenticatedScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(
-                            text = "Không thể đồng bộ hồ sơ",
+                            text = "Unable to sync profile",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onErrorContainer,
@@ -510,7 +508,7 @@ private fun ProfileAuthenticatedScreen(
                 modifier = Modifier.size(18.dp),
             )
             Spacer(modifier = Modifier.width(8.dp))
-            Text("Đăng xuất khỏi tài khoản Google")
+            Text("Sign Out")
         }
     }
 }
@@ -550,31 +548,14 @@ internal fun ProfileShowcaseCard(
                     localBannerVersion = profile.localBannerVersion,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(168.dp),
-                )
-
-                FilledTonalButton(
-                    onClick = {
-                        bannerPicker.launch(
-                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                        )
-                    },
-                    enabled = !isSaving,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(12.dp)
-                        .minimumInteractiveComponentSize()
+                        .height(168.dp)
+                        .clickable(enabled = !isSaving) {
+                            bannerPicker.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        }
                         .testTag("change_banner_button"),
-                    shape = RoundedCornerShape(999.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Image,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Đổi banner", style = MaterialTheme.typography.labelMedium)
-                }
+                )
 
                 Box(
                     modifier = Modifier
@@ -595,22 +576,6 @@ internal fun ProfileShowcaseCard(
                         isAdmin = profile.isAdminAccount,
                         size = 86.dp,
                     )
-                    Surface(
-                        shape = CircleShape,
-                        color = colorScheme.primary,
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .size(28.dp),
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Filled.Edit,
-                                contentDescription = "Đổi ảnh đại diện",
-                                tint = colorScheme.onPrimary,
-                                modifier = Modifier.size(15.dp),
-                            )
-                        }
-                    }
                 }
             }
 
@@ -634,7 +599,7 @@ internal fun ProfileShowcaseCard(
                     if (profile.isAdminAccount) {
                         Icon(
                             imageVector = Icons.Filled.Verified,
-                            contentDescription = "Admin đã xác minh",
+                            contentDescription = "Verified Admin",
                             tint = Color(0xFFF59E0B),
                             modifier = Modifier.size(22.dp),
                         )
@@ -647,7 +612,6 @@ internal fun ProfileShowcaseCard(
                     color = colorScheme.onSurfaceVariant,
                 )
 
-                // Role & Admin Tags
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -683,7 +647,7 @@ internal fun ProfileShowcaseCard(
                             color = colorScheme.primaryContainer,
                         ) {
                             Text(
-                                text = "Thành viên Luna",
+                                text = "Luna Member",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = colorScheme.onPrimaryContainer,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -707,7 +671,7 @@ internal fun ProfileShowcaseCard(
                                 modifier = Modifier.size(14.dp),
                             )
                             Text(
-                                text = "Đã lưu từ v${profile.appVersionCreated.ifBlank { "1.6.0" }}",
+                                text = "Saved since v${profile.appVersionCreated.ifBlank { "1.6.0" }}",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Color(0xFF22C55E),
                             )
@@ -743,7 +707,7 @@ internal fun ProfileShowcaseCard(
                             modifier = Modifier.size(18.dp),
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text(if (isEditing) "Đóng chỉnh sửa" else "Đổi tên & hồ sơ")
+                        Text(if (isEditing) "Close Editor" else "Edit Profile")
                     }
 
                     FilledTonalButton(
@@ -841,7 +805,7 @@ internal fun ProfileEditorCard(
                         color = Color(0xFFF59E0B).copy(alpha = 0.18f),
                     ) {
                         Text(
-                            text = "Quản trị viên",
+                            text = "Admin",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFFFBBF24),
@@ -860,7 +824,7 @@ internal fun ProfileEditorCard(
             OutlinedTextField(
                 value = displayName,
                 onValueChange = { displayName = it.take(40) },
-                label = { Text("Tên hiển thị") },
+                label = { Text("Display Name") },
                 singleLine = true,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -871,7 +835,7 @@ internal fun ProfileEditorCard(
             OutlinedTextField(
                 value = username,
                 onValueChange = { username = it.take(24) },
-                label = { Text("Tên đăng nhập (@username)") },
+                label = { Text("Username (@handle)") },
                 singleLine = true,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -883,7 +847,7 @@ internal fun ProfileEditorCard(
                 OutlinedTextField(
                     value = customTag,
                     onValueChange = { customTag = it.take(24) },
-                    label = { Text("Thẻ Quản trị viên (Admin Tag)") },
+                    label = { Text("Admin Tag") },
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -895,7 +859,7 @@ internal fun ProfileEditorCard(
             OutlinedTextField(
                 value = bio,
                 onValueChange = { bio = it.take(180) },
-                label = { Text("Tiểu sử ngắn") },
+                label = { Text("Short Bio") },
                 maxLines = 3,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -904,7 +868,7 @@ internal fun ProfileEditorCard(
             )
 
             Text(
-                text = "Ảnh đại diện (Avatar)",
+                text = "Avatar",
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -920,7 +884,7 @@ internal fun ProfileEditorCard(
                     },
                     modifier = Modifier.minimumInteractiveComponentSize(),
                 ) {
-                    Text("Chọn ảnh từ máy")
+                    Text("Choose Photo")
                 }
                 AvatarPreset.entries.filter { it != AvatarPreset.CUSTOM }.forEach { preset ->
                     val selected = selectedAvatar == preset
@@ -941,7 +905,7 @@ internal fun ProfileEditorCard(
             }
 
             Text(
-                text = "Ảnh bìa (Banner)",
+                text = "Banner",
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -957,7 +921,7 @@ internal fun ProfileEditorCard(
                     },
                     modifier = Modifier.minimumInteractiveComponentSize(),
                 ) {
-                    Text("Chọn banner từ máy")
+                    Text("Choose Banner")
                 }
                 BannerPreset.entries.filter { it != BannerPreset.CUSTOM }.forEach { preset ->
                     val selected = selectedBanner == preset
@@ -998,7 +962,7 @@ internal fun ProfileEditorCard(
                             .minimumInteractiveComponentSize(),
                         shape = RoundedCornerShape(14.dp),
                     ) {
-                        Text("Hủy")
+                        Text("Cancel")
                     }
                 }
                 Button(

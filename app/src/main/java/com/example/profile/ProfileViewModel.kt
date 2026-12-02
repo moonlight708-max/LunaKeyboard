@@ -63,7 +63,7 @@ class ProfileViewModel(
             if (firestoreError == null && error is CancellationException) throw error
             val rootError = firestoreError ?: error
             Log.w(TAG, "Error observing profile", rootError)
-            emit(ProfileUiState.Error(rootError.localizedMessage ?: "Không thể tải hồ sơ"))
+            emit(ProfileUiState.Error(rootError.localizedMessage ?: "Unable to load profile."))
         }
         .stateIn(
             scope = viewModelScope,
@@ -109,8 +109,8 @@ class ProfileViewModel(
             )
             _isSaving.value = false
             _feedbackMessage.value = result.fold(
-                onSuccess = { "Đã tạo hồ sơ thành công và lưu bền vững qua các bản cập nhật." },
-                onFailure = { err -> err.localizedMessage ?: "Không thể tạo hồ sơ." },
+                onSuccess = { "Profile created and saved permanently across app updates." },
+                onFailure = { err -> err.localizedMessage ?: "Unable to create profile." },
             )
         }
     }
@@ -142,8 +142,8 @@ class ProfileViewModel(
             )
             _isSaving.value = false
             _feedbackMessage.value = result.fold(
-                onSuccess = { "Đã cập nhật hồ sơ." },
-                onFailure = { err -> err.localizedMessage ?: "Không thể cập nhật hồ sơ." },
+                onSuccess = { "Profile updated." },
+                onFailure = { err -> err.localizedMessage ?: "Unable to update profile." },
             )
         }
     }
@@ -174,14 +174,14 @@ class ProfileViewModel(
                         localBannerVersion = currentProfile.localBannerVersion,
                     )
                     _feedbackMessage.value = result.fold(
-                        onSuccess = { "Đã đổi ảnh đại diện." },
-                        onFailure = { err -> err.localizedMessage ?: "Không thể đồng bộ ảnh đại diện." },
+                        onSuccess = { "Avatar updated." },
+                        onFailure = { err -> err.localizedMessage ?: "Unable to sync avatar." },
                     )
                 } else {
-                    _feedbackMessage.value = "Đã chọn ảnh đại diện mới."
+                    _feedbackMessage.value = "New avatar selected."
                 }
             }.onFailure { err ->
-                _feedbackMessage.value = err.localizedMessage ?: "Không thể lưu ảnh đại diện."
+                _feedbackMessage.value = err.localizedMessage ?: "Unable to save avatar."
             }
             _isSaving.value = false
         }
@@ -213,14 +213,14 @@ class ProfileViewModel(
                         localBannerVersion = currentProfile.localBannerVersion + 1L,
                     )
                     _feedbackMessage.value = result.fold(
-                        onSuccess = { "Đã đổi ảnh bìa hồ sơ." },
-                        onFailure = { err -> err.localizedMessage ?: "Không thể đồng bộ ảnh bìa." },
+                        onSuccess = { "Banner updated." },
+                        onFailure = { err -> err.localizedMessage ?: "Unable to sync banner." },
                     )
                 } else {
-                    _feedbackMessage.value = "Đã chọn ảnh bìa mới."
+                    _feedbackMessage.value = "New banner selected."
                 }
             }.onFailure { err ->
-                _feedbackMessage.value = err.localizedMessage ?: "Không thể lưu ảnh bìa."
+                _feedbackMessage.value = err.localizedMessage ?: "Unable to save banner."
             }
             _isSaving.value = false
         }

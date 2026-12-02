@@ -41,7 +41,7 @@ object ProfileMediaStorage {
     ): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
             val bitmap = decodeScaledBitmap(context, uri, slot.maxDimPx)
-                ?: error("Không thể đọc ảnh đã chọn")
+                ?: error("Unable to decode selected image")
             val target = mediaFileFor(context, uid, slot)
             val tmpFile = File(target.parentFile, "${target.name}.tmp")
             try {

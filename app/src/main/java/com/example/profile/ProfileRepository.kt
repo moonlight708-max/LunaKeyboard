@@ -26,7 +26,7 @@ class ProfileRepository(
 
     private fun requireSignedInUid(): String {
         return auth.currentUser?.uid
-            ?: throw IllegalStateException("Vui lòng đăng nhập Google trước khi truy cập hồ sơ.")
+            ?: throw IllegalStateException("Please sign in with Google before accessing your profile.")
     }
 
     fun observeProfile(userId: String): Flow<UserProfile?> {
@@ -71,7 +71,7 @@ class ProfileRepository(
         val docPath = "$COLLECTION_USERS/$userId"
         return try {
             val signedInUid = requireSignedInUid()
-            check(signedInUid == userId) { "Phiên tài khoản đã thay đổi." }
+            check(signedInUid == userId) { "Signed-in account changed." }
 
             val normalizedUser = ProfileValidation.normalizeUsername(username)
             val cleanName = displayName.trim()
@@ -127,7 +127,7 @@ class ProfileRepository(
         val docPath = "$COLLECTION_USERS/$userId"
         return try {
             val signedInUid = requireSignedInUid()
-            check(signedInUid == userId) { "Phiên tài khoản đã thay đổi." }
+            check(signedInUid == userId) { "Signed-in account changed." }
 
             val normalizedUser = ProfileValidation.normalizeUsername(username)
             val cleanName = displayName.trim()

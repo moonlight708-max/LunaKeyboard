@@ -105,7 +105,7 @@ object ProfileAuthHelper {
             ""
         }
         if (clientId.isBlank()) {
-            onError("Thiếu cấu hình đăng nhập Google (google-services.json).")
+            onError("Google Sign-In configuration missing (google-services.json).")
             return
         }
 
@@ -123,7 +123,7 @@ object ProfileAuthHelper {
                     Firebase.auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
                     onSuccess()
                 } else {
-                    onError("Không nhận diện được thông tin tài khoản Google.")
+                    onError("Unexpected Google credential type.")
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -132,7 +132,7 @@ object ProfileAuthHelper {
                 onCancelled()
             } catch (e: Exception) {
                 Log.e(AUTH_TAG, "Google Sign-In failed", e)
-                onError(e.localizedMessage ?: "Đăng nhập Google thất bại.")
+                onError(e.localizedMessage ?: "Google Sign-In failed.")
             }
         }
     }

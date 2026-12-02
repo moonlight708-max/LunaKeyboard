@@ -43,7 +43,7 @@ class ProfileValidationTest {
             ProfileValidation.validateFields(
                 username = ProfileValidation.DEFAULT_ADMIN_USERNAME,
                 displayName = ProfileValidation.DEFAULT_ADMIN_DISPLAY_NAME,
-                bio = "Quản trị viên Luna Keyboard",
+                bio = "Official Luna Keyboard Administrator",
                 customTag = ProfileValidation.DEFAULT_ADMIN_TAG,
             )
         )

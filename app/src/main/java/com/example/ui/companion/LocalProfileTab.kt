@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -101,7 +100,7 @@ internal fun LocalProfileGate(
                         modifier = Modifier.weight(1f),
                     )
                     TextButton(onClick = { feedback = null }) {
-                        Text("Đóng")
+                        Text("Close")
                     }
                 }
             }
@@ -118,7 +117,7 @@ internal fun LocalProfileGate(
                         val res = repo.signIn(username, password)
                         isSaving = false
                         res.onFailure { err ->
-                            feedback = err.localizedMessage ?: "Đăng nhập thất bại."
+                            feedback = err.localizedMessage ?: "Sign in failed."
                         }
                     }
                 },
@@ -139,8 +138,8 @@ internal fun LocalProfileGate(
                         )
                         isSaving = false
                         feedback = res.fold(
-                            onSuccess = { "Đã tạo tài khoản và lưu bền vững qua các bản cập nhật." },
-                            onFailure = { err -> err.localizedMessage ?: "Không thể tạo tài khoản." },
+                            onSuccess = { "Account created and saved permanently across app updates." },
+                            onFailure = { err -> err.localizedMessage ?: "Unable to create account." },
                         )
                     }
                 },
@@ -167,8 +166,8 @@ internal fun LocalProfileGate(
                         val res = repo.savePickedImage(activeProfile, ProfileImageSlot.AVATAR, uri)
                         isSaving = false
                         feedback = res.fold(
-                            onSuccess = { "Đã đổi ảnh đại diện." },
-                            onFailure = { err -> err.localizedMessage ?: "Không thể lưu ảnh đại diện." },
+                            onSuccess = { "Avatar updated." },
+                            onFailure = { err -> err.localizedMessage ?: "Unable to save avatar." },
                         )
                     }
                 },
@@ -178,8 +177,8 @@ internal fun LocalProfileGate(
                         val res = repo.savePickedImage(activeProfile, ProfileImageSlot.BANNER, uri)
                         isSaving = false
                         feedback = res.fold(
-                            onSuccess = { "Đã đổi banner hồ sơ." },
-                            onFailure = { err -> err.localizedMessage ?: "Không thể lưu banner." },
+                            onSuccess = { "Banner updated." },
+                            onFailure = { err -> err.localizedMessage ?: "Unable to save banner." },
                         )
                     }
                 },
@@ -188,9 +187,9 @@ internal fun LocalProfileGate(
 
             AnimatedVisibility(visible = isEditing) {
                 ProfileEditorCard(
-                    title = "Chỉnh sửa hồ sơ",
-                    subtitle = "Thay đổi tên hiển thị, @username, tiểu sử, ảnh đại diện hoặc banner.",
-                    confirmLabel = "Lưu thay đổi",
+                    title = "Edit Profile",
+                    subtitle = "Update your display name, @username, bio, avatar, or banner.",
+                    confirmLabel = "Save Changes",
                     initialUsername = activeProfile.username,
                     initialDisplayName = activeProfile.displayName,
                     initialBio = activeProfile.bio,
@@ -231,9 +230,9 @@ internal fun LocalProfileGate(
                             feedback = res.fold(
                                 onSuccess = {
                                     isEditing = false
-                                    "Đã cập nhật hồ sơ."
+                                    "Profile updated."
                                 },
-                                onFailure = { err -> err.localizedMessage ?: "Không thể cập nhật hồ sơ." },
+                                onFailure = { err -> err.localizedMessage ?: "Unable to update profile." },
                             )
                         }
                     },
@@ -259,7 +258,7 @@ internal fun LocalProfileGate(
                     modifier = Modifier.size(18.dp),
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Đăng xuất / Đổi tài khoản")
+                Text("Sign Out / Switch Account")
             }
         }
     }
@@ -296,7 +295,7 @@ private fun LocalAccountAuthCard(
     }
     var password by rememberSaveable { mutableStateOf("") }
     var bio by rememberSaveable(asAdmin) {
-        mutableStateOf(if (asAdmin) "Quản trị viên chính thức của Luna Keyboard" else "")
+        mutableStateOf(if (asAdmin) "Official Luna Keyboard Administrator" else "")
     }
     var customTag by rememberSaveable(asAdmin) {
         mutableStateOf(if (asAdmin) ProfileValidation.DEFAULT_ADMIN_TAG else "")
@@ -335,13 +334,13 @@ private fun LocalAccountAuthCard(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = if (isRegisterMode) "Tạo tài khoản Luna" else "Đăng nhập hồ sơ Luna",
+                        text = if (isRegisterMode) "Create Luna Account" else "Sign In to Luna Profile",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = Color.White,
                     )
                     Text(
-                        text = "Hồ sơ, ảnh đại diện và banner được lưu bảo toàn qua mọi bản cập nhật ứng dụng.",
+                        text = "Device Profile Mode (Google Sign-In activates automatically when google-services.json is bundled in the APK). Accounts stay saved across app updates.",
                         style = MaterialTheme.typography.bodySmall,
                         color = Color.White.copy(alpha = 0.82f),
                     )
@@ -355,7 +354,7 @@ private fun LocalAccountAuthCard(
                 FilterChip(
                     selected = isRegisterMode,
                     onClick = { isRegisterMode = true },
-                    label = { Text("Tạo tài khoản") },
+                    label = { Text("Create Account") },
                     leadingIcon = {
                         Icon(Icons.Filled.PersonAdd, contentDescription = null, modifier = Modifier.size(16.dp))
                     },
@@ -364,7 +363,7 @@ private fun LocalAccountAuthCard(
                 FilterChip(
                     selected = !isRegisterMode,
                     onClick = { isRegisterMode = false },
-                    label = { Text("Đăng nhập") },
+                    label = { Text("Sign In") },
                     leadingIcon = {
                         Icon(Icons.Filled.Lock, contentDescription = null, modifier = Modifier.size(16.dp))
                     },
@@ -389,7 +388,7 @@ private fun LocalAccountAuthCard(
                             selectedBanner = BannerPreset.LUNAR_AURORA
                         }
                     },
-                    label = { Text("Khởi tạo tài khoản Quản trị viên MoonLight") },
+                    label = { Text("Set up MoonLight Admin Account") },
                     leadingIcon = {
                         Icon(
                             Icons.Filled.AdminPanelSettings,
@@ -428,7 +427,7 @@ private fun LocalAccountAuthCard(
             OutlinedTextField(
                 value = username,
                 onValueChange = { username = it.take(24) },
-                label = { Text("Tên đăng nhập") },
+                label = { Text("Username") },
                 singleLine = true,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -439,7 +438,7 @@ private fun LocalAccountAuthCard(
             OutlinedTextField(
                 value = password,
                 onValueChange = { password = it.take(64) },
-                label = { Text("Mật khẩu (tối thiểu 6 ký tự)") },
+                label = { Text("Password (min 6 characters)") },
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
                 modifier = Modifier
@@ -452,7 +451,7 @@ private fun LocalAccountAuthCard(
                 OutlinedTextField(
                     value = displayName,
                     onValueChange = { displayName = it.take(40) },
-                    label = { Text("Tên hiển thị") },
+                    label = { Text("Display Name") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
@@ -462,7 +461,7 @@ private fun LocalAccountAuthCard(
                     OutlinedTextField(
                         value = customTag,
                         onValueChange = { customTag = it.take(24) },
-                        label = { Text("Thẻ Quản trị viên (Admin Tag)") },
+                        label = { Text("Admin Tag") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(14.dp),
@@ -472,7 +471,7 @@ private fun LocalAccountAuthCard(
                 OutlinedTextField(
                     value = bio,
                     onValueChange = { bio = it.take(180) },
-                    label = { Text("Tiểu sử ngắn") },
+                    label = { Text("Short Bio") },
                     maxLines = 2,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
@@ -511,7 +510,7 @@ private fun LocalAccountAuthCard(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                 }
-                Text(if (isRegisterMode) "Tạo hồ sơ" else "Đăng nhập")
+                Text(if (isRegisterMode) "Create Profile" else "Sign In")
             }
         }
     }
