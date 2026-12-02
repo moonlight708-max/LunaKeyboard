@@ -19,6 +19,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ui.companion.LunaCompanionScreen
 import com.example.ui.companion.LunaCompanionViewModel
+import com.example.ui.companion.CompanionTab
+import com.example.ui.companion.ProfileTabGate
 import com.example.ui.theme.DisplayRefreshHelper
 import com.example.ui.theme.LunaTheme
 import com.example.ui.theme.isLunaThemeDark
@@ -119,6 +121,12 @@ class MainActivity : ComponentActivity() {
                     onRemoveCustomWord = viewModel::removeCustomWord,
                     onAddTextShortcut = viewModel::setTextShortcut,
                     onRemoveTextShortcut = viewModel::removeTextShortcut,
+                    profileSlot = {
+                        ProfileTabGate(
+                            appVersion = BuildConfig.VERSION_NAME,
+                            onOpenStudio = { viewModel.selectTab(CompanionTab.STUDIO) },
+                        )
+                    },
                 )
             }
         }

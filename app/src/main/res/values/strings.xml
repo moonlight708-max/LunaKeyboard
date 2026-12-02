@@ -2,7 +2,7 @@
     <string name="app_name">Luna Keyboard</string>
     <string name="ime_name">Luna Keyboard</string>
     <string name="subtype_en_us">English (US)</string>
-    <string name="app_subtitle">English (US) • v1.5.0</string>
+    <string name="app_subtitle">English (US) • v1.6.0</string>
     <string name="setup_card_title">Activation Checklist</string>
     <string name="setup_step_1_title">Enable Luna Keyboard</string>
     <string name="setup_step_1_desc">Turn on Luna Keyboard in System Language &amp; Input settings.</string>
@@ -22,6 +22,7 @@
     <string name="nav_home">Setup</string>
     <string name="nav_studio">Studio</string>
     <string name="nav_typing">Typing</string>
+    <string name="nav_profile">Hồ sơ</string>
     <string name="cd_app_icon">Luna Keyboard icon</string>
     <string name="cd_shift">Shift</string>
     <string name="cd_backspace">Backspace</string>
@@ -32,4 +33,6 @@
     <string name="cd_settings">Keyboard settings</string>
     <string name="cd_enter">Action key</string>
     <string name="cd_goddess_luna">Moon Goddess celestial artwork</string>
+    <string name="cd_profile_avatar">User profile avatar</string>
+    <string name="cd_profile_banner">User profile banner</string>
 </resources>

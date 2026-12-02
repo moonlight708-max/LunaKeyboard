@@ -30,9 +30,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.outlined.AutoFixHigh
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -92,6 +94,7 @@ fun LunaCompanionScreen(
     onCustomBackgroundDimChange: (Float) -> Unit = {},
     onCustomKeyAlphaChange: (Float) -> Unit = {},
     onCustomTextAlphaChange: (Float) -> Unit = {},
+    profileSlot: @Composable () -> Unit = {},
 ) {
     val colorScheme = MaterialTheme.colorScheme
 
@@ -125,6 +128,12 @@ fun LunaCompanionScreen(
                             selected = selectedTab == CompanionTab.TYPING,
                             label = stringResource(R.string.nav_typing),
                             onClick = { onSelectTab(CompanionTab.TYPING) },
+                        )
+                        CompanionNavItem(
+                            tab = CompanionTab.PROFILE,
+                            selected = selectedTab == CompanionTab.PROFILE,
+                            label = stringResource(R.string.nav_profile),
+                            onClick = { onSelectTab(CompanionTab.PROFILE) },
                         )
                     }
                 }
@@ -176,6 +185,18 @@ fun LunaCompanionScreen(
                             },
                             label = { Text(stringResource(R.string.nav_typing)) },
                             modifier = Modifier.testTag("nav_typing"),
+                        )
+                        NavigationRailItem(
+                            selected = selectedTab == CompanionTab.PROFILE,
+                            onClick = { onSelectTab(CompanionTab.PROFILE) },
+                            icon = {
+                                Icon(
+                                    imageVector = if (selectedTab == CompanionTab.PROFILE) Icons.Filled.Person else Icons.Outlined.Person,
+                                    contentDescription = stringResource(R.string.nav_profile),
+                                )
+                            },
+                            label = { Text(stringResource(R.string.nav_profile)) },
+                            modifier = Modifier.testTag("nav_profile"),
                         )
                     }
                 }
@@ -255,6 +276,7 @@ fun LunaCompanionScreen(
                                     onAddTextShortcut = onAddTextShortcut,
                                     onRemoveTextShortcut = onRemoveTextShortcut,
                                 )
+                                CompanionTab.PROFILE -> profileSlot()
                             }
                         }
                         Spacer(modifier = Modifier.height(12.dp))
@@ -276,6 +298,7 @@ private fun androidx.compose.foundation.layout.RowScope.CompanionNavItem(
         CompanionTab.HOME -> Triple(Icons.Filled.Home, Icons.Outlined.Home, "nav_home")
         CompanionTab.STUDIO -> Triple(Icons.Filled.Palette, Icons.Outlined.Palette, "nav_studio")
         CompanionTab.TYPING -> Triple(Icons.Filled.AutoFixHigh, Icons.Outlined.AutoFixHigh, "nav_typing")
+        CompanionTab.PROFILE -> Triple(Icons.Filled.Person, Icons.Outlined.Person, "nav_profile")
     }
 
     NavigationBarItem(

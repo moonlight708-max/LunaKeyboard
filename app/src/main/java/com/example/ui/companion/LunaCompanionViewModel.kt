@@ -29,6 +29,7 @@ enum class CompanionTab {
     HOME,
     STUDIO,
     TYPING,
+    PROFILE,
 }
 
 @Immutable

@@ -1,0 +1,111 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Persistent Luna Keyboard user profile surviving across application version upgrades.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase user UID matching the document ID."
+        },
+        "username": {
+          "type": "string",
+          "description": "Unique handle (3-24 chars, alphanumeric/._-). Admin handle defaults to MoonLight."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User customizable display name (1-40 chars)."
+        },
+        "bio": {
+          "type": "string",
+          "description": "Short profile bio (0-180 chars)."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["MEMBER", "ADMIN"],
+          "description": "Account role. Only verified admins may hold ADMIN."
+        },
+        "customTag": {
+          "type": "string",
+          "description": "Admin verified display flair tag (0-24 chars)."
+        },
+        "avatarPreset": {
+          "type": "string",
+          "description": "Selected cosmic avatar preset key or CUSTOM when using local media."
+        },
+        "bannerPreset": {
+          "type": "string",
+          "description": "Selected banner style key or CUSTOM when using local media."
+        },
+        "localAvatarVersion": {
+          "type": "integer",
+          "description": "Monotonic revision counter for the local avatar media file."
+        },
+        "localBannerVersion": {
+          "type": "integer",
+          "description": "Monotonic revision counter for the local banner media file."
+        },
+        "appVersionCreated": {
+          "type": "string",
+          "description": "Immutable app versionName when the profile was created."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp() on profile edits."
+        }
+      },
+      "required": [
+        "userId",
+        "username",
+        "displayName",
+        "bio",
+        "role",
+        "customTag",
+        "avatarPreset",
+        "bannerPreset",
+        "localAvatarVersion",
+        "localBannerVersion",
+        "appVersionCreated",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRegistryEntry": {
+      "title": "AdminRegistryEntry",
+      "description": "Server-managed administrator membership record.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Administrator Firebase UID."
+        },
+        "handle": {
+          "type": "string",
+          "description": "Administrator handle."
+        }
+      },
+      "required": ["uid", "handle"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Owner-isolated user profile document synced across app versions."
+    },
+    "/admins/{adminId}": {
+      "schema": {
+        "$ref": "#/entities/AdminRegistryEntry"
+      },
+      "description": "Read-only admin verification registry."
+    }
+  }
+}
