@@ -12,8 +12,9 @@ import androidx.core.view.WindowInsetsControllerCompat
 
 object DisplayRefreshHelper {
 
-    fun enableHighRefreshRate(window: Window?, context: Context) {
+    fun enableHighRefreshRate(window: Window?, context: Context, targetFps: Int = 90) {
         if (window == null) return
+        val desiredHz = if (targetFps >= 90) 90f else 60f
         runCatching {
             val display: Display? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 runCatching { context.display }.getOrNull()
@@ -25,25 +26,31 @@ object DisplayRefreshHelper {
 
             if (display != null) {
                 val currentMode = display.mode
-                val mode60Hz = display.supportedModes
-                    .filter {
-                        it.physicalWidth == currentMode.physicalWidth &&
-                            it.physicalHeight == currentMode.physicalHeight
-                    }
-                    .minByOrNull { kotlin.math.abs(it.refreshRate - 60f) }
+                val sameResolutionModes = display.supportedModes.filter {
+                    it.physicalWidth == currentMode.physicalWidth &&
+                        it.physicalHeight == currentMode.physicalHeight
+                }
+                val preferredMode = if (desiredHz >= 90f) {
+                    sameResolutionModes
+                        .filter { it.refreshRate >= 89f }
+                        .minByOrNull { kotlin.math.abs(it.refreshRate - 90f) }
+                        ?: sameResolutionModes.maxByOrNull { it.refreshRate }
+                } else {
+                    sameResolutionModes.minByOrNull { kotlin.math.abs(it.refreshRate - 60f) }
+                }
 
-                if (mode60Hz != null && kotlin.math.abs(mode60Hz.refreshRate - currentMode.refreshRate) > 1f) {
+                if (preferredMode != null && kotlin.math.abs(preferredMode.refreshRate - currentMode.refreshRate) > 1f) {
                     val attrs = window.attributes
-                    if (attrs.preferredDisplayModeId != mode60Hz.modeId) {
-                        attrs.preferredDisplayModeId = mode60Hz.modeId
+                    if (attrs.preferredDisplayModeId != preferredMode.modeId) {
+                        attrs.preferredDisplayModeId = preferredMode.modeId
                         window.attributes = attrs
                     }
                 }
             }
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
-                window.setFrameRateBoostOnTouchEnabled(false)
-                window.decorView.requestedFrameRate = 60f
+                window.setFrameRateBoostOnTouchEnabled(desiredHz >= 90f)
+                window.decorView.requestedFrameRate = desiredHz
             }
         }
     }
@@ -85,7 +92,12 @@ object DisplayRefreshHelper {
         }
     }
 
-    fun configureKeyboardWindow(window: Window?, isDarkTheme: Boolean, context: Context) {
+    fun configureKeyboardWindow(
+        window: Window?,
+        isDarkTheme: Boolean,
+        context: Context,
+        targetFps: Int = 90,
+    ) {
         if (window == null) return
         runCatching {
             WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -96,7 +108,7 @@ object DisplayRefreshHelper {
             }
             val controller = WindowCompat.getInsetsController(window, window.decorView)
             controller.isAppearanceLightNavigationBars = !isDarkTheme
-            enableHighRefreshRate(window, context)
+            enableHighRefreshRate(window, context, targetFps)
         }
     }
 }

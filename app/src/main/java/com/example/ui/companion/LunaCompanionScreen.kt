@@ -1,5 +1,6 @@
 package com.example.ui.companion
 
+import android.net.Uri
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -83,6 +84,11 @@ fun LunaCompanionScreen(
     onOneHandedModeChange: (OneHandedMode) -> Unit = {},
     onAddTextShortcut: (String, String) -> Unit = { _, _ -> },
     onRemoveTextShortcut: (String) -> Unit = {},
+    onAnimationTargetFpsChange: (Int) -> Unit = {},
+    onPickCustomBackgroundUri: (Uri) -> Unit = {},
+    onClearCustomBackground: () -> Unit = {},
+    onCustomBackgroundDimChange: (Float) -> Unit = {},
+    onCustomKeyAlphaChange: (Float) -> Unit = {},
 ) {
     val colorScheme = MaterialTheme.colorScheme
 
@@ -207,6 +213,7 @@ fun LunaCompanionScreen(
                                 CompanionTab.HOME -> SetupHomeTab(
                                     imeStatus = imeStatus,
                                     sandboxText = sandboxText,
+                                    animationTargetFps = preferences.animationTargetFps,
                                     onOpenImeSettings = onOpenImeSettings,
                                     onShowImePicker = onShowImePicker,
                                     onSandboxTextChange = onSandboxTextChange,
@@ -217,6 +224,11 @@ fun LunaCompanionScreen(
                                     preferences = preferences,
                                     dictionary = dictionary,
                                     onThemeModeChange = onThemeModeChange,
+                                    onAnimationTargetFpsChange = onAnimationTargetFpsChange,
+                                    onPickCustomBackgroundUri = onPickCustomBackgroundUri,
+                                    onClearCustomBackground = onClearCustomBackground,
+                                    onCustomBackgroundDimChange = onCustomBackgroundDimChange,
+                                    onCustomKeyAlphaChange = onCustomKeyAlphaChange,
                                     onKeyboardHeightScaleChange = onKeyboardHeightScaleChange,
                                     onOneHandedModeChange = onOneHandedModeChange,
                                     onShowNumberRowChange = onShowNumberRowChange,

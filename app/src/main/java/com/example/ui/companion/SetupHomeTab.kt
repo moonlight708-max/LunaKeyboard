@@ -63,6 +63,7 @@ import com.example.ui.theme.GoddessHeroBackdrop
 fun SetupHomeTab(
     imeStatus: ImeActivationStatus,
     sandboxText: String,
+    animationTargetFps: Int = 90,
     onOpenImeSettings: () -> Unit,
     onShowImePicker: () -> Unit,
     onSandboxTextChange: (String) -> Unit,
@@ -75,6 +76,7 @@ fun SetupHomeTab(
     ) {
         CelestialHeroBanner(
             imeStatus = imeStatus,
+            animationTargetFps = animationTargetFps,
             onOpenStudio = onOpenStudio,
         )
 
@@ -95,6 +97,7 @@ fun SetupHomeTab(
 @Composable
 private fun CelestialHeroBanner(
     imeStatus: ImeActivationStatus,
+    animationTargetFps: Int,
     onOpenStudio: () -> Unit,
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -123,6 +126,7 @@ private fun CelestialHeroBanner(
             ),
     ) {
         GoddessHeroBackdrop(
+            targetFps = animationTargetFps,
             modifier = Modifier.matchParentSize(),
         )
 

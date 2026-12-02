@@ -2,11 +2,13 @@ package com.example.ui.companion
 
 import android.app.Application
 import android.content.Context
+import android.net.Uri
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.KeyboardMediaStorage
 import com.example.data.KeyboardPreferences
 import com.example.data.LunaSettingsRepository
 import com.example.data.LunaThemeMode
@@ -114,6 +116,34 @@ class LunaCompanionViewModel(application: Application) : AndroidViewModel(applic
 
     fun setThemeMode(mode: LunaThemeMode) = viewModelScope.launch {
         repository.setThemeMode(mode)
+    }
+
+    fun setAnimationTargetFps(targetFps: Int) = viewModelScope.launch {
+        repository.setAnimationTargetFps(targetFps)
+    }
+
+    fun setCustomBackgroundFromUri(uri: Uri, onError: (String) -> Unit = {}) = viewModelScope.launch {
+        val context = getApplication<Application>().applicationContext
+        val result = KeyboardMediaStorage.savePickedMedia(context, uri)
+        result.onSuccess { saved ->
+            repository.setCustomBackground(saved.filePath, saved.type)
+        }.onFailure { err ->
+            onError(err.localizedMessage ?: "Could not load selected photo or video")
+        }
+    }
+
+    fun clearCustomBackground() = viewModelScope.launch {
+        val context = getApplication<Application>().applicationContext
+        repository.clearCustomBackground()
+        KeyboardMediaStorage.clearAllMedia(context)
+    }
+
+    fun setCustomBackgroundDim(dim: Float) = viewModelScope.launch {
+        repository.setCustomBackgroundDim(dim)
+    }
+
+    fun setCustomKeyAlpha(alpha: Float) = viewModelScope.launch {
+        repository.setCustomKeyAlpha(alpha)
     }
 
     fun setKeyboardHeightScale(scale: Float) = viewModelScope.launch {

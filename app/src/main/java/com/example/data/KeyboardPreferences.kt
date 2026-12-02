@@ -21,9 +21,20 @@ enum class OneHandedMode {
     RIGHT,
 }
 
+enum class CustomBackgroundType {
+    NONE,
+    IMAGE,
+    VIDEO,
+}
+
 @Immutable
 data class KeyboardPreferences(
     val themeMode: LunaThemeMode = LunaThemeMode.AUTO,
+    val animationTargetFps: Int = 90,
+    val customBackgroundPath: String = "",
+    val customBackgroundType: CustomBackgroundType = CustomBackgroundType.NONE,
+    val customBackgroundDim: Float = 0.42f,
+    val customKeyAlpha: Float = 0.78f,
     val showNumberRow: Boolean = true,
     val hapticEnabled: Boolean = true,
     val hapticStrengthMs: Int = 18,

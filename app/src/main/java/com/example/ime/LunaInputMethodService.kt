@@ -115,8 +115,12 @@ class LunaInputMethodService : InputMethodService() {
 
         serviceScope.launch {
             settingsRepository.preferencesFlow.collect { prefs ->
+                val previousFps = preferencesFlow.value.animationTargetFps
                 preferencesFlow.value = prefs
                 controller.updatePreferences(prefs)
+                if (prefs.animationTargetFps != previousFps) {
+                    configureImeWindow()
+                }
                 if (lastObservedClipboardText == null && prefs.clipboardHistory.isNotEmpty()) {
                     lastObservedClipboardText = prefs.clipboardHistory.first()
                 }
@@ -223,8 +227,14 @@ class LunaInputMethodService : InputMethodService() {
     private fun configureImeWindow() {
         val nightMask = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
         val systemDark = nightMask == Configuration.UI_MODE_NIGHT_YES
-        val isDark = isLunaThemeDark(preferencesFlow.value.themeMode, systemDark)
-        DisplayRefreshHelper.configureKeyboardWindow(window?.window, isDarkTheme = isDark, context = this)
+        val prefs = preferencesFlow.value
+        val isDark = isLunaThemeDark(prefs.themeMode, systemDark)
+        DisplayRefreshHelper.configureKeyboardWindow(
+            window = window?.window,
+            isDarkTheme = isDark,
+            context = this,
+            targetFps = prefs.animationTargetFps,
+        )
     }
 
     override fun onWindowHidden() {
@@ -287,9 +297,9 @@ class LunaInputMethodService : InputMethodService() {
             ClipDescription.compareMimeTypes(mime, "image/gif")
         }
 
-        val fallbackText = if (gif.isLocalAsset) gif.title else gif.url
+        val fallbackText = gif.url
         if (!supportsGif) {
-            controller.onGifUsed(gif, statusMessage = "Inserted reaction (app doesn't support GIF files)")
+            controller.onGifUsed(gif, statusMessage = "Inserted link (app doesn't support GIF files)")
             ic.commitText(fallbackText, 1)
             scheduleClearGifStatus()
             return
@@ -311,7 +321,7 @@ class LunaInputMethodService : InputMethodService() {
                     val contentInfo = InputContentInfoCompat(
                         uri,
                         ClipDescription(gif.title, arrayOf("image/gif")),
-                        if (gif.isLocalAsset) null else Uri.parse(gif.url),
+                        Uri.parse(gif.url),
                     )
                     val committed = InputConnectionCompat.commitContent(
                         ic,

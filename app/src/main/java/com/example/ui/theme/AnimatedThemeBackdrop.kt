@@ -165,19 +165,21 @@ private val SakuraPetals = listOf(
 val LocalBackdropAnimationsEnabled = staticCompositionLocalOf { true }
 
 private const val FRAME_INTERVAL_60FPS_NANOS = 15_500_000L
+private const val FRAME_INTERVAL_90FPS_NANOS = 10_600_000L
 
 @Composable
-fun rememberFrameClockSeconds(active: Boolean): State<Float> {
+fun rememberFrameClockSeconds(active: Boolean, targetFps: Int = 90): State<Float> {
     val enabled = active && LocalBackdropAnimationsEnabled.current
+    val intervalNanos = if (targetFps >= 90) FRAME_INTERVAL_90FPS_NANOS else FRAME_INTERVAL_60FPS_NANOS
     val timeSec = remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(enabled) {
+    LaunchedEffect(enabled, intervalNanos) {
         if (!enabled) return@LaunchedEffect
         var startNanos = -1L
         var lastEmitNanos = -1L
         while (true) {
             withInfiniteAnimationFrameNanos { frameNanos ->
                 if (startNanos < 0L) startNanos = frameNanos
-                if (lastEmitNanos < 0L || frameNanos - lastEmitNanos >= FRAME_INTERVAL_60FPS_NANOS) {
+                if (lastEmitNanos < 0L || frameNanos - lastEmitNanos >= intervalNanos) {
                     lastEmitNanos = frameNanos
                     timeSec.floatValue = (frameNanos - startNanos) / 1_000_000_000f
                 }
@@ -192,10 +194,11 @@ fun AnimatedThemeBackdrop(
     themeMode: LunaThemeMode,
     modifier: Modifier = Modifier,
     ambientStatic: Boolean = false,
+    targetFps: Int = 90,
     externalTimeState: State<Float>? = null,
 ) {
     val shouldAnimate = externalTimeState == null && (themeMode.isAnimated || ambientStatic)
-    val internalTimeState = rememberFrameClockSeconds(active = shouldAnimate)
+    val internalTimeState = rememberFrameClockSeconds(active = shouldAnimate, targetFps = targetFps)
     val timeState = externalTimeState ?: internalTimeState
     val path1 = remember { Path() }
     val path2 = remember { Path() }
@@ -225,9 +228,13 @@ fun AnimatedThemeBackdrop(
 @Composable
 fun GoddessHeroBackdrop(
     modifier: Modifier = Modifier,
+    targetFps: Int = 90,
     externalTimeState: State<Float>? = null,
 ) {
-    val internalTimeState = rememberFrameClockSeconds(active = externalTimeState == null)
+    val internalTimeState = rememberFrameClockSeconds(
+        active = externalTimeState == null,
+        targetFps = targetFps,
+    )
     val timeState = externalTimeState ?: internalTimeState
     val ribbonPath = remember { Path() }
     val sparklePath = remember { Path() }

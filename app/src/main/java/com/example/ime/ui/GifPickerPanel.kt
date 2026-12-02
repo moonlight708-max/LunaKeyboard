@@ -6,6 +6,7 @@ import android.graphics.Movie
 import android.graphics.drawable.AnimatedImageDrawable
 import android.graphics.drawable.Drawable
 import android.os.Build
+import android.util.LruCache
 import android.widget.ImageView
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -17,6 +18,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -28,6 +30,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
@@ -35,6 +38,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Backspace
+import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.GifBox
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Schedule
@@ -67,12 +71,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.example.R
-import com.example.ime.gif.ASSET_URI_PREFIX
 import com.example.ime.gif.AnimeGifCatalog
 import com.example.ime.gif.AnimeGifItem
 import com.example.ime.gif.AnimeGifRepository
@@ -90,6 +94,7 @@ fun GifPickerPanel(
     recentGifs: List<AnimeGifItem>,
     statusMessage: String?,
     heightScale: Float = 1.0f,
+    targetFps: Int = 90,
     onGifSelected: (AnimeGifItem) -> Unit,
     onBackspace: (Boolean) -> Unit,
     onReturnToAbc: () -> Unit,
@@ -103,9 +108,11 @@ fun GifPickerPanel(
     var selectedTabIndex by remember { mutableIntStateOf(1) }
     var selectedSubTag by remember { mutableStateOf<String?>(null) }
     var refreshNonce by remember { mutableIntStateOf(0) }
+    var loadMoreNonce by remember { mutableIntStateOf(0) }
     var items by remember { mutableStateOf<List<AnimeGifItem>>(emptyList()) }
     var isLoading by remember { mutableStateOf(false) }
-    var isOfflineFallback by remember { mutableStateOf(false) }
+    var isLoadingMore by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
 
     val tabs = remember {
         listOf("Recent" to "🕒") + AnimeGifCatalog.categories.map { it.label to it.icon }
@@ -117,18 +124,37 @@ fun GifPickerPanel(
     LaunchedEffect(selectedTabIndex, selectedSubTag, refreshNonce, recentGifs) {
         if (selectedTabIndex == 0) {
             isLoading = false
-            isOfflineFallback = false
+            isLoadingMore = false
+            errorMessage = null
             items = recentGifs
         } else if (activeCategory != null) {
             isLoading = true
+            errorMessage = null
             val result = AnimeGifRepository.fetchCategoryGifs(
                 category = activeCategory,
                 selectedTag = selectedSubTag,
                 forceRefresh = refreshNonce > 0,
             )
             items = result.items
-            isOfflineFallback = result.isOfflineFallback
+            errorMessage = result.errorMessage
             isLoading = false
+        }
+    }
+
+    LaunchedEffect(loadMoreNonce) {
+        if (loadMoreNonce > 0 && activeCategory != null && !isLoadingMore) {
+            isLoadingMore = true
+            val result = AnimeGifRepository.fetchCategoryGifs(
+                category = activeCategory,
+                selectedTag = selectedSubTag,
+                forceRefresh = false,
+                append = true,
+            )
+            if (result.items.isNotEmpty()) {
+                items = result.items
+                errorMessage = null
+            }
+            isLoadingMore = false
         }
     }
 
@@ -200,10 +226,9 @@ fun GifPickerPanel(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 item {
-                    val allSelected = selectedSubTag == null
                     GifSubTagChip(
-                        label = "All",
-                        selected = allSelected,
+                        label = "All (${items.size})",
+                        selected = selectedSubTag == null,
                         onClick = {
                             onTapFeedback()
                             selectedSubTag = null
@@ -223,52 +248,26 @@ fun GifPickerPanel(
             }
         }
 
-        // Offline fallback notice strip when serving bundled anime pack
-        if (isOfflineFallback && items.isNotEmpty()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 2.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "Offline Anime Pack • Tap ↻ to retry online",
-                    color = colors.keyHintText,
-                    fontFamily = InterFontFamily,
-                    fontSize = 10.5.sp,
-                )
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(colors.suggestionPillBackground)
-                        .clickable {
-                            onTapFeedback()
-                            refreshNonce++
-                        }
-                        .padding(horizontal = 8.dp, vertical = 3.dp)
-                        .testTag("gif_retry_button"),
-                ) {
-                    Text(
-                        text = "Retry online",
-                        color = colors.accentKeyBackground,
-                        fontFamily = PlusJakartaSansFamily,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 10.5.sp,
-                    )
-                }
-            }
-        }
-
-        // Animated Anime GIF Grid
-        val gridHeight = (if (isOfflineFallback) 156.dp else 176.dp) * heightScale.coerceIn(0.80f, 1.25f)
-        Box(
+        // Responsive Multi-Column Animated Anime GIF Grid
+        val gridHeight = 192.dp * heightScale.coerceIn(0.80f, 1.25f)
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(gridHeight)
                 .padding(horizontal = 8.dp, vertical = 4.dp),
             contentAlignment = Alignment.Center,
         ) {
+            val columnCount = when {
+                maxWidth >= 560.dp -> 4
+                maxWidth >= 330.dp -> 3
+                else -> 2
+            }
+            val cellHeight = when {
+                columnCount >= 4 -> 88.dp
+                columnCount == 3 -> 90.dp
+                else -> 98.dp
+            }
+
             when {
                 isLoading && items.isEmpty() -> {
                     Column(
@@ -281,11 +280,51 @@ fun GifPickerPanel(
                             modifier = Modifier.size(26.dp),
                         )
                         Text(
-                            text = "Loading anime GIFs…",
+                            text = "Loading real anime GIFs…",
                             color = colors.keyHintText,
                             fontFamily = InterFontFamily,
                             fontSize = 12.sp,
                         )
+                    }
+                }
+                errorMessage != null && items.isEmpty() -> {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.CloudOff,
+                            contentDescription = null,
+                            tint = colors.keyHintText,
+                            modifier = Modifier.size(26.dp),
+                        )
+                        Text(
+                            text = errorMessage ?: "Unable to connect",
+                            color = colors.keyHintText,
+                            fontFamily = InterFontFamily,
+                            fontSize = 11.5.sp,
+                            textAlign = TextAlign.Center,
+                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(colors.accentKeyBackground)
+                                .clickable {
+                                    onTapFeedback()
+                                    refreshNonce++
+                                }
+                                .padding(horizontal = 14.dp, vertical = 7.dp)
+                                .testTag("gif_retry_button"),
+                        ) {
+                            Text(
+                                text = "Retry",
+                                color = colors.accentKeyText,
+                                fontFamily = PlusJakartaSansFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp,
+                            )
+                        }
                     }
                 }
                 items.isEmpty() -> {
@@ -316,17 +355,21 @@ fun GifPickerPanel(
                 }
                 else -> {
                     LazyVerticalGrid(
-                        columns = GridCells.Fixed(2),
+                        columns = GridCells.Fixed(columnCount),
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(vertical = 2.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        items(items, key = { it.url }) { gifItem ->
+                        items(
+                            items = items,
+                            key = { it.url },
+                            contentType = { "anime_gif_cell" },
+                        ) { gifItem ->
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(96.dp)
+                                    .height(cellHeight)
                                     .clip(RoundedCornerShape(12.dp))
                                     .background(colors.keyBackground)
                                     .border(0.75.dp, colors.divider, RoundedCornerShape(12.dp))
@@ -338,10 +381,10 @@ fun GifPickerPanel(
                             ) {
                                 AnimatedGifThumbnail(
                                     gifUrl = gifItem.url,
-                                    tag = gifItem.tag,
                                     contentDescription = gifItem.title,
                                     accentColor = colors.accentKeyBackground,
                                     fallbackColor = colors.keyHintText,
+                                    targetFps = targetFps,
                                     modifier = Modifier.fillMaxSize(),
                                 )
 
@@ -354,17 +397,48 @@ fun GifPickerPanel(
                                                 colors = listOf(Color.Transparent, Color(0xCC070912))
                                             )
                                         )
-                                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                                        .padding(horizontal = 7.dp, vertical = 3.dp),
                                 ) {
                                     Text(
                                         text = gifItem.title,
                                         color = Color.White,
                                         fontFamily = InterFontFamily,
                                         fontWeight = FontWeight.Medium,
-                                        fontSize = 10.sp,
+                                        fontSize = 9.5.sp,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
+                                }
+                            }
+                        }
+
+                        if (activeCategory != null) {
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 2.dp, bottom = 4.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(colors.modifierKeyBackground)
+                                            .clickable(enabled = !isLoadingMore) {
+                                                onTapFeedback()
+                                                loadMoreNonce++
+                                            }
+                                            .padding(horizontal = 14.dp, vertical = 7.dp)
+                                            .testTag("gif_load_more_button"),
+                                    ) {
+                                        Text(
+                                            text = if (isLoadingMore) "Loading more anime GIFs…" else "+ Load more anime GIFs",
+                                            color = colors.accentKeyBackground,
+                                            fontFamily = PlusJakartaSansFamily,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 11.5.sp,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -534,33 +608,44 @@ private sealed interface GifThumbState {
     data object Error : GifThumbState
 }
 
+private object GifThumbMemoryCache {
+    private val cache = LruCache<String, GifThumbState>(24)
+    fun get(url: String): GifThumbState? = cache.get(url)
+    fun put(url: String, state: GifThumbState) {
+        cache.put(url, state)
+    }
+}
+
 @Composable
 private fun AnimatedGifThumbnail(
     gifUrl: String,
-    tag: String,
     contentDescription: String,
     accentColor: Color,
     fallbackColor: Color,
+    targetFps: Int,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    var thumbState by remember(gifUrl) { mutableStateOf<GifThumbState>(GifThumbState.Loading) }
+    var thumbState by remember(gifUrl) {
+        mutableStateOf<GifThumbState>(GifThumbMemoryCache.get(gifUrl) ?: GifThumbState.Loading)
+    }
 
     LaunchedEffect(gifUrl) {
+        val cached = GifThumbMemoryCache.get(gifUrl)
+        if (cached != null) {
+            thumbState = cached
+            return@LaunchedEffect
+        }
         thumbState = GifThumbState.Loading
         val resolvedResult = AnimeGifRepository.downloadGifToShareCache(context, gifUrl)
-            .recoverCatching {
-                val fallbackAsset = "${ASSET_URI_PREFIX}anime_gifs/${AnimeGifCatalog.mapTagToOfflineAsset(tag)}.gif"
-                AnimeGifRepository.downloadGifToShareCache(context, fallbackAsset).getOrThrow()
-            }
         val decoded = resolvedResult.mapCatching { file ->
             withContext(Dispatchers.IO) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                     val source = ImageDecoder.createSource(file)
                     val drawable = ImageDecoder.decodeDrawable(source) { decoder, info, _ ->
                         val maxDim = maxOf(info.size.width, info.size.height)
-                        if (maxDim > 340) {
-                            val ratio = 340f / maxDim.toFloat()
+                        if (maxDim > 260) {
+                            val ratio = 260f / maxDim.toFloat()
                             decoder.setTargetSize(
                                 (info.size.width * ratio).toInt().coerceAtLeast(1),
                                 (info.size.height * ratio).toInt().coerceAtLeast(1),
@@ -581,7 +666,11 @@ private fun AnimatedGifThumbnail(
                 }
             }
         }
-        thumbState = decoded.getOrElse { GifThumbState.Error }
+        val finalState = decoded.getOrElse { GifThumbState.Error }
+        if (finalState !is GifThumbState.Error) {
+            GifThumbMemoryCache.put(gifUrl, finalState)
+        }
+        thumbState = finalState
     }
 
     when (val state = thumbState) {
@@ -593,7 +682,7 @@ private fun AnimatedGifThumbnail(
                 CircularProgressIndicator(
                     color = accentColor,
                     strokeWidth = 2.dp,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(18.dp),
                 )
             }
         }
@@ -633,7 +722,7 @@ private fun AnimatedGifThumbnail(
             )
         }
         is GifThumbState.MovieReady -> {
-            val timeSeconds by rememberFrameClockSeconds(active = true)
+            val timeSeconds by rememberFrameClockSeconds(active = true, targetFps = targetFps)
             Canvas(modifier = modifier) {
                 @Suppress("DEPRECATION")
                 val movie = state.movie
@@ -672,7 +761,7 @@ private fun AnimatedGifThumbnail(
                     imageVector = Icons.Filled.GifBox,
                     contentDescription = contentDescription,
                     tint = fallbackColor,
-                    modifier = Modifier.size(22.dp),
+                    modifier = Modifier.size(20.dp),
                 )
             }
         }

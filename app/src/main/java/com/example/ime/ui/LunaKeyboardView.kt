@@ -18,6 +18,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -32,6 +33,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -58,6 +60,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -73,6 +76,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -85,9 +89,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.data.CustomBackgroundType
 import com.example.data.KeyboardPreferences
 import com.example.data.OneHandedMode
 import com.example.dictionary.SuggestionItem
@@ -100,6 +107,7 @@ import com.example.ime.model.KeyboardPage
 import com.example.ime.model.ShiftState
 import com.example.ime.model.SpecialKeyType
 import com.example.ui.theme.AnimatedThemeBackdrop
+import com.example.ui.theme.CustomMediaBackdrop
 import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.LocalLunaKeyboardColors
 import com.example.ui.theme.LocalLunaThemeMode
@@ -110,6 +118,18 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private val KeyCornerShape = RoundedCornerShape(8.dp)
+
+private data class ResponsiveKeyboardMetrics(
+    val keyBaseHeight: Dp,
+    val numberRowBaseHeight: Dp,
+    val horizontalGap: Dp,
+    val verticalGap: Dp,
+    val horizontalMargin: Dp,
+    val row2SideIndent: Dp,
+    val letterFontSize: TextUnit,
+    val numberFontSize: TextUnit,
+    val hintFontSize: TextUnit,
+)
 
 @Composable
 fun LunaKeyboardView(
@@ -138,10 +158,31 @@ fun LunaKeyboardView(
     applyNavigationBarsPadding: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
-    val colors = LocalLunaKeyboardColors.current
+    val baseColors = LocalLunaKeyboardColors.current
     val themeMode = LocalLunaThemeMode.current
     val heightScale = preferences.keyboardHeightScale.coerceIn(0.80f, 1.25f)
     val oneHandedMode = preferences.oneHandedMode
+    val hasCustomBg = preferences.customBackgroundType != CustomBackgroundType.NONE &&
+        preferences.customBackgroundPath.isNotBlank()
+
+    val effectiveColors = remember(baseColors, hasCustomBg, preferences.customKeyAlpha) {
+        if (!hasCustomBg) {
+            baseColors
+        } else {
+            val keyAlpha = preferences.customKeyAlpha.coerceIn(0.35f, 0.95f)
+            val modAlpha = (keyAlpha + 0.08f).coerceAtMost(0.95f)
+            baseColors.copy(
+                deckBackground = Color(0xCC090D18),
+                suggestionStripBackground = Color(0xB3090D18),
+                keyBackground = baseColors.keyBackground.copy(alpha = keyAlpha),
+                keyPressedBackground = baseColors.keyPressedBackground.copy(alpha = (keyAlpha + 0.14f).coerceAtMost(0.98f)),
+                modifierKeyBackground = baseColors.modifierKeyBackground.copy(alpha = modAlpha),
+                modifierKeyPressedBackground = baseColors.modifierKeyPressedBackground.copy(alpha = 0.95f),
+                suggestionPillBackground = baseColors.suggestionPillBackground.copy(alpha = 0.82f),
+            )
+        }
+    }
+
     var rootCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var rootWidthPx by remember { mutableIntStateOf(0) }
     var activeKeyPopup by remember { mutableStateOf<ActiveKeyPopup?>(null) }
@@ -151,51 +192,105 @@ fun LunaKeyboardView(
         WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)
     )
 
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .onGloballyPositioned { rootCoordinates = it }
-            .onSizeChanged { rootWidthPx = it.width },
-    ) {
-        AnimatedThemeBackdrop(
-            themeMode = themeMode,
-            modifier = Modifier.matchParentSize(),
-        )
-
-        Row(
-            modifier = Modifier
+    CompositionLocalProvider(LocalLunaKeyboardColors provides effectiveColors) {
+        val colors = LocalLunaKeyboardColors.current
+        BoxWithConstraints(
+            modifier = modifier
                 .fillMaxWidth()
-                .then(
-                    if (applyNavigationBarsPadding) {
-                        Modifier.windowInsetsPadding(safeKeyboardInsets)
-                    } else {
-                        Modifier
-                    }
-                ),
-            verticalAlignment = Alignment.Bottom,
+                .onGloballyPositioned { rootCoordinates = it }
+                .onSizeChanged { rootWidthPx = it.width },
         ) {
-            if (oneHandedMode == OneHandedMode.RIGHT) {
-                OneHandedSideDock(
-                    oneHandedMode = oneHandedMode,
-                    onSwapSide = {
-                        onTapHaptic()
-                        onOneHandedModeChange(OneHandedMode.LEFT)
-                    },
-                    onExpandFull = {
-                        onTapHaptic()
-                        onOneHandedModeChange(OneHandedMode.OFF)
-                    },
-                    modifier = Modifier.weight(0.16f),
+            val deckMaxWidth = if (maxWidth > 720.dp) 720.dp else maxWidth
+            val effectiveWidth = if (oneHandedMode == OneHandedMode.OFF) deckMaxWidth else deckMaxWidth * 0.84f
+            val metrics = remember(effectiveWidth, oneHandedMode) {
+                when {
+                    effectiveWidth < 330.dp -> ResponsiveKeyboardMetrics(
+                        keyBaseHeight = 43.dp,
+                        numberRowBaseHeight = 36.dp,
+                        horizontalGap = 3.dp,
+                        verticalGap = 5.5.dp,
+                        horizontalMargin = 3.dp,
+                        row2SideIndent = 8.dp,
+                        letterFontSize = 17.sp,
+                        numberFontSize = 15.sp,
+                        hintFontSize = 8.sp,
+                    )
+                    effectiveWidth < 420.dp -> ResponsiveKeyboardMetrics(
+                        keyBaseHeight = 48.dp,
+                        numberRowBaseHeight = 40.dp,
+                        horizontalGap = if (oneHandedMode == OneHandedMode.OFF) 4.5.dp else 3.5.dp,
+                        verticalGap = 7.dp,
+                        horizontalMargin = 4.dp,
+                        row2SideIndent = 13.dp,
+                        letterFontSize = 19.5.sp,
+                        numberFontSize = 16.5.sp,
+                        hintFontSize = 9.sp,
+                    )
+                    else -> ResponsiveKeyboardMetrics(
+                        keyBaseHeight = 51.dp,
+                        numberRowBaseHeight = 42.dp,
+                        horizontalGap = 5.5.dp,
+                        verticalGap = 7.5.dp,
+                        horizontalMargin = 6.dp,
+                        row2SideIndent = 18.dp,
+                        letterFontSize = 20.5.sp,
+                        numberFontSize = 17.sp,
+                        hintFontSize = 9.5.sp,
+                    )
+                }
+            }
+
+            if (hasCustomBg) {
+                CustomMediaBackdrop(
+                    mediaPath = preferences.customBackgroundPath,
+                    mediaType = preferences.customBackgroundType,
+                    dimAlpha = preferences.customBackgroundDim,
+                    modifier = Modifier.matchParentSize(),
+                )
+            } else {
+                AnimatedThemeBackdrop(
+                    themeMode = themeMode,
+                    targetFps = preferences.animationTargetFps,
+                    modifier = Modifier.matchParentSize(),
                 )
             }
 
-            Column(
-                modifier = if (oneHandedMode == OneHandedMode.OFF) {
-                    Modifier.fillMaxWidth()
-                } else {
-                    Modifier.weight(0.84f)
-                },
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .widthIn(max = 720.dp)
+                    .then(
+                        if (applyNavigationBarsPadding) {
+                            Modifier.windowInsetsPadding(safeKeyboardInsets)
+                        } else {
+                            Modifier
+                        }
+                    ),
+                verticalAlignment = Alignment.Bottom,
             ) {
+                if (oneHandedMode == OneHandedMode.RIGHT) {
+                    OneHandedSideDock(
+                        oneHandedMode = oneHandedMode,
+                        onSwapSide = {
+                            onTapHaptic()
+                            onOneHandedModeChange(OneHandedMode.LEFT)
+                        },
+                        onExpandFull = {
+                            onTapHaptic()
+                            onOneHandedModeChange(OneHandedMode.OFF)
+                        },
+                        modifier = Modifier.weight(0.16f),
+                    )
+                }
+
+                Column(
+                    modifier = if (oneHandedMode == OneHandedMode.OFF) {
+                        Modifier.fillMaxWidth()
+                    } else {
+                        Modifier.weight(0.84f)
+                    },
+                ) {
                 SuggestionAndToolbarStrip(
                     uiState = uiState,
                     onSuggestionSelected = {
@@ -279,6 +374,7 @@ fun LunaKeyboardView(
                                 recentGifs = uiState.recentGifs,
                                 statusMessage = uiState.gifStatusMessage,
                                 heightScale = heightScale,
+                                targetFps = preferences.animationTargetFps,
                                 onGifSelected = onGifSelected,
                                 onBackspace = onBackspacePressed,
                                 onReturnToAbc = { onPageSelected(KeyboardPage.QWERTY) },
@@ -317,8 +413,8 @@ fun LunaKeyboardView(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 4.dp, vertical = 6.dp),
-                                verticalArrangement = Arrangement.spacedBy(7.dp * heightScale),
+                                    .padding(horizontal = metrics.horizontalMargin, vertical = 6.dp),
+                                verticalArrangement = Arrangement.spacedBy(metrics.verticalGap * heightScale),
                             ) {
                                 rows.forEachIndexed { rowIndex, rowKeys ->
                                     val isCompactRow2 = page == KeyboardPage.QWERTY &&
@@ -331,8 +427,8 @@ fun LunaKeyboardView(
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(horizontal = if (isCompactRow2) 14.dp else 0.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(if (oneHandedMode == OneHandedMode.OFF) 5.dp else 4.dp),
+                                            .padding(horizontal = if (isCompactRow2) metrics.row2SideIndent else 0.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(metrics.horizontalGap),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         rowKeys.forEach { keySpec ->
@@ -342,6 +438,7 @@ fun LunaKeyboardView(
                                                 imeAction = uiState.imeAction,
                                                 isNumberRow = isNumberRow,
                                                 heightScale = heightScale,
+                                                metrics = metrics,
                                                 keyPopupEnabled = preferences.keyPopupEnabled,
                                                 rootCoordinatesProvider = { rootCoordinates },
                                                 onShowPreview = { activeKeyPopup = it },
@@ -392,6 +489,7 @@ fun LunaKeyboardView(
             popup = longPressPopup,
             rootWidthPx = rootWidthPx,
         )
+        }
     }
 }
 
@@ -651,6 +749,7 @@ private fun KeyButton(
     imeAction: ImeActionType,
     isNumberRow: Boolean,
     heightScale: Float,
+    metrics: ResponsiveKeyboardMetrics,
     keyPopupEnabled: Boolean,
     rootCoordinatesProvider: () -> LayoutCoordinates?,
     onShowPreview: (ActiveKeyPopup?) -> Unit,
@@ -735,7 +834,8 @@ private fun KeyButton(
         }
     }
 
-    val keyHeight = (if (isNumberRow) 40.dp else 48.dp) * heightScale.coerceIn(0.80f, 1.25f)
+    val keyHeight = ((if (isNumberRow) metrics.numberRowBaseHeight else metrics.keyBaseHeight) * heightScale.coerceIn(0.80f, 1.25f))
+        .coerceIn(32.dp, 64.dp)
     val cellWidthPx = with(density) { 40.dp.toPx() }
     val pressDepthPx = with(density) { 2.dp.toPx() }
 
@@ -907,10 +1007,10 @@ private fun KeyButton(
                         text = keySpec.hint,
                         color = colors.keyHintText,
                         fontFamily = InterFontFamily,
-                        fontSize = 9.sp,
+                        fontSize = metrics.hintFontSize,
                         modifier = Modifier
                             .align(Alignment.TopEnd)
-                            .padding(top = 3.dp, end = 4.dp),
+                            .padding(top = 2.dp, end = 4.dp),
                     )
                 }
                 Text(
@@ -918,7 +1018,8 @@ private fun KeyButton(
                     color = colors.keyText,
                     fontFamily = PlusJakartaSansFamily,
                     fontWeight = if (isNumberRow) FontWeight.Medium else FontWeight.Normal,
-                    fontSize = if (isNumberRow) 17.sp else 20.sp,
+                    fontSize = if (isNumberRow) metrics.numberFontSize else metrics.letterFontSize,
+                    maxLines = 1,
                 )
             }
             is KeySpec.ActionKey -> {

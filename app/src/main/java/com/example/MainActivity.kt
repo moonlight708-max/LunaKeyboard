@@ -41,6 +41,10 @@ class MainActivity : ComponentActivity() {
             val systemDark = isSystemInDarkTheme()
             val isDarkContent = isLunaThemeDark(preferences.themeMode, systemDark)
 
+            LaunchedEffect(preferences.animationTargetFps) {
+                DisplayRefreshHelper.enableHighRefreshRate(window, this@MainActivity, preferences.animationTargetFps)
+            }
+
             LaunchedEffect(preferences.autoFullscreen, isDarkContent) {
                 DisplayRefreshHelper.applyImmersiveFullscreen(
                     window = window,
@@ -50,11 +54,11 @@ class MainActivity : ComponentActivity() {
             }
 
             val lifecycleOwner = LocalLifecycleOwner.current
-            DisposableEffect(lifecycleOwner, preferences.autoFullscreen, isDarkContent) {
+            DisposableEffect(lifecycleOwner, preferences.autoFullscreen, preferences.animationTargetFps, isDarkContent) {
                 val observer = LifecycleEventObserver { _, event ->
                     if (event == Lifecycle.Event.ON_RESUME) {
                         viewModel.refreshImeStatus()
-                        DisplayRefreshHelper.enableHighRefreshRate(window, this@MainActivity)
+                        DisplayRefreshHelper.enableHighRefreshRate(window, this@MainActivity, preferences.animationTargetFps)
                         DisplayRefreshHelper.applyImmersiveFullscreen(
                             window = window,
                             enabled = preferences.autoFullscreen,
@@ -91,6 +95,11 @@ class MainActivity : ComponentActivity() {
                     onInspectWord = viewModel::inspectEnglishWord,
                     onTestHaptic = viewModel::testHapticTap,
                     onThemeModeChange = viewModel::setThemeMode,
+                    onAnimationTargetFpsChange = viewModel::setAnimationTargetFps,
+                    onPickCustomBackgroundUri = { uri -> viewModel.setCustomBackgroundFromUri(uri) },
+                    onClearCustomBackground = viewModel::clearCustomBackground,
+                    onCustomBackgroundDimChange = viewModel::setCustomBackgroundDim,
+                    onCustomKeyAlphaChange = viewModel::setCustomKeyAlpha,
                     onKeyboardHeightScaleChange = viewModel::setKeyboardHeightScale,
                     onOneHandedModeChange = viewModel::setOneHandedMode,
                     onShowNumberRowChange = viewModel::setShowNumberRow,
@@ -117,7 +126,7 @@ class MainActivity : ComponentActivity() {
             val prefs = viewModel.preferences.value
             val nightMask = resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
             val isDarkContent = isLunaThemeDark(prefs.themeMode, nightMask == android.content.res.Configuration.UI_MODE_NIGHT_YES)
-            DisplayRefreshHelper.enableHighRefreshRate(window, this)
+            DisplayRefreshHelper.enableHighRefreshRate(window, this, prefs.animationTargetFps)
             DisplayRefreshHelper.applyImmersiveFullscreen(
                 window = window,
                 enabled = prefs.autoFullscreen,

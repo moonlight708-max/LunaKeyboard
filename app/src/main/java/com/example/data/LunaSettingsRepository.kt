@@ -24,6 +24,11 @@ class LunaSettingsRepository(private val context: Context) {
 
     private object Keys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        val ANIMATION_TARGET_FPS = intPreferencesKey("animation_target_fps")
+        val CUSTOM_BG_PATH = stringPreferencesKey("custom_bg_path")
+        val CUSTOM_BG_TYPE = stringPreferencesKey("custom_bg_type")
+        val CUSTOM_BG_DIM = floatPreferencesKey("custom_bg_dim")
+        val CUSTOM_KEY_ALPHA = floatPreferencesKey("custom_key_alpha")
         val SHOW_NUMBER_ROW = booleanPreferencesKey("show_number_row")
         val HAPTIC_ENABLED = booleanPreferencesKey("haptic_enabled")
         val HAPTIC_STRENGTH_MS = intPreferencesKey("haptic_strength_ms")
@@ -46,8 +51,17 @@ class LunaSettingsRepository(private val context: Context) {
         val oneHandedName = prefs[Keys.ONE_HANDED_MODE] ?: OneHandedMode.OFF.name
         val oneHandedMode = runCatching { OneHandedMode.valueOf(oneHandedName) }
             .getOrDefault(OneHandedMode.OFF)
+        val bgTypeName = prefs[Keys.CUSTOM_BG_TYPE] ?: CustomBackgroundType.NONE.name
+        val bgType = runCatching { CustomBackgroundType.valueOf(bgTypeName) }
+            .getOrDefault(CustomBackgroundType.NONE)
+        val targetFps = if ((prefs[Keys.ANIMATION_TARGET_FPS] ?: 90) >= 90) 90 else 60
         KeyboardPreferences(
             themeMode = themeMode,
+            animationTargetFps = targetFps,
+            customBackgroundPath = prefs[Keys.CUSTOM_BG_PATH].orEmpty(),
+            customBackgroundType = bgType,
+            customBackgroundDim = (prefs[Keys.CUSTOM_BG_DIM] ?: 0.42f).coerceIn(0.10f, 0.85f),
+            customKeyAlpha = (prefs[Keys.CUSTOM_KEY_ALPHA] ?: 0.78f).coerceIn(0.35f, 0.95f),
             showNumberRow = prefs[Keys.SHOW_NUMBER_ROW] ?: true,
             hapticEnabled = prefs[Keys.HAPTIC_ENABLED] ?: true,
             hapticStrengthMs = (prefs[Keys.HAPTIC_STRENGTH_MS] ?: 18).coerceIn(8, 40),
@@ -66,6 +80,33 @@ class LunaSettingsRepository(private val context: Context) {
 
     suspend fun setThemeMode(mode: LunaThemeMode) {
         context.lunaDataStore.edit { it[Keys.THEME_MODE] = mode.name }
+    }
+
+    suspend fun setAnimationTargetFps(targetFps: Int) {
+        val normalized = if (targetFps >= 90) 90 else 60
+        context.lunaDataStore.edit { it[Keys.ANIMATION_TARGET_FPS] = normalized }
+    }
+
+    suspend fun setCustomBackground(filePath: String, type: CustomBackgroundType) {
+        context.lunaDataStore.edit {
+            it[Keys.CUSTOM_BG_PATH] = filePath
+            it[Keys.CUSTOM_BG_TYPE] = type.name
+        }
+    }
+
+    suspend fun clearCustomBackground() {
+        context.lunaDataStore.edit {
+            it[Keys.CUSTOM_BG_PATH] = ""
+            it[Keys.CUSTOM_BG_TYPE] = CustomBackgroundType.NONE.name
+        }
+    }
+
+    suspend fun setCustomBackgroundDim(dim: Float) {
+        context.lunaDataStore.edit { it[Keys.CUSTOM_BG_DIM] = dim.coerceIn(0.10f, 0.85f) }
+    }
+
+    suspend fun setCustomKeyAlpha(alpha: Float) {
+        context.lunaDataStore.edit { it[Keys.CUSTOM_KEY_ALPHA] = alpha.coerceIn(0.35f, 0.95f) }
     }
 
     suspend fun setShowNumberRow(enabled: Boolean) {

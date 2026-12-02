@@ -1,6 +1,10 @@
 package com.example.ui.companion
 
+import android.net.Uri
 import android.text.InputType
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -142,6 +146,11 @@ fun StudioTab(
     preferences: KeyboardPreferences,
     dictionary: EnglishDictionary,
     onThemeModeChange: (LunaThemeMode) -> Unit,
+    onAnimationTargetFpsChange: (Int) -> Unit = {},
+    onPickCustomBackgroundUri: (Uri) -> Unit = {},
+    onClearCustomBackground: () -> Unit = {},
+    onCustomBackgroundDimChange: (Float) -> Unit = {},
+    onCustomKeyAlphaChange: (Float) -> Unit = {},
     onKeyboardHeightScaleChange: (Float) -> Unit = {},
     onOneHandedModeChange: (OneHandedMode) -> Unit = {},
     onShowNumberRowChange: (Boolean) -> Unit,
@@ -154,6 +163,15 @@ fun StudioTab(
     val colorScheme = MaterialTheme.colorScheme
     var previewText by remember { mutableStateOf("Luna Keyboard ") }
     var showClearPreviewConfirm by remember { mutableStateOf(false) }
+
+    val mediaPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+        onResult = { uri ->
+            if (uri != null) {
+                onPickCustomBackgroundUri(uri)
+            }
+        },
+    )
 
     val previewConnection = remember {
         StudioPreviewConnection { previewText = it }
@@ -292,10 +310,26 @@ fun StudioTab(
             }
         }
 
-        // Visual Theme Swatches
+        // Visual Theme Swatches, 90fps Control & Custom Photo/Video Background
         StudioAppearanceCard(
             selectedTheme = preferences.themeMode,
-            onThemeModeChange = onThemeModeChange,
+            targetFps = preferences.animationTargetFps,
+            customBackgroundType = preferences.customBackgroundType,
+            customBackgroundDim = preferences.customBackgroundDim,
+            customKeyAlpha = preferences.customKeyAlpha,
+            onThemeModeChange = { mode ->
+                onClearCustomBackground()
+                onThemeModeChange(mode)
+            },
+            onTargetFpsChange = onAnimationTargetFpsChange,
+            onPickCustomBackground = {
+                mediaPickerLauncher.launch(
+                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
+                )
+            },
+            onClearCustomBackground = onClearCustomBackground,
+            onCustomBackgroundDimChange = onCustomBackgroundDimChange,
+            onCustomKeyAlphaChange = onCustomKeyAlphaChange,
         )
 
         // Layout & Tactile Feedback Controls

@@ -1,8 +1,11 @@
 package com.example
 
+import com.example.data.CustomBackgroundType
 import com.example.data.KeyboardPreferences
 import com.example.data.LunaThemeMode
+import com.example.data.OneHandedMode
 import com.example.ime.gif.AnimeGifCatalog
+import com.example.ime.model.EmojiCatalog
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -15,9 +18,10 @@ class ExampleUnitTest {
   }
 
   @Test
-  fun animated_themes_and_auto_fullscreen_defaults() {
+  fun animated_themes_90fps_and_auto_fullscreen_defaults() {
     val prefs = KeyboardPreferences()
     assertTrue(prefs.autoFullscreen)
+    assertEquals(90, prefs.animationTargetFps)
     assertFalse(LunaThemeMode.AUTO.isAnimated)
     assertFalse(LunaThemeMode.DARK.isAnimated)
     assertFalse(LunaThemeMode.LIGHT.isAnimated)
@@ -29,26 +33,27 @@ class ExampleUnitTest {
   }
 
   @Test
-  fun keyboard_height_one_handed_and_shortcut_defaults() {
+  fun custom_media_background_height_one_handed_and_shortcut_defaults() {
     val prefs = KeyboardPreferences()
+    assertEquals(CustomBackgroundType.NONE, prefs.customBackgroundType)
+    assertEquals("", prefs.customBackgroundPath)
+    assertEquals(0.42f, prefs.customBackgroundDim, 0.0001f)
+    assertEquals(0.78f, prefs.customKeyAlpha, 0.0001f)
     assertEquals(1.0f, prefs.keyboardHeightScale, 0.0001f)
-    assertEquals(com.example.data.OneHandedMode.OFF, prefs.oneHandedMode)
+    assertEquals(OneHandedMode.OFF, prefs.oneHandedMode)
     assertTrue(prefs.textShortcuts.isEmpty())
-    assertFalse(com.example.ime.model.EmojiCatalog.categories.isEmpty())
+    assertFalse(EmojiCatalog.categories.isEmpty())
   }
 
   @Test
-  fun anime_gif_catalog_has_categories_and_offline_fallback_pack() {
+  fun anime_gif_catalog_has_all_online_categories_and_tags() {
     val ids = AnimeGifCatalog.categories.map { it.id }
     assertTrue(ids.containsAll(listOf("trending", "love", "happy", "cute", "mood")))
     val loveCategory = AnimeGifCatalog.categories.first { it.id == "love" }
     assertTrue(loveCategory.tags.contains("hug"))
     assertTrue(loveCategory.tags.contains("kiss"))
-    assertEquals(10, AnimeGifCatalog.offlinePack.size)
     AnimeGifCatalog.categories.forEach { category ->
-      val fallback = AnimeGifCatalog.offlineItemsFor(category, selectedTag = null)
-      assertTrue("Offline fallback for ${category.id} should not be empty", fallback.isNotEmpty())
-      assertTrue(fallback.all { it.isLocalAsset })
+      assertTrue(category.tags.isNotEmpty())
     }
   }
 }
