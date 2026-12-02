@@ -102,7 +102,10 @@ object ProfileAuthHelper {
         val clientId = try {
             context.getString(R.string.default_web_client_id)
         } catch (_: Exception) {
-            onError("Thiếu cấu hình đăng nhập Google (default_web_client_id).")
+            ""
+        }
+        if (clientId.isBlank()) {
+            onError("Thiếu cấu hình đăng nhập Google (google-services.json).")
             return
         }
 
