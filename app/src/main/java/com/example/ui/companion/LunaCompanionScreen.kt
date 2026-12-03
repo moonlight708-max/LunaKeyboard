@@ -10,6 +10,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -46,6 +47,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -57,6 +59,7 @@ import com.example.data.LunaThemeMode
 import com.example.data.OneHandedMode
 import com.example.dictionary.EnglishDictionary
 import com.example.dictionary.SuggestionResult
+import com.example.ui.theme.ChristmasSnowOverlay
 
 @Composable
 fun LunaCompanionScreen(
@@ -105,13 +108,25 @@ fun LunaCompanionScreen(
     onApplyBundledWallpaper: (BundledVideoWallpaper) -> Unit = {},
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val isChristmas = preferences.themeMode == LunaThemeMode.CHRISTMAS
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colorScheme.background),
+    ) {
         val useRail = maxWidth >= 600.dp
+
+        if (isChristmas) {
+            ChristmasSnowOverlay(
+                targetFps = preferences.animationTargetFps,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
 
         Scaffold(
             modifier = Modifier.fillMaxSize(),
-            containerColor = colorScheme.background,
+            containerColor = if (isChristmas) Color.Transparent else colorScheme.background,
             contentWindowInsets = WindowInsets.safeDrawing,
             bottomBar = {
                 if (!useRail) {

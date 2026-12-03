@@ -220,6 +220,7 @@ fun AnimatedThemeBackdrop(
             LunaThemeMode.GOLDEN_ECLIPSE -> drawGoldenEclipse(t)
             LunaThemeMode.CRIMSON_VELVET -> drawCrimsonVelvet(t, path1, path2)
             LunaThemeMode.EMERALD_MIST -> drawEmeraldMist(t, path1, path2)
+            LunaThemeMode.CHRISTMAS -> drawChristmasSnow(t, path1, path2)
             LunaThemeMode.LIGHT -> {
                 drawRect(color = LightLunaKeyboardColors.deckBackground)
             }

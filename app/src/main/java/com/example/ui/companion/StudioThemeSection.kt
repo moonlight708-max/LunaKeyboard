@@ -217,6 +217,18 @@ fun StudioAppearanceCard(
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                AnimatedThemeSwatchCard(
+                    label = "Christmas Snowfall ❄️",
+                    themeMode = LunaThemeMode.CHRISTMAS,
+                    targetFps = targetFps,
+                    keyColor = Color(0xCC132B21),
+                    accentColor = Color(0xFFEF4444),
+                    selected = !hasCustomBg && selectedTheme == LunaThemeMode.CHRISTMAS,
+                    sharedTimeState = sharedSwatchTime,
+                    onClick = { onThemeModeChange(LunaThemeMode.CHRISTMAS) },
+                    testTag = "theme_christmas",
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),

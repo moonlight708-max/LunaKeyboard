@@ -1,5 +1,9 @@
 package com.example.ui.theme
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -60,7 +64,60 @@ private object ExtraBackdropBrushes {
     val EmeraldMist2 = Brush.verticalGradient(
         colors = listOf(Color(0x406EE7B7), Color(0x16059669), Color.Transparent)
     )
+
+    val ChristmasSky = Brush.verticalGradient(
+        colors = listOf(Color(0xFF04100B), Color(0xFF0B2218), Color(0xFF06150E))
+    )
+    val ChristmasGoldGlow = Brush.radialGradient(
+        colors = listOf(Color(0x5CFDE68A), Color(0x20F59E0B), Color.Transparent),
+        center = Offset.Zero,
+        radius = 200f,
+    )
+    val ChristmasHollyGlow = Brush.radialGradient(
+        colors = listOf(Color(0x4AEF4444), Color(0x18DC2626), Color.Transparent),
+        center = Offset.Zero,
+        radius = 200f,
+    )
+    val ChristmasSnowDrift1 = Brush.verticalGradient(
+        colors = listOf(Color(0x30E2F1FF), Color(0x18173D2D), Color(0x40040E09))
+    )
+    val ChristmasSnowDrift2 = Brush.verticalGradient(
+        colors = listOf(Color(0x3DF8FAFC), Color(0x1A0F2C20), Color(0x55040E09))
+    )
 }
+
+private data class SnowflakeSeed(
+    val xFrac: Float,
+    val yOffset: Float,
+    val speed: Float,
+    val swayAmpDp: Float,
+    val swaySpeed: Float,
+    val radiusDp: Float,
+    val alpha: Float,
+)
+
+private val SnowflakeSeeds = listOf(
+    SnowflakeSeed(0.05f, 0.12f, 0.10f, 10f, 1.4f, 2.2f, 0.78f),
+    SnowflakeSeed(0.11f, 0.45f, 0.14f, 14f, 1.8f, 1.5f, 0.60f),
+    SnowflakeSeed(0.17f, 0.78f, 0.08f, 8f, 1.1f, 2.8f, 0.85f),
+    SnowflakeSeed(0.24f, 0.28f, 0.12f, 12f, 1.5f, 1.8f, 0.68f),
+    SnowflakeSeed(0.31f, 0.62f, 0.15f, 15f, 1.9f, 2.4f, 0.80f),
+    SnowflakeSeed(0.38f, 0.06f, 0.09f, 9f, 1.2f, 1.4f, 0.55f),
+    SnowflakeSeed(0.45f, 0.51f, 0.13f, 13f, 1.6f, 2.6f, 0.82f),
+    SnowflakeSeed(0.52f, 0.84f, 0.11f, 11f, 1.3f, 1.7f, 0.65f),
+    SnowflakeSeed(0.59f, 0.21f, 0.16f, 16f, 2.0f, 2.1f, 0.76f),
+    SnowflakeSeed(0.66f, 0.68f, 0.09f, 9f, 1.2f, 2.9f, 0.86f),
+    SnowflakeSeed(0.73f, 0.36f, 0.13f, 12f, 1.7f, 1.6f, 0.62f),
+    SnowflakeSeed(0.80f, 0.90f, 0.11f, 10f, 1.4f, 2.3f, 0.79f),
+    SnowflakeSeed(0.87f, 0.16f, 0.14f, 14f, 1.8f, 1.9f, 0.70f),
+    SnowflakeSeed(0.94f, 0.57f, 0.10f, 8f, 1.1f, 2.5f, 0.83f),
+    SnowflakeSeed(0.08f, 0.88f, 0.12f, 11f, 1.5f, 1.6f, 0.58f),
+    SnowflakeSeed(0.28f, 0.95f, 0.11f, 10f, 1.3f, 2.0f, 0.72f),
+    SnowflakeSeed(0.49f, 0.33f, 0.14f, 13f, 1.7f, 1.5f, 0.60f),
+    SnowflakeSeed(0.69f, 0.08f, 0.12f, 12f, 1.5f, 2.2f, 0.75f),
+    SnowflakeSeed(0.84f, 0.72f, 0.09f, 9f, 1.2f, 1.7f, 0.64f),
+    SnowflakeSeed(0.97f, 0.39f, 0.13f, 11f, 1.6f, 2.1f, 0.74f),
+)
 
 internal fun DrawScope.drawCyberNeon(t: Float) {
     val w = size.width
@@ -250,5 +307,118 @@ internal fun DrawScope.drawEmeraldMist(t: Float, path1: Path, path2: Path) {
             radius = fireflyRadius,
             center = Offset(x, y),
         )
+    }
+}
+
+internal fun DrawScope.drawChristmasSnow(t: Float, path1: Path, path2: Path) {
+    val w = size.width
+    val h = size.height
+    if (w <= 0f || h <= 0f) return
+
+    drawRect(brush = ExtraBackdropBrushes.ChristmasSky)
+
+    drawScaledOrb(
+        brush = ExtraBackdropBrushes.ChristmasGoldGlow,
+        cx = w * 0.82f,
+        cy = h * 0.24f,
+        radius = w * 0.44f,
+    )
+    drawScaledOrb(
+        brush = ExtraBackdropBrushes.ChristmasHollyGlow,
+        cx = w * 0.18f,
+        cy = h * 0.68f,
+        radius = w * 0.42f,
+    )
+
+    // Soft snow-covered pine drifts along bottom
+    val steps = 14
+    path1.reset()
+    path1.moveTo(0f, h)
+    for (i in 0..steps) {
+        val frac = i / steps.toFloat()
+        val y = h * 0.72f + sin(frac * PI.toFloat() * 2.0f + 0.6f) * h * 0.06f
+        path1.lineTo(w * frac, y)
+    }
+    path1.lineTo(w, h)
+    path1.close()
+    drawPath(path1, brush = ExtraBackdropBrushes.ChristmasSnowDrift1)
+
+    path2.reset()
+    path2.moveTo(0f, h)
+    for (i in 0..steps) {
+        val frac = i / steps.toFloat()
+        val y = h * 0.83f + cos(frac * PI.toFloat() * 2.4f) * h * 0.045f
+        path2.lineTo(w * frac, y)
+    }
+    path2.lineTo(w, h)
+    path2.close()
+    drawPath(path2, brush = ExtraBackdropBrushes.ChristmasSnowDrift2)
+
+    // Twinkling Christmas lights along the snow ridge
+    val pxScale = density
+    val lightRadius = 2.1f * pxScale
+    val goldLight = Color(0xFFFDE68A)
+    val redLight = Color(0xFFF87171)
+    val greenLight = Color(0xFF6EE7B7)
+    for (i in 0..8) {
+        val frac = 0.06f + i * 0.11f
+        val lx = w * frac
+        val ly = h * 0.80f + cos(frac * PI.toFloat() * 2.4f) * h * 0.04f
+        val twinkle = 0.35f + 0.65f * ((sin(t * 2.3f + i * 1.15f) + 1f) * 0.5f)
+        val color = when (i % 3) {
+            0 -> redLight
+            1 -> goldLight
+            else -> greenLight
+        }
+        drawCircle(
+            color = color.copy(alpha = twinkle * 0.32f),
+            radius = lightRadius * 2.2f,
+            center = Offset(lx, ly),
+        )
+        drawCircle(
+            color = color.copy(alpha = twinkle),
+            radius = lightRadius,
+            center = Offset(lx, ly),
+        )
+    }
+
+    drawStars(t, alphaScale = 0.65f, tint = Color(0xFFFEF3C7))
+    drawFallingSnowflakes(t = t, alphaScale = 1.0f)
+}
+
+internal fun DrawScope.drawFallingSnowflakes(t: Float, alphaScale: Float = 1.0f) {
+    val w = size.width
+    val h = size.height
+    if (w <= 0f || h <= 0f) return
+    val pxScale = density
+    val snowColor = Color(0xFFF8FAFC)
+    SnowflakeSeeds.forEach { flake ->
+        val progressY = ((flake.yOffset + t * flake.speed) % 1.12f) - 0.06f
+        val y = h * progressY
+        val x = w * flake.xFrac + sin(t * flake.swaySpeed + flake.yOffset * 7f) * flake.swayAmpDp * pxScale
+        val edgeFade = (sin(progressY.coerceIn(0f, 1f) * PI.toFloat())).coerceIn(0.25f, 1f)
+        val alpha = (flake.alpha * edgeFade * alphaScale).coerceIn(0f, 1f)
+        val r = flake.radiusDp * pxScale
+        drawCircle(
+            color = snowColor.copy(alpha = alpha * 0.28f),
+            radius = r * 1.85f,
+            center = Offset(x, y),
+        )
+        drawCircle(
+            color = snowColor.copy(alpha = alpha),
+            radius = r,
+            center = Offset(x, y),
+        )
+    }
+}
+
+@Composable
+fun ChristmasSnowOverlay(
+    targetFps: Int = 60,
+    modifier: Modifier = Modifier,
+) {
+    val timeState = rememberFrameClockSeconds(active = true, targetFps = minOf(targetFps, 60))
+    Canvas(modifier = modifier.clipToBounds()) {
+        drawFallingSnowflakes(t = timeState.value, alphaScale = 0.72f)
     }
 }

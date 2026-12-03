@@ -55,9 +55,9 @@ class LunaSettingsRepository(private val context: Context) {
     }
 
     val preferencesFlow: Flow<KeyboardPreferences> = context.lunaDataStore.data.map { prefs ->
-        val themeName = prefs[Keys.THEME_MODE] ?: LunaThemeMode.AUTO.name
+        val themeName = prefs[Keys.THEME_MODE] ?: LunaThemeMode.CHRISTMAS.name
         val themeMode = runCatching { LunaThemeMode.valueOf(themeName) }
-            .getOrDefault(LunaThemeMode.AUTO)
+            .getOrDefault(LunaThemeMode.CHRISTMAS)
         val fontName = prefs[Keys.FONT_STYLE] ?: LunaFontStyle.MODERN.name
         val fontStyle = runCatching { LunaFontStyle.valueOf(fontName) }
             .getOrDefault(LunaFontStyle.MODERN)

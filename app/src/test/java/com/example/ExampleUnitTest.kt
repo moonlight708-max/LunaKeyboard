@@ -35,8 +35,10 @@ class ExampleUnitTest {
     assertTrue(LunaThemeMode.CYBER_NEON.isAnimated)
     assertTrue(LunaThemeMode.GOLDEN_ECLIPSE.isAnimated)
     assertTrue(LunaThemeMode.CRIMSON_VELVET.isAnimated)
+    assertEquals(LunaThemeMode.CHRISTMAS, prefs.themeMode)
+    assertTrue(LunaThemeMode.CHRISTMAS.isAnimated)
     assertTrue(LunaThemeMode.EMERALD_MIST.isAnimated)
-    assertEquals(11, LunaThemeMode.entries.size)
+    assertEquals(12, LunaThemeMode.entries.size)
   }
 
   @Test

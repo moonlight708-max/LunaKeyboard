@@ -48,7 +48,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -57,7 +56,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
-import com.example.ui.theme.GoddessHeroBackdrop
 
 @Composable
 fun SetupHomeTab(
@@ -74,9 +72,8 @@ fun SetupHomeTab(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        CelestialHeroBanner(
+        LunaHeaderCard(
             imeStatus = imeStatus,
-            animationTargetFps = animationTargetFps,
             onOpenStudio = onOpenStudio,
         )
 
@@ -95,9 +92,8 @@ fun SetupHomeTab(
 }
 
 @Composable
-private fun CelestialHeroBanner(
+private fun LunaHeaderCard(
     imeStatus: ImeActivationStatus,
-    animationTargetFps: Int,
     onOpenStudio: () -> Unit,
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -112,28 +108,17 @@ private fun CelestialHeroBanner(
         else -> Color(0xFFF59E0B)
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(26.dp))
-            .background(Color(0xFF0A0618))
-            .border(
-                width = 1.2.dp,
-                brush = Brush.linearGradient(
-                    colors = listOf(Color(0x77FDE68A), Color(0x66A78BFA), Color(0x55FDE68A))
-                ),
-                shape = RoundedCornerShape(26.dp),
-            ),
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
-        GoddessHeroBackdrop(
-            targetFps = animationTargetFps,
-            modifier = Modifier.matchParentSize(),
-        )
-
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(22.dp),
+                .border(1.dp, colorScheme.outline.copy(alpha = 0.45f), RoundedCornerShape(22.dp))
+                .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Row(
@@ -141,13 +126,13 @@ private fun CelestialHeroBanner(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Image(
-                    painter = painterResource(id = R.drawable.luna_keyboard_icon_1796102144532),
+                    painter = painterResource(id = R.drawable.luna_christmas_icon_1796288240708),
                     contentDescription = stringResource(R.string.cd_app_icon),
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
-                        .size(68.dp)
+                        .size(66.dp)
                         .clip(RoundedCornerShape(18.dp))
-                        .border(1.5.dp, Color(0x66A5B4FC), RoundedCornerShape(18.dp)),
+                        .border(1.5.dp, colorScheme.outline.copy(alpha = 0.6f), RoundedCornerShape(18.dp)),
                 )
 
                 Column(
@@ -157,20 +142,20 @@ private fun CelestialHeroBanner(
                     Text(
                         text = stringResource(R.string.app_name),
                         style = MaterialTheme.typography.headlineSmall,
-                        color = Color(0xFFF3F6FF),
+                        color = colorScheme.onSurface,
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
                         text = stringResource(R.string.app_subtitle),
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFFAAB8DE),
+                        color = colorScheme.onSurfaceVariant,
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Row(
                         modifier = Modifier
                             .clip(CircleShape)
-                            .background(Color(0x330B0F1A))
-                            .border(1.dp, Color(0x33FFFFFF), CircleShape)
+                            .background(colorScheme.surfaceVariant)
+                            .border(1.dp, colorScheme.outline.copy(alpha = 0.45f), CircleShape)
                             .padding(horizontal = 10.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -184,7 +169,7 @@ private fun CelestialHeroBanner(
                         Text(
                             text = statusText,
                             style = MaterialTheme.typography.labelMedium,
-                            color = Color(0xFFEAF0FF),
+                            color = colorScheme.onSurface,
                         )
                     }
                 }
@@ -199,8 +184,8 @@ private fun CelestialHeroBanner(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(12.dp))
-                        .background(Color(0x336C8DFF))
-                        .border(1.dp, Color(0x668AA8FF), RoundedCornerShape(12.dp))
+                        .background(colorScheme.primaryContainer)
+                        .border(1.dp, colorScheme.primary.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
                         .clickable(onClick = onOpenStudio)
                         .padding(horizontal = 12.dp, vertical = 8.dp)
                         .testTag("hero_studio_shortcut"),
@@ -213,13 +198,13 @@ private fun CelestialHeroBanner(
                         Icon(
                             imageVector = Icons.Filled.Palette,
                             contentDescription = null,
-                            tint = Color(0xFFD6E2FF),
+                            tint = colorScheme.onPrimaryContainer,
                             modifier = Modifier.size(14.dp),
                         )
                         Text(
                             text = "Studio",
                             style = MaterialTheme.typography.labelMedium,
-                            color = Color(0xFFF0F4FF),
+                            color = colorScheme.onPrimaryContainer,
                         )
                     }
                 }
@@ -230,17 +215,18 @@ private fun CelestialHeroBanner(
 
 @Composable
 private fun FeatureHighlightPill(text: String, modifier: Modifier = Modifier) {
+    val colorScheme = MaterialTheme.colorScheme
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(12.dp))
-            .background(Color(0x22FFFFFF))
+            .background(colorScheme.surfaceVariant)
             .padding(horizontal = 10.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = text,
             style = MaterialTheme.typography.labelMedium,
-            color = Color(0xFFD6E0FA),
+            color = colorScheme.onSurfaceVariant,
             maxLines = 1,
         )
     }

@@ -13,7 +13,8 @@ enum class LunaThemeMode {
     CYBER_NEON,
     GOLDEN_ECLIPSE,
     CRIMSON_VELVET,
-    EMERALD_MIST;
+    EMERALD_MIST,
+    CHRISTMAS;
 
     val isAnimated: Boolean
         get() = this != AUTO && this != DARK && this != LIGHT
@@ -48,7 +49,7 @@ enum class KeySoundProfile(val label: String) {
 
 @Immutable
 data class KeyboardPreferences(
-    val themeMode: LunaThemeMode = LunaThemeMode.AUTO,
+    val themeMode: LunaThemeMode = LunaThemeMode.CHRISTMAS,
     val fontStyle: LunaFontStyle = LunaFontStyle.MODERN,
     val animationTargetFps: Int = 90,
     val customBackgroundPath: String = "",

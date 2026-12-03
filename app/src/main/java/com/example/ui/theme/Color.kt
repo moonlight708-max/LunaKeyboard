@@ -110,6 +110,16 @@ val EmeraldSurface = Color(0xFF0B211A)
 val EmeraldSurfaceVariant = Color(0xFF133328)
 val EmeraldOutline = Color(0xFF215745)
 
+// Christmas Snowfall Theme Tokens
+val ChristmasPrimary = Color(0xFFEF4444)
+val ChristmasOnPrimary = Color(0xFFFFFFFF)
+val ChristmasPrimaryContainer = Color(0xFF5C151D)
+val ChristmasOnPrimaryContainer = Color(0xFFFFE4E6)
+val ChristmasBackground = Color(0xFF06130E)
+val ChristmasSurface = Color(0xFF0D2119)
+val ChristmasSurfaceVariant = Color(0xFF163327)
+val ChristmasOutline = Color(0xFF2B5944)
+
 @Immutable
 data class LunaKeyboardColors(
     val deckBackground: Color,
@@ -392,4 +402,31 @@ val EmeraldMistLunaKeyboardColors = LunaKeyboardColors(
     spacebarLabel = Color(0xFF6EE7B7),
     glowAccent = Color(0xFF34D399),
     keyBorderAccent = Color(0x4D34D399),
+)
+
+val ChristmasLunaKeyboardColors = LunaKeyboardColors(
+    deckBackground = Color.Transparent,
+    suggestionStripBackground = Color(0x6606140E),
+    keyBackground = Color(0xC2132B21),
+    keyPressedBackground = Color(0xEB224B39),
+    modifierKeyBackground = Color(0xC233131A),
+    modifierKeyPressedBackground = Color(0xEB521F2A),
+    accentKeyBackground = Color(0xFFDC2626),
+    accentKeyPressedBackground = Color(0xFFB91C1C),
+    keyText = Color(0xFFF8FAFC),
+    modifierKeyText = Color(0xFFFEE2E2),
+    accentKeyText = Color(0xFFFFFFFF),
+    keyHintText = Color(0xFFFDE68A),
+    keyShadow = Color(0xAA030B08),
+    popupBackground = Color(0xFF18382A),
+    popupBorder = Color(0xFFFDE68A),
+    popupText = Color(0xFFFFFFFF),
+    suggestionPillBackground = Color(0xBF11281F),
+    suggestionAutoCorrectBackground = Color(0xD94C1720),
+    suggestionText = Color(0xFFF8FAFC),
+    divider = Color(0x55FDE68A),
+    spacebarLabel = Color(0xFFFDE68A),
+    glowAccent = Color(0xFFFDE68A),
+    secondaryGlowAccent = Color(0xFFEF4444),
+    keyBorderAccent = Color(0x4DFFFFFF),
 )
