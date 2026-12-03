@@ -263,7 +263,7 @@ private object ColorTokens {
     val FrostSecondary = androidx.compose.ui.graphics.Color(0xFF93C5FD)
     val SunsetSecondary = androidx.compose.ui.graphics.Color(0xFFF472B6)
     val GalaxySecondary = androidx.compose.ui.graphics.Color(0xFF38BDF8)
-    val ChristmasEveSecondary = androidx.compose.ui.graphics.Color(0xFF7DD3FC)
+    val ChristmasEveSecondary = androidx.compose.ui.graphics.Color(0xFF7CE8FF)
 }
 
 val LocalLunaKeyboardColors = staticCompositionLocalOf { DarkLunaKeyboardColors }

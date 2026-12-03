@@ -407,7 +407,7 @@ fun StudioAppearanceCard(
                         modifier = Modifier.padding(top = 4.dp),
                     ) {
                         Text(
-                            text = "Unlocked Gift Themes",
+                            text = "Unlocked Exclusive • 120fps Holiday Edition",
                             style = MaterialTheme.typography.labelMedium,
                             color = colorScheme.primary,
                             fontWeight = FontWeight.Bold,
@@ -415,11 +415,11 @@ fun StudioAppearanceCard(
                         AnimatedThemeSwatchCard(
                             label = "Winter Christmas ❄️",
                             themeMode = LunaThemeMode.CHRISTMAS_EVE,
-                            targetFps = targetFps,
-                            keyColor = Color(0xCC0F2436),
-                            accentColor = Color(0xFFFDE68A),
+                            targetFps = 120,
+                            keyColor = Color(0xCC0E223D),
+                            accentColor = Color(0xFFFFD875),
                             selected = !hasCustomBg && selectedTheme == LunaThemeMode.CHRISTMAS_EVE,
-                            sharedTimeState = sharedSwatchTime,
+                            sharedTimeState = null,
                             onClick = { onThemeModeChange(LunaThemeMode.CHRISTMAS_EVE) },
                             testTag = "theme_christmas_eve",
                             modifier = Modifier.fillMaxWidth(),
@@ -960,7 +960,7 @@ private fun AnimatedThemeSwatchCard(
     keyColor: Color,
     accentColor: Color,
     selected: Boolean,
-    sharedTimeState: State<Float>,
+    sharedTimeState: State<Float>?,
     onClick: () -> Unit,
     testTag: String,
     modifier: Modifier = Modifier,

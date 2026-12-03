@@ -32,6 +32,7 @@ import com.example.ime.gif.AnimeGifRepository
 import com.example.ime.ui.LunaKeyboardView
 import com.example.ui.theme.DisplayRefreshHelper
 import com.example.ui.theme.LunaTheme
+import com.example.ui.theme.effectiveThemeTargetFps
 import com.example.ui.theme.isLunaThemeDark
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -125,10 +126,14 @@ class LunaInputMethodService : InputMethodService() {
 
         serviceScope.launch {
             settingsRepository.preferencesFlow.collect { prefs ->
-                val previousFps = preferencesFlow.value.animationTargetFps
+                val previousFps = effectiveThemeTargetFps(
+                    preferencesFlow.value.themeMode,
+                    preferencesFlow.value.animationTargetFps,
+                )
+                val nextFps = effectiveThemeTargetFps(prefs.themeMode, prefs.animationTargetFps)
                 preferencesFlow.value = prefs
                 controller.updatePreferences(prefs)
-                if (prefs.animationTargetFps != previousFps) {
+                if (nextFps != previousFps) {
                     configureImeWindow()
                 }
                 if (lastObservedClipboardText == null && prefs.clipboardHistory.isNotEmpty()) {
@@ -271,11 +276,12 @@ class LunaInputMethodService : InputMethodService() {
         val systemDark = nightMask == Configuration.UI_MODE_NIGHT_YES
         val prefs = preferencesFlow.value
         val isDark = isLunaThemeDark(prefs.themeMode, systemDark)
+        val effectiveFps = effectiveThemeTargetFps(prefs.themeMode, prefs.animationTargetFps)
         DisplayRefreshHelper.configureKeyboardWindow(
             window = window?.window,
             isDarkTheme = isDark,
             context = this,
-            targetFps = prefs.animationTargetFps,
+            targetFps = effectiveFps,
         )
     }
 

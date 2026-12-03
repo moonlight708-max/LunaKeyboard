@@ -17,6 +17,7 @@ import com.example.ime.KeyboardController
 import com.example.ime.gif.AnimeGifCatalog
 import com.example.ime.model.EmojiCatalog
 import com.example.ime.model.TextEditAction
+import com.example.ui.theme.effectiveThemeTargetFps
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -62,6 +63,11 @@ class ExampleUnitTest {
     assertEquals(4, KeyShapeStyle.entries.size)
     assertEquals(KeySoundProfile.SOFT_POP, prefs.keySoundProfile)
     assertEquals(8, KeySoundProfile.entries.size)
+
+    assertEquals(120, effectiveThemeTargetFps(LunaThemeMode.CHRISTMAS_EVE, 60))
+    assertEquals(120, effectiveThemeTargetFps(LunaThemeMode.CHRISTMAS_EVE, 90))
+    assertEquals(90, effectiveThemeTargetFps(LunaThemeMode.STARLIGHT_PRISM, 90))
+    assertEquals(60, effectiveThemeTargetFps(LunaThemeMode.AURORA, 60))
   }
 
   @Test

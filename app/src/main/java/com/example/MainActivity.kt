@@ -21,6 +21,7 @@ import com.example.ui.companion.LunaCompanionScreen
 import com.example.ui.companion.LunaCompanionViewModel
 import com.example.ui.theme.DisplayRefreshHelper
 import com.example.ui.theme.LunaTheme
+import com.example.ui.theme.effectiveThemeTargetFps
 import com.example.ui.theme.isLunaThemeDark
 
 class MainActivity : ComponentActivity() {
@@ -42,8 +43,13 @@ class MainActivity : ComponentActivity() {
             val systemDark = isSystemInDarkTheme()
             val isDarkContent = isLunaThemeDark(preferences.themeMode, systemDark)
 
-            LaunchedEffect(preferences.animationTargetFps) {
-                DisplayRefreshHelper.enableHighRefreshRate(window, this@MainActivity, preferences.animationTargetFps)
+            val effectiveTargetFps = effectiveThemeTargetFps(
+                themeMode = preferences.themeMode,
+                baseTargetFps = preferences.animationTargetFps,
+            )
+
+            LaunchedEffect(effectiveTargetFps) {
+                DisplayRefreshHelper.enableHighRefreshRate(window, this@MainActivity, effectiveTargetFps)
             }
 
             LaunchedEffect(preferences.autoFullscreen, isDarkContent) {
@@ -55,11 +61,11 @@ class MainActivity : ComponentActivity() {
             }
 
             val lifecycleOwner = LocalLifecycleOwner.current
-            DisposableEffect(lifecycleOwner, preferences.autoFullscreen, preferences.animationTargetFps, isDarkContent) {
+            DisposableEffect(lifecycleOwner, preferences.autoFullscreen, effectiveTargetFps, isDarkContent) {
                 val observer = LifecycleEventObserver { _, event ->
                     if (event == Lifecycle.Event.ON_RESUME) {
                         viewModel.refreshImeStatus()
-                        DisplayRefreshHelper.enableHighRefreshRate(window, this@MainActivity, preferences.animationTargetFps)
+                        DisplayRefreshHelper.enableHighRefreshRate(window, this@MainActivity, effectiveTargetFps)
                         DisplayRefreshHelper.applyImmersiveFullscreen(
                             window = window,
                             enabled = preferences.autoFullscreen,
@@ -150,7 +156,8 @@ class MainActivity : ComponentActivity() {
             val prefs = viewModel.preferences.value
             val nightMask = resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
             val isDarkContent = isLunaThemeDark(prefs.themeMode, nightMask == android.content.res.Configuration.UI_MODE_NIGHT_YES)
-            DisplayRefreshHelper.enableHighRefreshRate(window, this, prefs.animationTargetFps)
+            val effectiveTargetFps = effectiveThemeTargetFps(prefs.themeMode, prefs.animationTargetFps)
+            DisplayRefreshHelper.enableHighRefreshRate(window, this, effectiveTargetFps)
             DisplayRefreshHelper.applyImmersiveFullscreen(
                 window = window,
                 enabled = prefs.autoFullscreen,

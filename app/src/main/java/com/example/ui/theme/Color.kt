@@ -150,15 +150,15 @@ val GalaxySurface = Color(0xFF0D0B24)
 val GalaxySurfaceVariant = Color(0xFF17133B)
 val GalaxyOutline = Color(0xFF322A6B)
 
-// Winter Christmas Exclusive Theme Tokens
-val ChristmasEvePrimary = Color(0xFFFDE68A)
-val ChristmasEveOnPrimary = Color(0xFF2B1B02)
-val ChristmasEvePrimaryContainer = Color(0xFF471625)
-val ChristmasEveOnPrimaryContainer = Color(0xFFFFE4E6)
-val ChristmasEveBackground = Color(0xFF06101B)
-val ChristmasEveSurface = Color(0xFF0B1C2B)
-val ChristmasEveSurfaceVariant = Color(0xFF132A3E)
-val ChristmasEveOutline = Color(0xFF2B4B66)
+// Winter Christmas Exclusive Theme Tokens (Luxury Frost & Holly Velvet)
+val ChristmasEvePrimary = Color(0xFFFFD875)
+val ChristmasEveOnPrimary = Color(0xFF2B1600)
+val ChristmasEvePrimaryContainer = Color(0xFF6B1429)
+val ChristmasEveOnPrimaryContainer = Color(0xFFFFE4EC)
+val ChristmasEveBackground = Color(0xFF050C1A)
+val ChristmasEveSurface = Color(0xFF0B182C)
+val ChristmasEveSurfaceVariant = Color(0xFF132642)
+val ChristmasEveOutline = Color(0xFF33567D)
 
 @Immutable
 data class LunaKeyboardColors(
@@ -554,27 +554,27 @@ val MidnightGalaxyLunaKeyboardColors = LunaKeyboardColors(
 
 val ChristmasEveLunaKeyboardColors = LunaKeyboardColors(
     deckBackground = Color.Transparent,
-    suggestionStripBackground = Color(0x66061320),
-    keyBackground = Color(0xBF0F2436),
-    keyPressedBackground = Color(0xEB1D425E),
-    modifierKeyBackground = Color(0xBA0B1A29),
-    modifierKeyPressedBackground = Color(0xE016344D),
+    suggestionStripBackground = Color(0x6E071324),
+    keyBackground = Color(0xBA0E223D),
+    keyPressedBackground = Color(0xEB224773),
+    modifierKeyBackground = Color(0xBA09182D),
+    modifierKeyPressedBackground = Color(0xE61B385C),
     accentKeyBackground = Color(0xFFE11D48),
     accentKeyPressedBackground = Color(0xFFBE123C),
     keyText = Color(0xFFF8FAFC),
     modifierKeyText = Color(0xFFBAE6FD),
     accentKeyText = Color(0xFFFFFFFF),
-    keyHintText = Color(0xFFFDE68A),
-    keyShadow = Color(0xAA030910),
-    popupBackground = Color(0xFF143147),
-    popupBorder = Color(0xFFFDE68A),
+    keyHintText = Color(0xFFFFDE7D),
+    keyShadow = Color(0xB8020712),
+    popupBackground = Color(0xFF142D4E),
+    popupBorder = Color(0xFFFFD875),
     popupText = Color(0xFFFFFFFF),
-    suggestionPillBackground = Color(0xBF0E2030),
-    suggestionAutoCorrectBackground = Color(0xD9471625),
+    suggestionPillBackground = Color(0xBF0E2038),
+    suggestionAutoCorrectBackground = Color(0xE06B1429),
     suggestionText = Color(0xFFF8FAFC),
-    divider = Color(0x557DD3FC),
-    spacebarLabel = Color(0xFFFDE68A),
-    glowAccent = Color(0xFFFDE68A),
-    secondaryGlowAccent = Color(0xFF7DD3FC),
-    keyBorderAccent = Color(0x4DA5F3FC),
+    divider = Color(0x667CE8FF),
+    spacebarLabel = Color(0xFFFFDE7D),
+    glowAccent = Color(0xFFFFD875),
+    secondaryGlowAccent = Color(0xFF7CE8FF),
+    keyBorderAccent = Color(0x669CE8FF),
 )

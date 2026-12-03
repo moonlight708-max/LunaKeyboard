@@ -106,6 +106,7 @@ import com.example.data.CustomBackgroundType
 import com.example.data.KeyShapeStyle
 import com.example.data.KeyTapEffect
 import com.example.data.KeyboardPreferences
+import com.example.data.LunaThemeMode
 import com.example.data.OneHandedMode
 import com.example.dictionary.SuggestionItem
 import com.example.ime.KeyboardUiState
@@ -124,6 +125,7 @@ import com.example.ui.theme.LocalLunaKeyFontFamily
 import com.example.ui.theme.LocalLunaKeyboardColors
 import com.example.ui.theme.LocalLunaThemeMode
 import com.example.ui.theme.drawKeyTapVisualEffect
+import com.example.ui.theme.effectiveThemeTargetFps
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -297,7 +299,7 @@ fun LunaKeyboardView(
             } else {
                 AnimatedThemeBackdrop(
                     themeMode = themeMode,
-                    targetFps = preferences.animationTargetFps,
+                    targetFps = effectiveThemeTargetFps(themeMode, preferences.animationTargetFps),
                     modifier = Modifier.matchParentSize(),
                 )
             }
@@ -338,6 +340,24 @@ fun LunaKeyboardView(
                         Modifier.weight(0.84f)
                     },
                 ) {
+                if (themeMode == LunaThemeMode.CHRISTMAS_EVE && !hasCustomBg) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.5.dp)
+                            .background(
+                                androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                    colors = listOf(
+                                        Color(0x007CE8FF),
+                                        Color(0xCC7CE8FF),
+                                        Color(0xE6FFD875),
+                                        Color(0xCCFB7185),
+                                        Color(0x00FB7185),
+                                    )
+                                )
+                            ),
+                    )
+                }
                 SuggestionAndToolbarStrip(
                     uiState = uiState,
                     isIncognito = preferences.incognitoMode,

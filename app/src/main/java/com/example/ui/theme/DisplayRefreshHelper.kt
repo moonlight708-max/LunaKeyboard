@@ -14,7 +14,11 @@ object DisplayRefreshHelper {
 
     fun enableHighRefreshRate(window: Window?, context: Context, targetFps: Int = 90) {
         if (window == null) return
-        val desiredHz = if (targetFps >= 90) 90f else 60f
+        val desiredHz = when {
+            targetFps >= 120 -> 120f
+            targetFps >= 90 -> 90f
+            else -> 60f
+        }
         runCatching {
             val display: Display? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 runCatching { context.display }.getOrNull()
@@ -30,13 +34,22 @@ object DisplayRefreshHelper {
                     it.physicalWidth == currentMode.physicalWidth &&
                         it.physicalHeight == currentMode.physicalHeight
                 }
-                val preferredMode = if (desiredHz >= 90f) {
-                    sameResolutionModes
-                        .filter { it.refreshRate >= 89f }
-                        .minByOrNull { kotlin.math.abs(it.refreshRate - 90f) }
-                        ?: sameResolutionModes.maxByOrNull { it.refreshRate }
-                } else {
-                    sameResolutionModes.minByOrNull { kotlin.math.abs(it.refreshRate - 60f) }
+                val preferredMode = when {
+                    desiredHz >= 120f -> {
+                        sameResolutionModes
+                            .filter { it.refreshRate >= 118f }
+                            .minByOrNull { kotlin.math.abs(it.refreshRate - 120f) }
+                            ?: sameResolutionModes.maxByOrNull { it.refreshRate }
+                    }
+                    desiredHz >= 90f -> {
+                        sameResolutionModes
+                            .filter { it.refreshRate >= 89f }
+                            .minByOrNull { kotlin.math.abs(it.refreshRate - 90f) }
+                            ?: sameResolutionModes.maxByOrNull { it.refreshRate }
+                    }
+                    else -> {
+                        sameResolutionModes.minByOrNull { kotlin.math.abs(it.refreshRate - 60f) }
+                    }
                 }
 
                 if (preferredMode != null && kotlin.math.abs(preferredMode.refreshRate - currentMode.refreshRate) > 1f) {

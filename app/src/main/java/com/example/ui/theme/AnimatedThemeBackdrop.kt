@@ -167,11 +167,16 @@ val LocalBackdropAnimationsEnabled = staticCompositionLocalOf { true }
 private const val FRAME_INTERVAL_24FPS_NANOS = 41_000_000L
 private const val FRAME_INTERVAL_60FPS_NANOS = 15_500_000L
 private const val FRAME_INTERVAL_90FPS_NANOS = 10_600_000L
+private const val FRAME_INTERVAL_120FPS_NANOS = 8_000_000L
+
+fun effectiveThemeTargetFps(themeMode: LunaThemeMode, baseTargetFps: Int): Int =
+    if (themeMode == LunaThemeMode.CHRISTMAS_EVE) 120 else baseTargetFps
 
 @Composable
 fun rememberFrameClockSeconds(active: Boolean, targetFps: Int = 90): State<Float> {
     val enabled = active && LocalBackdropAnimationsEnabled.current
     val intervalNanos = when {
+        targetFps >= 120 -> FRAME_INTERVAL_120FPS_NANOS
         targetFps >= 90 -> FRAME_INTERVAL_90FPS_NANOS
         targetFps <= 30 -> FRAME_INTERVAL_24FPS_NANOS
         else -> FRAME_INTERVAL_60FPS_NANOS
@@ -202,8 +207,9 @@ fun AnimatedThemeBackdrop(
     targetFps: Int = 90,
     externalTimeState: State<Float>? = null,
 ) {
+    val resolvedFps = effectiveThemeTargetFps(themeMode, targetFps)
     val shouldAnimate = externalTimeState == null && (themeMode.isAnimated || ambientStatic)
-    val internalTimeState = rememberFrameClockSeconds(active = shouldAnimate, targetFps = targetFps)
+    val internalTimeState = rememberFrameClockSeconds(active = shouldAnimate, targetFps = resolvedFps)
     val timeState = externalTimeState ?: internalTimeState
     val path1 = remember { Path() }
     val path2 = remember { Path() }
@@ -684,16 +690,16 @@ fun DrawScope.drawRoundedKeyGlow(
 
 @Composable
 fun WinterSnowfallOverlay(
-    targetFps: Int = 90,
+    targetFps: Int = 120,
     modifier: Modifier = Modifier,
 ) {
-    val timeState = rememberFrameClockSeconds(active = true, targetFps = targetFps)
+    val timeState = rememberFrameClockSeconds(active = true, targetFps = targetFps.coerceAtLeast(120))
     Canvas(modifier = modifier.clipToBounds()) {
         drawWinterSnowfall(
             t = timeState.value,
-            count = 18,
-            crystalCount = 5,
-            alphaScale = 0.55f,
+            count = 24,
+            crystalCount = 8,
+            alphaScale = 0.68f,
         )
     }
 }
