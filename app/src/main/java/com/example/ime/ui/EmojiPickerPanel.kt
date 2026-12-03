@@ -1,10 +1,12 @@
 package com.example.ime.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,10 +22,13 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Backspace
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -45,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.ime.model.EmojiCatalog
+import com.example.ui.theme.LocalLunaHintFontFamily
 import com.example.ui.theme.LocalLunaKeyFontFamily
 import com.example.ui.theme.LocalLunaKeyboardColors
 import kotlinx.coroutines.delay
@@ -61,8 +67,10 @@ fun EmojiPickerPanel(
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalLunaKeyboardColors.current
+    val hintFont = LocalLunaHintFontFamily.current
     val scope = rememberCoroutineScope()
     var selectedTabIndex by remember { mutableIntStateOf(1) }
+    var activeFilterKeyword by remember { mutableStateOf("") }
 
     val categoriesList = EmojiCatalog.categories
 
@@ -70,12 +78,18 @@ fun EmojiPickerPanel(
         listOf("Recent" to "🕒") + categoriesList.map { it.label to it.icon }
     }
 
-    val activeEmojis = remember(selectedTabIndex, recentEmojis, categoriesList) {
-        if (selectedTabIndex == 0) {
+    val activeEmojis = remember(selectedTabIndex, activeFilterKeyword, recentEmojis, categoriesList) {
+        if (activeFilterKeyword.isNotEmpty()) {
+            EmojiCatalog.searchEmojis(activeFilterKeyword)
+        } else if (selectedTabIndex == 0) {
             recentEmojis
         } else {
             categoriesList.getOrNull(selectedTabIndex - 1)?.emojis.orEmpty()
         }
+    }
+
+    val quickKeywordTags = remember {
+        listOf("love", "laugh", "fire", "moon", "star", "party", "cool", "music", "coffee", "ok")
     }
 
     Column(
@@ -84,25 +98,96 @@ fun EmojiPickerPanel(
             .background(colors.deckBackground)
             .padding(top = 4.dp),
     ) {
+        // Quick Mood / Keyword Filter Chips (Emoji Search without stealing host focus!)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 8.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Search,
+                contentDescription = "Quick emoji filter",
+                tint = colors.keyHintText,
+                modifier = Modifier.size(14.dp),
+            )
+            if (activeFilterKeyword.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(colors.accentKeyBackground)
+                        .clickable {
+                            onTapFeedback()
+                            activeFilterKeyword = ""
+                        }
+                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                        .testTag("emoji_filter_clear"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    Text(
+                        text = "#$activeFilterKeyword",
+                        color = colors.accentKeyText,
+                        fontFamily = hintFont,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 11.sp,
+                    )
+                    Icon(
+                        imageVector = Icons.Filled.Close,
+                        contentDescription = "Clear filter",
+                        tint = colors.accentKeyText,
+                        modifier = Modifier.size(12.dp),
+                    )
+                }
+            }
+            quickKeywordTags.forEach { tag ->
+                val isSelected = activeFilterKeyword == tag
+                if (!isSelected) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(colors.modifierKeyBackground)
+                            .border(0.5.dp, colors.divider, RoundedCornerShape(8.dp))
+                            .clickable {
+                                onTapFeedback()
+                                activeFilterKeyword = tag
+                            }
+                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                            .testTag("emoji_tag_$tag"),
+                    ) {
+                        Text(
+                            text = tag,
+                            color = colors.modifierKeyText,
+                            fontFamily = hintFont,
+                            fontSize = 11.sp,
+                        )
+                    }
+                }
+            }
+        }
+
         // Category Tab Strip
         LazyRow(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 4.dp),
+                .padding(horizontal = 8.dp, vertical = 3.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             itemsIndexed(tabs) { index, (label, iconGlyph) ->
-                val isSelected = index == selectedTabIndex
+                val isSelected = activeFilterKeyword.isEmpty() && index == selectedTabIndex
                 Box(
                     modifier = Modifier
-                        .height(36.dp)
+                        .height(34.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .background(
                             if (isSelected) colors.accentKeyBackground else colors.modifierKeyBackground
                         )
                         .clickable {
                             onTapFeedback()
+                            activeFilterKeyword = ""
                             selectedTabIndex = index
                         }
                         .padding(horizontal = 12.dp)
@@ -119,7 +204,7 @@ fun EmojiPickerPanel(
                     } else {
                         Text(
                             text = iconGlyph,
-                            fontSize = 18.sp,
+                            fontSize = 17.sp,
                         )
                     }
                 }
@@ -131,7 +216,7 @@ fun EmojiPickerPanel(
             columns = GridCells.Adaptive(minSize = 46.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(184.dp * heightScale.coerceIn(0.80f, 1.25f))
+                .height(166.dp * heightScale.coerceIn(0.80f, 1.25f))
                 .padding(horizontal = 6.dp),
             contentPadding = PaddingValues(vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -151,7 +236,7 @@ fun EmojiPickerPanel(
             ) { emoji ->
                 Box(
                     modifier = Modifier
-                        .height(44.dp)
+                        .height(42.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .clickable {
                             onTapFeedback()
@@ -166,7 +251,7 @@ fun EmojiPickerPanel(
                         fontSize = when {
                             emoji.length >= 8 -> 12.sp
                             emoji.length > 3 -> 14.sp
-                            else -> 24.sp
+                            else -> 23.sp
                         },
                         maxLines = 1,
                     )

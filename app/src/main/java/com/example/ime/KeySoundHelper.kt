@@ -11,13 +11,18 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.exp
+import kotlin.math.sign
 import kotlin.math.sin
 
 class KeySoundHelper {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val sampleRate = 22050
-    private val pcmCache = mutableMapOf<Pair<KeySoundProfile, Boolean>, ShortArray>()
+    private val pcmCache = mutableMapOf<String, ShortArray>()
+    private var kalimbaNoteStep = 0
+
+    // Pentatonic frequencies for pleasant non-clashing Kalimba notes
+    private val kalimbaScaleHz = doubleArrayOf(523.25, 587.33, 659.25, 783.99, 880.00, 1046.50)
 
     fun playKeyTap(
         enabled: Boolean,
@@ -29,9 +34,17 @@ class KeySoundHelper {
         val safeVol = volume.coerceIn(0f, 1f)
         if (safeVol <= 0.01f) return
 
+        val noteIdx = if (profile == KeySoundProfile.KALIMBA && !isSpecialKey) {
+            val idx = kalimbaNoteStep % kalimbaScaleHz.size
+            kalimbaNoteStep = (kalimbaNoteStep + 1) % kalimbaScaleHz.size
+            idx
+        } else {
+            0
+        }
+
         scope.launch {
             runCatching {
-                val samples = getOrCreateSamples(profile, isSpecialKey)
+                val samples = getOrCreateSamples(profile, isSpecialKey, noteIdx)
                 val bufferBytes = samples.size * 2
                 val track = AudioTrack.Builder()
                     .setAudioAttributes(
@@ -76,22 +89,34 @@ class KeySoundHelper {
         }
     }
 
-    private fun getOrCreateSamples(profile: KeySoundProfile, isSpecialKey: Boolean): ShortArray {
-        val key = profile to isSpecialKey
+    private fun getOrCreateSamples(
+        profile: KeySoundProfile,
+        isSpecialKey: Boolean,
+        noteIdx: Int,
+    ): ShortArray {
+        val key = "${profile.name}_${isSpecialKey}_$noteIdx"
         synchronized(pcmCache) {
             pcmCache[key]?.let { return it }
-            val generated = synthesizeTone(profile, isSpecialKey)
+            val generated = synthesizeTone(profile, isSpecialKey, noteIdx)
             pcmCache[key] = generated
             return generated
         }
     }
 
-    private fun synthesizeTone(profile: KeySoundProfile, isSpecialKey: Boolean): ShortArray {
+    private fun synthesizeTone(
+        profile: KeySoundProfile,
+        isSpecialKey: Boolean,
+        noteIdx: Int,
+    ): ShortArray {
         val durationMs = when (profile) {
             KeySoundProfile.SOFT_POP -> 18
             KeySoundProfile.MECHANICAL -> 22
             KeySoundProfile.CRYSTAL -> 28
             KeySoundProfile.WATERDROP -> 30
+            KeySoundProfile.TYPEWRITER -> if (isSpecialKey) 44 else 24
+            KeySoundProfile.BUBBLE_POP -> 26
+            KeySoundProfile.KALIMBA -> 48
+            KeySoundProfile.RETRO_8BIT -> 22
         }
         val count = (sampleRate * durationMs) / 1000
         val out = ShortArray(count)
@@ -101,6 +126,10 @@ class KeySoundHelper {
             KeySoundProfile.MECHANICAL -> if (isSpecialKey) 260.0 else 360.0
             KeySoundProfile.CRYSTAL -> if (isSpecialKey) 920.0 else 1240.0
             KeySoundProfile.WATERDROP -> if (isSpecialKey) 540.0 else 720.0
+            KeySoundProfile.TYPEWRITER -> if (isSpecialKey) 1320.0 else 480.0
+            KeySoundProfile.BUBBLE_POP -> if (isSpecialKey) 380.0 else 490.0
+            KeySoundProfile.KALIMBA -> if (isSpecialKey) 392.0 else kalimbaScaleHz[noteIdx % kalimbaScaleHz.size]
+            KeySoundProfile.RETRO_8BIT -> if (isSpecialKey) 520.0 else 840.0
         }
 
         for (i in 0 until count) {
@@ -126,6 +155,36 @@ class KeySoundHelper {
                     val env = exp(-progress * 6.0)
                     val sweepFreq = baseFreq * (1.0 + 0.85 * progress)
                     sin(2.0 * PI * sweepFreq * t) * env * 0.50
+                }
+                KeySoundProfile.TYPEWRITER -> {
+                    if (isSpecialKey) {
+                        // Crisp metallic carriage return ding
+                        val env = exp(-progress * 5.2)
+                        val ding = sin(2.0 * PI * baseFreq * t) + 0.35 * sin(2.0 * PI * (baseFreq * 2.02) * t)
+                        ding * env * 0.42
+                    } else {
+                        val env = exp(-progress * 14.0)
+                        val strike = sin(2.0 * PI * baseFreq * t) * 0.35
+                        val clack = sin(2.0 * PI * (baseFreq * 5.2) * t) * exp(-progress * 28.0) * 0.65
+                        (strike + clack) * env * 0.70
+                    }
+                }
+                KeySoundProfile.BUBBLE_POP -> {
+                    val env = exp(-progress * 7.5)
+                    val popFreq = baseFreq * (0.75 + 1.45 * progress)
+                    sin(2.0 * PI * popFreq * t) * env * 0.55
+                }
+                KeySoundProfile.KALIMBA -> {
+                    val env = exp(-progress * 5.0)
+                    val fundamental = sin(2.0 * PI * baseFreq * t)
+                    val warmHarmonic = 0.30 * sin(2.0 * PI * (baseFreq * 2.0) * t) * exp(-progress * 9.0)
+                    (fundamental + warmHarmonic) * env * 0.46
+                }
+                KeySoundProfile.RETRO_8BIT -> {
+                    val env = exp(-progress * 9.0)
+                    val freq = if (isSpecialKey) baseFreq * (1.0 - 0.3 * progress) else baseFreq
+                    val square = sign(sin(2.0 * PI * freq * t))
+                    square * env * 0.28
                 }
             }
             out[i] = (sample.coerceIn(-1.0, 1.0) * Short.MAX_VALUE).toInt().toShort()

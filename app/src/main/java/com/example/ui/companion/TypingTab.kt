@@ -19,24 +19,31 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Analytics
 import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.NightsStay
+import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.SpaceBar
 import androidx.compose.material.icons.filled.Spellcheck
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,10 +53,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.KeyboardPreferences
+import com.example.data.LunaSettingsRepository
 import com.example.dictionary.SuggestionResult
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -61,12 +71,15 @@ fun TypingTab(
     onAutoCorrectChange: (Boolean) -> Unit,
     onAutoCapChange: (Boolean) -> Unit,
     onDoubleSpacePeriodChange: (Boolean) -> Unit,
+    onAutoSpaceAfterPunctuationChange: (Boolean) -> Unit = {},
     onSwipeBackspaceDeletesWordChange: (Boolean) -> Unit = {},
     onIncognitoModeChange: (Boolean) -> Unit = {},
     onAddCustomWord: (String) -> Unit,
     onRemoveCustomWord: (String) -> Unit,
     onAddTextShortcut: (String, String) -> Unit = { _, _ -> },
     onRemoveTextShortcut: (String) -> Unit = {},
+    onImportBackupJson: (String, (Boolean) -> Unit) -> Unit = { _, _ -> },
+    onResetVisualDefaults: () -> Unit = {},
 ) {
     val colorScheme = MaterialTheme.colorScheme
     var inspectorQuery by remember { mutableStateOf("helo") }
@@ -141,6 +154,17 @@ fun TypingTab(
                     checked = preferences.doubleSpacePeriod,
                     onCheckedChange = onDoubleSpacePeriodChange,
                     testTag = "switch_double_space",
+                )
+
+                HorizontalDivider(color = colorScheme.outline.copy(alpha = 0.25f))
+
+                PreferenceToggleItem(
+                    icon = Icons.Filled.SpaceBar,
+                    title = "Auto-Space After Punctuation",
+                    subtitle = "Automatically add a trailing space after , ! ? ; :",
+                    checked = preferences.autoSpaceAfterPunctuation,
+                    onCheckedChange = onAutoSpaceAfterPunctuationChange,
+                    testTag = "switch_auto_space_punct",
                 )
 
                 HorizontalDivider(color = colorScheme.outline.copy(alpha = 0.25f))
@@ -554,6 +578,228 @@ fun TypingTab(
                 }
             }
         }
+
+        // Typing Insights & Settings Backup Card
+        TypingInsightsAndBackupCard(
+            preferences = preferences,
+            onImportBackupJson = onImportBackupJson,
+            onResetVisualDefaults = onResetVisualDefaults,
+        )
+    }
+}
+
+@Composable
+private fun TypingInsightsAndBackupCard(
+    preferences: KeyboardPreferences,
+    onImportBackupJson: (String, (Boolean) -> Unit) -> Unit,
+    onResetVisualDefaults: () -> Unit,
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    @Suppress("DEPRECATION")
+    val clipboard = LocalClipboardManager.current
+    var statusMessage by remember { mutableStateOf<String?>(null) }
+    var showRestoreDialog by remember { mutableStateOf(false) }
+    var restoreJsonInput by remember { mutableStateOf("") }
+    var showResetConfirm by remember { mutableStateOf(false) }
+
+    if (showRestoreDialog) {
+        AlertDialog(
+            onDismissRequest = { showRestoreDialog = false },
+            title = { Text("Restore Keyboard Backup") },
+            text = {
+                OutlinedTextField(
+                    value = restoreJsonInput,
+                    onValueChange = { restoreJsonInput = it },
+                    label = { Text("Paste Luna Backup JSON") },
+                    minLines = 3,
+                    maxLines = 5,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("backup_json_input"),
+                )
+            },
+            dismissButton = {
+                TextButton(onClick = { showRestoreDialog = false }) {
+                    Text("Cancel")
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onImportBackupJson(restoreJsonInput) { ok ->
+                            statusMessage = if (ok) {
+                                "Backup restored cleanly!"
+                            } else {
+                                "Invalid backup JSON format."
+                            }
+                        }
+                        showRestoreDialog = false
+                    },
+                    modifier = Modifier.testTag("confirm_restore_backup_button"),
+                ) {
+                    Text("Restore")
+                }
+            },
+        )
+    }
+
+    if (showResetConfirm) {
+        AlertDialog(
+            onDismissRequest = { showResetConfirm = false },
+            title = { Text("Reset Studio Visuals?") },
+            text = { Text("Restores default Starlight Prism theme, keycap geometry, and sound defaults.") },
+            dismissButton = {
+                TextButton(onClick = { showResetConfirm = false }) {
+                    Text("Cancel")
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showResetConfirm = false
+                        onResetVisualDefaults()
+                        statusMessage = "Visual defaults restored."
+                    },
+                ) {
+                    Text("Reset", color = colorScheme.error)
+                }
+            },
+        )
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(1.dp, colorScheme.outline.copy(alpha = 0.45f), RoundedCornerShape(22.dp))
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Analytics,
+                    contentDescription = null,
+                    tint = colorScheme.primary,
+                )
+                Column {
+                    Text(
+                        text = "Typing Insights & Backup",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colorScheme.onSurface,
+                    )
+                    Text(
+                        text = "Track your words and back up shortcuts, dictionary & themes",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                InsightMetricTile("${preferences.totalWordsTyped}", "Words Typed", Modifier.weight(1f))
+                InsightMetricTile("${preferences.textShortcuts.size}", "Shortcuts", Modifier.weight(1f))
+                InsightMetricTile("${preferences.customWords.size}", "Custom Words", Modifier.weight(1f))
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilledTonalButton(
+                    onClick = {
+                        val json = LunaSettingsRepository.encodeBackupJson(preferences)
+                        clipboard.setText(AnnotatedString(json))
+                        statusMessage = "Copied backup JSON to clipboard!"
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("backup_copy_button"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.ContentCopy,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(" Copy Backup", style = MaterialTheme.typography.labelLarge)
+                }
+
+                OutlinedButton(
+                    onClick = {
+                        restoreJsonInput = ""
+                        showRestoreDialog = true
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("backup_restore_button"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Restore,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(" Restore", style = MaterialTheme.typography.labelLarge)
+                }
+            }
+
+            TextButton(
+                onClick = { showResetConfirm = true },
+                modifier = Modifier
+                    .align(Alignment.End)
+                    .testTag("reset_defaults_button"),
+            ) {
+                Text("Reset Studio Visual Defaults", color = colorScheme.onSurfaceVariant)
+            }
+
+            if (statusMessage != null) {
+                Text(
+                    text = statusMessage.orEmpty(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colorScheme.primary,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun InsightMetricTile(
+    value: String,
+    label: String,
+    modifier: Modifier = Modifier,
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(colorScheme.surfaceVariant)
+            .padding(vertical = 10.dp, horizontal = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = colorScheme.primary,
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = colorScheme.onSurfaceVariant,
+        )
     }
 }
 

@@ -6,6 +6,10 @@ enum class LunaThemeMode {
     AUTO,
     DARK,
     LIGHT,
+    STARLIGHT_PRISM,
+    FROST_GLACIER,
+    SUNSET_VAPOR,
+    MIDNIGHT_GALAXY,
     AURORA,
     NEBULA,
     OCEAN,
@@ -13,8 +17,7 @@ enum class LunaThemeMode {
     CYBER_NEON,
     GOLDEN_ECLIPSE,
     CRIMSON_VELVET,
-    EMERALD_MIST,
-    CHRISTMAS;
+    EMERALD_MIST;
 
     val isAnimated: Boolean
         get() = this != AUTO && this != DARK && this != LIGHT
@@ -45,12 +48,33 @@ enum class KeySoundProfile(val label: String) {
     MECHANICAL("Mechanical"),
     CRYSTAL("Crystal"),
     WATERDROP("Waterdrop"),
+    TYPEWRITER("Typewriter"),
+    BUBBLE_POP("Bubble"),
+    KALIMBA("Kalimba"),
+    RETRO_8BIT("8-Bit Synth"),
+}
+
+enum class KeyTapEffect(val label: String, val subtitle: String) {
+    GLOW_PULSE("Glow Pulse", "Soft luminous bloom on tap"),
+    RIPPLE_RING("Ripple Ring", "Expanding energy shockwave ring"),
+    SPARK_BURST("Spark Burst", "Starlight sparks radiating outward"),
+    NEON_BORDER("Neon Rim", "Electric edge highlight sweep"),
+    SUBTLE_PRESS("Minimal", "Clean crisp key travel only"),
+}
+
+enum class KeyShapeStyle(val label: String, val cornerDp: Float) {
+    ROUNDED("Rounded", 8f),
+    PILL("Soft Pill", 14f),
+    SHARP("Crisp Block", 4f),
+    FLOATING_GLASS("Frosted Glass", 11f),
 }
 
 @Immutable
 data class KeyboardPreferences(
-    val themeMode: LunaThemeMode = LunaThemeMode.CHRISTMAS,
+    val themeMode: LunaThemeMode = LunaThemeMode.STARLIGHT_PRISM,
     val fontStyle: LunaFontStyle = LunaFontStyle.MODERN,
+    val keyTapEffect: KeyTapEffect = KeyTapEffect.GLOW_PULSE,
+    val keyShapeStyle: KeyShapeStyle = KeyShapeStyle.FLOATING_GLASS,
     val animationTargetFps: Int = 90,
     val customBackgroundPath: String = "",
     val customBackgroundType: CustomBackgroundType = CustomBackgroundType.NONE,
@@ -63,12 +87,16 @@ data class KeyboardPreferences(
     val keySoundVolume: Float = 0.55f,
     val keySoundProfile: KeySoundProfile = KeySoundProfile.SOFT_POP,
     val showNumberRow: Boolean = true,
+    val showKeyHints: Boolean = true,
+    val quickEmojiBarEnabled: Boolean = false,
+    val longPressDelayMs: Int = 340,
     val hapticEnabled: Boolean = true,
     val hapticStrengthMs: Int = 18,
     val keyPopupEnabled: Boolean = true,
     val autoCorrectEnabled: Boolean = true,
     val autoCapEnabled: Boolean = true,
     val doubleSpacePeriod: Boolean = true,
+    val autoSpaceAfterPunctuation: Boolean = false,
     val swipeBackspaceDeletesWord: Boolean = true,
     val incognitoMode: Boolean = false,
     val autoFullscreen: Boolean = true,
@@ -78,4 +106,7 @@ data class KeyboardPreferences(
     val customWords: Set<String> = emptySet(),
     val clipboardHistory: List<String> = emptyList(),
     val pinnedClipboardClips: Set<String> = emptySet(),
+    val redeemedGiftCodes: Set<String> = emptySet(),
+    val activeGiftBadge: String = "",
+    val totalWordsTyped: Int = 0,
 )

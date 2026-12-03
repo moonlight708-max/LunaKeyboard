@@ -25,7 +25,9 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.TextFields
+import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -42,6 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -56,16 +59,20 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.KeyboardPreferences
+import kotlin.math.roundToInt
 
 @Composable
 fun SetupHomeTab(
     imeStatus: ImeActivationStatus,
     sandboxText: String,
-    animationTargetFps: Int = 90,
+    preferences: KeyboardPreferences = KeyboardPreferences(),
+    giftFeedback: GiftFeedbackUi? = null,
     onOpenImeSettings: () -> Unit,
     onShowImePicker: () -> Unit,
     onSandboxTextChange: (String) -> Unit,
     onClearSandbox: () -> Unit,
+    onRedeemGiftCode: (String) -> Unit = {},
     onOpenStudio: () -> Unit,
 ) {
     Column(
@@ -74,6 +81,8 @@ fun SetupHomeTab(
     ) {
         LunaHeaderCard(
             imeStatus = imeStatus,
+            activeBadge = preferences.activeGiftBadge,
+            totalWordsTyped = preferences.totalWordsTyped,
             onOpenStudio = onOpenStudio,
         )
 
@@ -81,6 +90,13 @@ fun SetupHomeTab(
             imeStatus = imeStatus,
             onOpenImeSettings = onOpenImeSettings,
             onShowImePicker = onShowImePicker,
+        )
+
+        GiftCodeCard(
+            redeemedCodes = preferences.redeemedGiftCodes,
+            activeBadge = preferences.activeGiftBadge,
+            feedback = giftFeedback,
+            onRedeemCode = onRedeemGiftCode,
         )
 
         LiveSandboxCard(
@@ -94,6 +110,8 @@ fun SetupHomeTab(
 @Composable
 private fun LunaHeaderCard(
     imeStatus: ImeActivationStatus,
+    activeBadge: String,
+    totalWordsTyped: Int,
     onOpenStudio: () -> Unit,
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -126,25 +144,43 @@ private fun LunaHeaderCard(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Image(
-                    painter = painterResource(id = R.drawable.luna_christmas_icon_1796288240708),
+                    painter = painterResource(id = R.drawable.luna_v2_app_icon_1796290636815),
                     contentDescription = stringResource(R.string.cd_app_icon),
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
-                        .size(66.dp)
+                        .size(68.dp)
                         .clip(RoundedCornerShape(18.dp))
-                        .border(1.5.dp, colorScheme.outline.copy(alpha = 0.6f), RoundedCornerShape(18.dp)),
+                        .border(1.5.dp, colorScheme.primary.copy(alpha = 0.55f), RoundedCornerShape(18.dp)),
                 )
 
                 Column(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Text(
-                        text = stringResource(R.string.app_name),
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = colorScheme.onSurface,
-                        fontWeight = FontWeight.Bold,
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.app_name),
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = colorScheme.onSurface,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(colorScheme.primary.copy(alpha = 0.18f))
+                                .padding(horizontal = 8.dp, vertical = 2.dp),
+                        ) {
+                            Text(
+                                text = "v2.0",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = colorScheme.primary,
+                            )
+                        }
+                    }
                     Text(
                         text = stringResource(R.string.app_subtitle),
                         style = MaterialTheme.typography.bodySmall,
@@ -152,35 +188,64 @@ private fun LunaHeaderCard(
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Row(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(colorScheme.surfaceVariant)
-                            .border(1.dp, colorScheme.outline.copy(alpha = 0.45f), CircleShape)
-                            .padding(horizontal = 10.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(
+                        Row(
                             modifier = Modifier
-                                .size(8.dp)
                                 .clip(CircleShape)
-                                .background(statusDotColor),
-                        )
-                        Text(
-                            text = statusText,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = colorScheme.onSurface,
-                        )
+                                .background(colorScheme.surfaceVariant)
+                                .border(1.dp, colorScheme.outline.copy(alpha = 0.45f), CircleShape)
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(statusDotColor),
+                            )
+                            Text(
+                                text = statusText,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colorScheme.onSurface,
+                            )
+                        }
+
+                        if (activeBadge.isNotBlank()) {
+                            Row(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(colorScheme.primaryContainer)
+                                    .padding(horizontal = 9.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Verified,
+                                    contentDescription = null,
+                                    tint = colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(13.dp),
+                                )
+                                Text(
+                                    text = activeBadge,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colorScheme.onPrimaryContainer,
+                                )
+                            }
+                        }
                     }
                 }
             }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                FeatureHighlightPill("EN-US Smart Trie", Modifier.weight(1f))
-                FeatureHighlightPill("Numbers & Emoji", Modifier.weight(1f))
+                FeatureHighlightPill("$totalWordsTyped words", Modifier.weight(1f))
+                FeatureHighlightPill("5 Tap FX • 8 Sounds", Modifier.weight(1f))
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(12.dp))
@@ -399,7 +464,10 @@ private fun LiveSandboxCard(
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val wordCount = sandboxText.trim().split(Regex("\\s+")).count { it.isNotEmpty() }
+    val charCount = sandboxText.length
     var showClearConfirmDialog by remember { mutableStateOf(false) }
+    var sessionStartMs by remember { mutableLongStateOf(0L) }
+    var wpm by remember { mutableStateOf(0) }
 
     if (showClearConfirmDialog) {
         AlertDialog(
@@ -418,6 +486,8 @@ private fun LiveSandboxCard(
                 TextButton(
                     onClick = {
                         showClearConfirmDialog = false
+                        sessionStartMs = 0L
+                        wpm = 0
                         onClearSandbox()
                     },
                     modifier = Modifier.testTag("confirm_clear_sandbox_button"),
@@ -464,16 +534,38 @@ private fun LiveSandboxCard(
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
+                    Row(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(colorScheme.primaryContainer)
+                            .padding(horizontal = 9.dp, vertical = 4.dp)
+                            .testTag("sandbox_wpm_pill"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Speed,
+                            contentDescription = null,
+                            tint = colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(13.dp),
+                        )
+                        Text(
+                            text = "$wpm WPM",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = colorScheme.onPrimaryContainer,
+                        )
+                    }
                     Box(
                         modifier = Modifier
                             .clip(CircleShape)
                             .background(colorScheme.surfaceVariant)
-                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                            .padding(horizontal = 9.dp, vertical = 4.dp),
                     ) {
                         Text(
-                            text = "$wordCount words",
+                            text = "$wordCount w • $charCount ch",
                             style = MaterialTheme.typography.labelMedium,
                             color = colorScheme.onSurfaceVariant,
                         )
@@ -495,7 +587,19 @@ private fun LiveSandboxCard(
 
             OutlinedTextField(
                 value = sandboxText,
-                onValueChange = onSandboxTextChange,
+                onValueChange = { updated ->
+                    val now = System.currentTimeMillis()
+                    if (updated.isEmpty()) {
+                        sessionStartMs = 0L
+                        wpm = 0
+                    } else {
+                        if (sessionStartMs == 0L) sessionStartMs = now
+                        val elapsedMin = ((now - sessionStartMs).coerceAtLeast(1500L)) / 60_000f
+                        val estWords = updated.length / 5f
+                        wpm = (estWords / elapsedMin).roundToInt().coerceIn(0, 260)
+                    }
+                    onSandboxTextChange(updated)
+                },
                 placeholder = {
                     Text(
                         text = stringResource(R.string.sandbox_placeholder),

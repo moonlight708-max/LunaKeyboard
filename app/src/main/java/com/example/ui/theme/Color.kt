@@ -110,15 +110,45 @@ val EmeraldSurface = Color(0xFF0B211A)
 val EmeraldSurfaceVariant = Color(0xFF133328)
 val EmeraldOutline = Color(0xFF215745)
 
-// Christmas Snowfall Theme Tokens
-val ChristmasPrimary = Color(0xFFEF4444)
-val ChristmasOnPrimary = Color(0xFFFFFFFF)
-val ChristmasPrimaryContainer = Color(0xFF5C151D)
-val ChristmasOnPrimaryContainer = Color(0xFFFFE4E6)
-val ChristmasBackground = Color(0xFF06130E)
-val ChristmasSurface = Color(0xFF0D2119)
-val ChristmasSurfaceVariant = Color(0xFF163327)
-val ChristmasOutline = Color(0xFF2B5944)
+// Starlight Prism Theme Tokens (v2.0 Default)
+val StarlightPrimary = Color(0xFF7DD3FC)
+val StarlightOnPrimary = Color(0xFF041C2C)
+val StarlightPrimaryContainer = Color(0xFF172B54)
+val StarlightOnPrimaryContainer = Color(0xFFE0F2FE)
+val StarlightBackground = Color(0xFF060918)
+val StarlightSurface = Color(0xFF0E142B)
+val StarlightSurfaceVariant = Color(0xFF172042)
+val StarlightOutline = Color(0xFF2D3C70)
+
+// Frost Glacier Theme Tokens
+val FrostPrimary = Color(0xFF67E8F9)
+val FrostOnPrimary = Color(0xFF032028)
+val FrostPrimaryContainer = Color(0xFF0F3547)
+val FrostOnPrimaryContainer = Color(0xFFCFFAFE)
+val FrostBackground = Color(0xFF05111B)
+val FrostSurface = Color(0xFF0B1D2C)
+val FrostSurfaceVariant = Color(0xFF132C42)
+val FrostOutline = Color(0xFF275070)
+
+// Sunset Vapor Theme Tokens
+val SunsetPrimary = Color(0xFFFB923C)
+val SunsetOnPrimary = Color(0xFF2F1202)
+val SunsetPrimaryContainer = Color(0xFF4D1D2B)
+val SunsetOnPrimaryContainer = Color(0xFFFFEDD5)
+val SunsetBackground = Color(0xFF13081C)
+val SunsetSurface = Color(0xFF1E0E2B)
+val SunsetSurfaceVariant = Color(0xFF2E1540)
+val SunsetOutline = Color(0xFF5C285B)
+
+// Midnight Galaxy Theme Tokens
+val GalaxyPrimary = Color(0xFFA78BFA)
+val GalaxyOnPrimary = Color(0xFF1C0947)
+val GalaxyPrimaryContainer = Color(0xFF2B1A5C)
+val GalaxyOnPrimaryContainer = Color(0xFFEDE9FE)
+val GalaxyBackground = Color(0xFF050412)
+val GalaxySurface = Color(0xFF0D0B24)
+val GalaxySurfaceVariant = Color(0xFF17133B)
+val GalaxyOutline = Color(0xFF322A6B)
 
 @Immutable
 data class LunaKeyboardColors(
@@ -404,29 +434,110 @@ val EmeraldMistLunaKeyboardColors = LunaKeyboardColors(
     keyBorderAccent = Color(0x4D34D399),
 )
 
-val ChristmasLunaKeyboardColors = LunaKeyboardColors(
+val StarlightPrismLunaKeyboardColors = LunaKeyboardColors(
     deckBackground = Color.Transparent,
-    suggestionStripBackground = Color(0x6606140E),
-    keyBackground = Color(0xC2132B21),
-    keyPressedBackground = Color(0xEB224B39),
-    modifierKeyBackground = Color(0xC233131A),
-    modifierKeyPressedBackground = Color(0xEB521F2A),
-    accentKeyBackground = Color(0xFFDC2626),
-    accentKeyPressedBackground = Color(0xFFB91C1C),
-    keyText = Color(0xFFF8FAFC),
-    modifierKeyText = Color(0xFFFEE2E2),
-    accentKeyText = Color(0xFFFFFFFF),
-    keyHintText = Color(0xFFFDE68A),
-    keyShadow = Color(0xAA030B08),
-    popupBackground = Color(0xFF18382A),
-    popupBorder = Color(0xFFFDE68A),
+    suggestionStripBackground = Color(0x66080D22),
+    keyBackground = Color(0xBF141D3B),
+    keyPressedBackground = Color(0xEB26386E),
+    modifierKeyBackground = Color(0xBA0E152E),
+    modifierKeyPressedBackground = Color(0xE01C2954),
+    accentKeyBackground = Color(0xFF38BDF8),
+    accentKeyPressedBackground = Color(0xFF0284C7),
+    keyText = Color(0xFFF0F9FF),
+    modifierKeyText = Color(0xFFBAE6FD),
+    accentKeyText = Color(0xFF041C2C),
+    keyHintText = Color(0xFFA5B4FC),
+    keyShadow = Color(0xAA030510),
+    popupBackground = Color(0xFF1B274F),
+    popupBorder = Color(0xFF7DD3FC),
     popupText = Color(0xFFFFFFFF),
-    suggestionPillBackground = Color(0xBF11281F),
-    suggestionAutoCorrectBackground = Color(0xD94C1720),
-    suggestionText = Color(0xFFF8FAFC),
-    divider = Color(0x55FDE68A),
-    spacebarLabel = Color(0xFFFDE68A),
-    glowAccent = Color(0xFFFDE68A),
-    secondaryGlowAccent = Color(0xFFEF4444),
-    keyBorderAccent = Color(0x4DFFFFFF),
+    suggestionPillBackground = Color(0xBF121A36),
+    suggestionAutoCorrectBackground = Color(0xD91D3566),
+    suggestionText = Color(0xFFF0F9FF),
+    divider = Color(0x557DD3FC),
+    spacebarLabel = Color(0xFFBAE6FD),
+    glowAccent = Color(0xFF7DD3FC),
+    secondaryGlowAccent = Color(0xFFC084FC),
+    keyBorderAccent = Color(0x4DA5B4FC),
+)
+
+val FrostGlacierLunaKeyboardColors = LunaKeyboardColors(
+    deckBackground = Color.Transparent,
+    suggestionStripBackground = Color(0x66071724),
+    keyBackground = Color(0xBF10273B),
+    keyPressedBackground = Color(0xEB1D4769),
+    modifierKeyBackground = Color(0xBA0B1D2E),
+    modifierKeyPressedBackground = Color(0xE0163754),
+    accentKeyBackground = Color(0xFF22D3EE),
+    accentKeyPressedBackground = Color(0xFF06B6D4),
+    keyText = Color(0xFFECFEFF),
+    modifierKeyText = Color(0xFFA5F3FC),
+    accentKeyText = Color(0xFF032028),
+    keyHintText = Color(0xFF67E8F9),
+    keyShadow = Color(0xAA030B12),
+    popupBackground = Color(0xFF14354F),
+    popupBorder = Color(0xFF67E8F9),
+    popupText = Color(0xFFECFEFF),
+    suggestionPillBackground = Color(0xBF0E2336),
+    suggestionAutoCorrectBackground = Color(0xD915445E),
+    suggestionText = Color(0xFFECFEFF),
+    divider = Color(0x5567E8F9),
+    spacebarLabel = Color(0xFFA5F3FC),
+    glowAccent = Color(0xFF67E8F9),
+    secondaryGlowAccent = Color(0xFF93C5FD),
+    keyBorderAccent = Color(0x55A5F3FC),
+)
+
+val SunsetVaporLunaKeyboardColors = LunaKeyboardColors(
+    deckBackground = Color.Transparent,
+    suggestionStripBackground = Color(0x66190924),
+    keyBackground = Color(0xBF2B133D),
+    keyPressedBackground = Color(0xEB522166),
+    modifierKeyBackground = Color(0xBA210D30),
+    modifierKeyPressedBackground = Color(0xE0401754),
+    accentKeyBackground = Color(0xFFF97316),
+    accentKeyPressedBackground = Color(0xFFEA580C),
+    keyText = Color(0xFFFFF7ED),
+    modifierKeyText = Color(0xFFFDBA74),
+    accentKeyText = Color(0xFF2B0E00),
+    keyHintText = Color(0xFFF472B6),
+    keyShadow = Color(0xAA0D0414),
+    popupBackground = Color(0xFF3E1854),
+    popupBorder = Color(0xFFFB923C),
+    popupText = Color(0xFFFFF7ED),
+    suggestionPillBackground = Color(0xBF281038),
+    suggestionAutoCorrectBackground = Color(0xD9591D48),
+    suggestionText = Color(0xFFFFF7ED),
+    divider = Color(0x55FB923C),
+    spacebarLabel = Color(0xFFFDBA74),
+    glowAccent = Color(0xFFFB923C),
+    secondaryGlowAccent = Color(0xFFEC4899),
+    keyBorderAccent = Color(0x4DFB923C),
+)
+
+val MidnightGalaxyLunaKeyboardColors = LunaKeyboardColors(
+    deckBackground = Color.Transparent,
+    suggestionStripBackground = Color(0x6608061A),
+    keyBackground = Color(0xBF141036),
+    keyPressedBackground = Color(0xEB292069),
+    modifierKeyBackground = Color(0xBA0E0B29),
+    modifierKeyPressedBackground = Color(0xE0201954),
+    accentKeyBackground = Color(0xFF8B5CF6),
+    accentKeyPressedBackground = Color(0xFF7C3AED),
+    keyText = Color(0xFFF5F3FF),
+    modifierKeyText = Color(0xFFDDD6FE),
+    accentKeyText = Color(0xFFFFFFFF),
+    keyHintText = Color(0xFF38BDF8),
+    keyShadow = Color(0xAA03020D),
+    popupBackground = Color(0xFF1F194D),
+    popupBorder = Color(0xFFA78BFA),
+    popupText = Color(0xFFF5F3FF),
+    suggestionPillBackground = Color(0xBF120E30),
+    suggestionAutoCorrectBackground = Color(0xD92B2066),
+    suggestionText = Color(0xFFF5F3FF),
+    divider = Color(0x55A78BFA),
+    spacebarLabel = Color(0xFFC4B5FD),
+    glowAccent = Color(0xFFA78BFA),
+    secondaryGlowAccent = Color(0xFF38BDF8),
+    keyBorderAccent = Color(0x4DA78BFA),
 )

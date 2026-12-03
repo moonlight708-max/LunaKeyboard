@@ -1,10 +1,8 @@
 package com.example.ui.theme
 
-import androidx.compose.foundation.Canvas
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -12,6 +10,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.unit.dp
+import com.example.data.KeyTapEffect
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -65,59 +64,292 @@ private object ExtraBackdropBrushes {
         colors = listOf(Color(0x406EE7B7), Color(0x16059669), Color.Transparent)
     )
 
-    val ChristmasSky = Brush.verticalGradient(
-        colors = listOf(Color(0xFF04100B), Color(0xFF0B2218), Color(0xFF06150E))
+    // v2.0.0 New Animated Theme Brushes
+    val StarlightSky = Brush.verticalGradient(
+        colors = listOf(Color(0xFF050817), Color(0xFF0D1433), Color(0xFF080C21))
     )
-    val ChristmasGoldGlow = Brush.radialGradient(
-        colors = listOf(Color(0x5CFDE68A), Color(0x20F59E0B), Color.Transparent),
+    val StarlightCyanOrb = Brush.radialGradient(
+        colors = listOf(Color(0x6638BDF8), Color(0x227DD3FC), Color.Transparent),
         center = Offset.Zero,
         radius = 200f,
     )
-    val ChristmasHollyGlow = Brush.radialGradient(
-        colors = listOf(Color(0x4AEF4444), Color(0x18DC2626), Color.Transparent),
+    val StarlightVioletOrb = Brush.radialGradient(
+        colors = listOf(Color(0x5EC084FC), Color(0x20818CF8), Color.Transparent),
         center = Offset.Zero,
         radius = 200f,
     )
-    val ChristmasSnowDrift1 = Brush.verticalGradient(
-        colors = listOf(Color(0x30E2F1FF), Color(0x18173D2D), Color(0x40040E09))
+    val StarlightRibbon = Brush.verticalGradient(
+        colors = listOf(Color(0x487DD3FC), Color(0x28A78BFA), Color.Transparent)
     )
-    val ChristmasSnowDrift2 = Brush.verticalGradient(
-        colors = listOf(Color(0x3DF8FAFC), Color(0x1A0F2C20), Color(0x55040E09))
+
+    val FrostSky = Brush.verticalGradient(
+        colors = listOf(Color(0xFF040F1A), Color(0xFF0A2136), Color(0xFF051320))
+    )
+    val FrostIceOrb = Brush.radialGradient(
+        colors = listOf(Color(0x6267E8F9), Color(0x2222D3EE), Color.Transparent),
+        center = Offset.Zero,
+        radius = 200f,
+    )
+    val FrostSilk = Brush.verticalGradient(
+        colors = listOf(Color(0x4AA5F3FC), Color(0x1E38BDF8), Color.Transparent)
+    )
+
+    val SunsetSky = Brush.verticalGradient(
+        colors = listOf(Color(0xFF150821), Color(0xFF2B1038), Color(0xFF1A0921))
+    )
+    val SunsetSunOrb = Brush.radialGradient(
+        colors = listOf(Color(0x88FB923C), Color(0x3CF43F5E), Color.Transparent),
+        center = Offset.Zero,
+        radius = 200f,
+    )
+    val SunsetMagentaOrb = Brush.radialGradient(
+        colors = listOf(Color(0x52EC4899), Color(0x18A855F7), Color.Transparent),
+        center = Offset.Zero,
+        radius = 200f,
+    )
+
+    val GalaxySky = Brush.verticalGradient(
+        colors = listOf(Color(0xFF040312), Color(0xFF110C30), Color(0xFF060417))
+    )
+    val GalaxyCoreOrb = Brush.radialGradient(
+        colors = listOf(Color(0x70A78BFA), Color(0x3038BDF8), Color.Transparent),
+        center = Offset.Zero,
+        radius = 200f,
+    )
+    val GalaxyCyanOrb = Brush.radialGradient(
+        colors = listOf(Color(0x4D38BDF8), Color.Transparent),
+        center = Offset.Zero,
+        radius = 200f,
     )
 }
 
-private data class SnowflakeSeed(
-    val xFrac: Float,
-    val yOffset: Float,
-    val speed: Float,
-    val swayAmpDp: Float,
-    val swaySpeed: Float,
-    val radiusDp: Float,
-    val alpha: Float,
-)
+internal fun DrawScope.drawStarlightPrism(t: Float, path1: Path, path2: Path) {
+    val w = size.width
+    val h = size.height
+    if (w <= 0f || h <= 0f) return
 
-private val SnowflakeSeeds = listOf(
-    SnowflakeSeed(0.05f, 0.12f, 0.10f, 10f, 1.4f, 2.2f, 0.78f),
-    SnowflakeSeed(0.11f, 0.45f, 0.14f, 14f, 1.8f, 1.5f, 0.60f),
-    SnowflakeSeed(0.17f, 0.78f, 0.08f, 8f, 1.1f, 2.8f, 0.85f),
-    SnowflakeSeed(0.24f, 0.28f, 0.12f, 12f, 1.5f, 1.8f, 0.68f),
-    SnowflakeSeed(0.31f, 0.62f, 0.15f, 15f, 1.9f, 2.4f, 0.80f),
-    SnowflakeSeed(0.38f, 0.06f, 0.09f, 9f, 1.2f, 1.4f, 0.55f),
-    SnowflakeSeed(0.45f, 0.51f, 0.13f, 13f, 1.6f, 2.6f, 0.82f),
-    SnowflakeSeed(0.52f, 0.84f, 0.11f, 11f, 1.3f, 1.7f, 0.65f),
-    SnowflakeSeed(0.59f, 0.21f, 0.16f, 16f, 2.0f, 2.1f, 0.76f),
-    SnowflakeSeed(0.66f, 0.68f, 0.09f, 9f, 1.2f, 2.9f, 0.86f),
-    SnowflakeSeed(0.73f, 0.36f, 0.13f, 12f, 1.7f, 1.6f, 0.62f),
-    SnowflakeSeed(0.80f, 0.90f, 0.11f, 10f, 1.4f, 2.3f, 0.79f),
-    SnowflakeSeed(0.87f, 0.16f, 0.14f, 14f, 1.8f, 1.9f, 0.70f),
-    SnowflakeSeed(0.94f, 0.57f, 0.10f, 8f, 1.1f, 2.5f, 0.83f),
-    SnowflakeSeed(0.08f, 0.88f, 0.12f, 11f, 1.5f, 1.6f, 0.58f),
-    SnowflakeSeed(0.28f, 0.95f, 0.11f, 10f, 1.3f, 2.0f, 0.72f),
-    SnowflakeSeed(0.49f, 0.33f, 0.14f, 13f, 1.7f, 1.5f, 0.60f),
-    SnowflakeSeed(0.69f, 0.08f, 0.12f, 12f, 1.5f, 2.2f, 0.75f),
-    SnowflakeSeed(0.84f, 0.72f, 0.09f, 9f, 1.2f, 1.7f, 0.64f),
-    SnowflakeSeed(0.97f, 0.39f, 0.13f, 11f, 1.6f, 2.1f, 0.74f),
-)
+    drawRect(brush = ExtraBackdropBrushes.StarlightSky)
+
+    drawScaledOrb(
+        brush = ExtraBackdropBrushes.StarlightCyanOrb,
+        cx = w * (0.24f + 0.14f * cos(t * 0.45f)),
+        cy = h * (0.30f + 0.10f * sin(t * 0.55f)),
+        radius = w * 0.52f,
+    )
+    drawScaledOrb(
+        brush = ExtraBackdropBrushes.StarlightVioletOrb,
+        cx = w * (0.76f + 0.14f * sin(t * 0.40f)),
+        cy = h * (0.64f + 0.10f * cos(t * 0.50f)),
+        radius = w * 0.50f,
+    )
+
+    // Flowing prism glass ribbon
+    val steps = 16
+    path1.reset()
+    path1.moveTo(0f, h)
+    for (i in 0..steps) {
+        val frac = i / steps.toFloat()
+        val y = h * 0.48f +
+            sin(frac * PI.toFloat() * 2.1f + t * 0.85f) * h * 0.12f +
+            cos(frac * PI.toFloat() * 3.1f - t * 0.55f) * h * 0.05f
+        path1.lineTo(w * frac, y)
+    }
+    path1.lineTo(w, h)
+    path1.close()
+    drawPath(path = path1, brush = ExtraBackdropBrushes.StarlightRibbon)
+
+    // Crisp diagonal prism refractions
+    val rayOffset = ((t * 0.18f) % 1f)
+    val rayX = w * (-0.2f + rayOffset * 1.4f)
+    drawLine(
+        color = Color(0x187DD3FC),
+        start = Offset(rayX, 0f),
+        end = Offset(rayX - w * 0.25f, h),
+        strokeWidth = 28.dp.toPx(),
+    )
+    drawLine(
+        color = Color(0x14C084FC),
+        start = Offset(rayX + w * 0.18f, 0f),
+        end = Offset(rayX - w * 0.07f, h),
+        strokeWidth = 16.dp.toPx(),
+    )
+
+    // Luminous prism diamonds
+    path2.reset()
+    val px = density
+    for (i in 0..4) {
+        val seed = i / 5f
+        val cx = w * ((0.12f + i * 0.20f + 0.03f * sin(t * 0.7f + i)) % 1f)
+        val cy = h * ((0.20f + ((t * 0.05f + seed * 1.1f) % 0.75f)))
+        val r = (3.4f + (i % 2) * 1.4f) * px
+        val alpha = 0.35f + 0.45f * ((sin(t * 2.1f + i * 1.3f) + 1f) * 0.5f)
+        path2.reset()
+        path2.moveTo(cx, cy - r)
+        path2.lineTo(cx + r * 0.45f, cy)
+        path2.lineTo(cx, cy + r)
+        path2.lineTo(cx - r * 0.45f, cy)
+        path2.close()
+        drawPath(path2, color = Color(0xFFE0F2FE).copy(alpha = alpha))
+    }
+
+    drawStars(t, alphaScale = 0.85f, tint = Color(0xFFBAE6FD))
+}
+
+internal fun DrawScope.drawFrostGlacier(t: Float, path1: Path, path2: Path) {
+    val w = size.width
+    val h = size.height
+    if (w <= 0f || h <= 0f) return
+
+    drawRect(brush = ExtraBackdropBrushes.FrostSky)
+
+    drawScaledOrb(
+        brush = ExtraBackdropBrushes.FrostIceOrb,
+        cx = w * (0.72f + 0.10f * sin(t * 0.38f)),
+        cy = h * 0.28f,
+        radius = w * 0.50f,
+    )
+
+    val steps = 16
+    path1.reset()
+    path1.moveTo(0f, h)
+    for (i in 0..steps) {
+        val frac = i / steps.toFloat()
+        val y = h * 0.42f +
+            cos(frac * PI.toFloat() * 2.2f - t * 0.90f) * h * 0.10f +
+            sin(frac * PI.toFloat() * 3.4f + t * 0.5f) * h * 0.04f
+        path1.lineTo(w * frac, y)
+    }
+    path1.lineTo(w, h)
+    path1.close()
+    drawPath(path1, brush = ExtraBackdropBrushes.FrostSilk)
+
+    // Geometric floating ice shards (clean hexagonal/diamond outlines)
+    val px = density
+    for (i in 0..5) {
+        val cx = w * (0.10f + i * 0.16f)
+        val cy = h * (0.24f + 0.42f * ((sin(t * 0.45f + i * 1.4f) + 1f) * 0.5f))
+        val r = (7f + (i % 3) * 3f) * px
+        val rot = t * (12f + i * 4f)
+        val alpha = 0.22f + 0.20f * ((cos(t * 1.3f + i) + 1f) * 0.5f)
+        rotate(degrees = rot, pivot = Offset(cx, cy)) {
+            path2.reset()
+            path2.moveTo(cx, cy - r)
+            path2.lineTo(cx + r * 0.78f, cy)
+            path2.lineTo(cx, cy + r)
+            path2.lineTo(cx - r * 0.78f, cy)
+            path2.close()
+            drawPath(
+                path = path2,
+                color = Color(0xFFA5F3FC).copy(alpha = alpha),
+                style = Stroke(width = 1.1.dp.toPx()),
+            )
+        }
+    }
+
+    drawStars(t, alphaScale = 0.72f, tint = Color(0xFFCFFAFE))
+}
+
+internal fun DrawScope.drawSunsetVapor(t: Float) {
+    val w = size.width
+    val h = size.height
+    if (w <= 0f || h <= 0f) return
+
+    drawRect(brush = ExtraBackdropBrushes.SunsetSky)
+
+    val sunCx = w * 0.50f
+    val sunCy = h * (0.36f + 0.03f * sin(t * 0.55f))
+    val sunR = minOf(w, h) * 0.24f
+
+    drawScaledOrb(
+        brush = ExtraBackdropBrushes.SunsetMagentaOrb,
+        cx = w * (0.22f + 0.12f * cos(t * 0.45f)),
+        cy = h * 0.65f,
+        radius = w * 0.48f,
+    )
+    drawScaledOrb(
+        brush = ExtraBackdropBrushes.SunsetSunOrb,
+        cx = sunCx,
+        cy = sunCy,
+        radius = sunR * 2.5f,
+    )
+
+    // Glowing retro sun disc
+    drawCircle(
+        brush = Brush.verticalGradient(
+            colors = listOf(Color(0xFFFDE047), Color(0xFFF97316), Color(0xFFEC4899)),
+            startY = sunCy - sunR,
+            endY = sunCy + sunR,
+        ),
+        radius = sunR,
+        center = Offset(sunCx, sunCy),
+        alpha = 0.75f,
+    )
+
+    // Perspective horizon grid below center
+    val horizonY = h * 0.56f
+    val lineColor = Color(0x36F472B6)
+    val strokeW = 0.9.dp.toPx()
+    for (i in 0..4) {
+        val scroll = ((i / 5f + t * 0.14f) % 1f)
+        val y = horizonY + (h - horizonY) * (scroll * scroll)
+        drawLine(lineColor, Offset(0f, y), Offset(w, y), strokeWidth = strokeW)
+    }
+
+    drawStars(t, alphaScale = 0.65f, tint = Color(0xFFFDBA74))
+}
+
+internal fun DrawScope.drawMidnightGalaxy(t: Float) {
+    val w = size.width
+    val h = size.height
+    if (w <= 0f || h <= 0f) return
+
+    drawRect(brush = ExtraBackdropBrushes.GalaxySky)
+
+    val cx = w * (0.52f + 0.08f * sin(t * 0.35f))
+    val cy = h * (0.46f + 0.06f * cos(t * 0.42f))
+    val ringR = minOf(w, h) * 0.34f
+
+    drawScaledOrb(
+        brush = ExtraBackdropBrushes.GalaxyCoreOrb,
+        cx = cx,
+        cy = cy,
+        radius = w * 0.48f,
+    )
+    drawScaledOrb(
+        brush = ExtraBackdropBrushes.GalaxyCyanOrb,
+        cx = w * 0.18f,
+        cy = h * 0.26f,
+        radius = w * 0.38f,
+    )
+
+    // Tilted galactic rings & orbiting stardust
+    rotate(degrees = -18f + 4f * sin(t * 0.3f), pivot = Offset(cx, cy)) {
+        drawOval(
+            color = Color(0x45A78BFA),
+            topLeft = Offset(cx - ringR * 1.45f, cy - ringR * 0.42f),
+            size = Size(ringR * 2.9f, ringR * 0.84f),
+            style = Stroke(width = 1.2.dp.toPx()),
+        )
+        drawOval(
+            color = Color(0x3038BDF8),
+            topLeft = Offset(cx - ringR * 1.05f, cy - ringR * 0.28f),
+            size = Size(ringR * 2.1f, ringR * 0.56f),
+            style = Stroke(width = 0.9.dp.toPx()),
+        )
+        for (i in 0..4) {
+            val angle = t * 0.85f + i * (2f * PI.toFloat() / 5f)
+            val mx = cx + cos(angle) * ringR * 1.45f
+            val my = cy + sin(angle) * ringR * 0.42f
+            drawCircle(
+                color = if (i % 2 == 0) Color(0xFF38BDF8) else Color(0xFFDDD6FE),
+                radius = 1.8.dp.toPx(),
+                center = Offset(mx, my),
+            )
+        }
+    }
+
+    drawStars(t, alphaScale = 0.95f, tint = Color(0xFFE9D5FF))
+}
 
 internal fun DrawScope.drawCyberNeon(t: Float) {
     val w = size.width
@@ -139,7 +371,6 @@ internal fun DrawScope.drawCyberNeon(t: Float) {
         radius = w * 0.46f,
     )
 
-    // Subtle cyberpunk perspective horizon lines
     val gridColor = Color(0x2422D3EE)
     val strokePx = 0.85.dp.toPx()
     val horizonY = h * 0.32f
@@ -190,12 +421,11 @@ internal fun DrawScope.drawGoldenEclipse(t: Float) {
         radius = moonR * (3.0f + 0.28f * sin(t * 1.1f)),
     )
 
-    // Eclipse ring & orbiting golden crescent motes
     rotate(degrees = -14f, pivot = Offset(cx, cy)) {
         drawOval(
             color = Color(0x52FBBF24),
             topLeft = Offset(cx - moonR * 1.9f, cy - moonR * 0.55f),
-            size = androidx.compose.ui.geometry.Size(moonR * 3.8f, moonR * 1.1f),
+            size = Size(moonR * 3.8f, moonR * 1.1f),
             style = Stroke(width = 1.dp.toPx()),
         )
         for (i in 0..2) {
@@ -294,7 +524,6 @@ internal fun DrawScope.drawEmeraldMist(t: Float, path1: Path, path2: Path) {
     path2.close()
     drawPath(path2, brush = ExtraBackdropBrushes.EmeraldMist2)
 
-    // Floating forest firefly motes
     val fireflyRadius = 2.0f * density
     val fireflyColor = Color(0xFF6EE7B7)
     for (i in 0..7) {
@@ -310,115 +539,73 @@ internal fun DrawScope.drawEmeraldMist(t: Float, path1: Path, path2: Path) {
     }
 }
 
-internal fun DrawScope.drawChristmasSnow(t: Float, path1: Path, path2: Path) {
-    val w = size.width
-    val h = size.height
-    if (w <= 0f || h <= 0f) return
-
-    drawRect(brush = ExtraBackdropBrushes.ChristmasSky)
-
-    drawScaledOrb(
-        brush = ExtraBackdropBrushes.ChristmasGoldGlow,
-        cx = w * 0.82f,
-        cy = h * 0.24f,
-        radius = w * 0.44f,
-    )
-    drawScaledOrb(
-        brush = ExtraBackdropBrushes.ChristmasHollyGlow,
-        cx = w * 0.18f,
-        cy = h * 0.68f,
-        radius = w * 0.42f,
-    )
-
-    // Soft snow-covered pine drifts along bottom
-    val steps = 14
-    path1.reset()
-    path1.moveTo(0f, h)
-    for (i in 0..steps) {
-        val frac = i / steps.toFloat()
-        val y = h * 0.72f + sin(frac * PI.toFloat() * 2.0f + 0.6f) * h * 0.06f
-        path1.lineTo(w * frac, y)
-    }
-    path1.lineTo(w, h)
-    path1.close()
-    drawPath(path1, brush = ExtraBackdropBrushes.ChristmasSnowDrift1)
-
-    path2.reset()
-    path2.moveTo(0f, h)
-    for (i in 0..steps) {
-        val frac = i / steps.toFloat()
-        val y = h * 0.83f + cos(frac * PI.toFloat() * 2.4f) * h * 0.045f
-        path2.lineTo(w * frac, y)
-    }
-    path2.lineTo(w, h)
-    path2.close()
-    drawPath(path2, brush = ExtraBackdropBrushes.ChristmasSnowDrift2)
-
-    // Twinkling Christmas lights along the snow ridge
-    val pxScale = density
-    val lightRadius = 2.1f * pxScale
-    val goldLight = Color(0xFFFDE68A)
-    val redLight = Color(0xFFF87171)
-    val greenLight = Color(0xFF6EE7B7)
-    for (i in 0..8) {
-        val frac = 0.06f + i * 0.11f
-        val lx = w * frac
-        val ly = h * 0.80f + cos(frac * PI.toFloat() * 2.4f) * h * 0.04f
-        val twinkle = 0.35f + 0.65f * ((sin(t * 2.3f + i * 1.15f) + 1f) * 0.5f)
-        val color = when (i % 3) {
-            0 -> redLight
-            1 -> goldLight
-            else -> greenLight
-        }
-        drawCircle(
-            color = color.copy(alpha = twinkle * 0.32f),
-            radius = lightRadius * 2.2f,
-            center = Offset(lx, ly),
-        )
-        drawCircle(
-            color = color.copy(alpha = twinkle),
-            radius = lightRadius,
-            center = Offset(lx, ly),
-        )
-    }
-
-    drawStars(t, alphaScale = 0.65f, tint = Color(0xFFFEF3C7))
-    drawFallingSnowflakes(t = t, alphaScale = 1.0f)
-}
-
-internal fun DrawScope.drawFallingSnowflakes(t: Float, alphaScale: Float = 1.0f) {
-    val w = size.width
-    val h = size.height
-    if (w <= 0f || h <= 0f) return
-    val pxScale = density
-    val snowColor = Color(0xFFF8FAFC)
-    SnowflakeSeeds.forEach { flake ->
-        val progressY = ((flake.yOffset + t * flake.speed) % 1.12f) - 0.06f
-        val y = h * progressY
-        val x = w * flake.xFrac + sin(t * flake.swaySpeed + flake.yOffset * 7f) * flake.swayAmpDp * pxScale
-        val edgeFade = (sin(progressY.coerceIn(0f, 1f) * PI.toFloat())).coerceIn(0.25f, 1f)
-        val alpha = (flake.alpha * edgeFade * alphaScale).coerceIn(0f, 1f)
-        val r = flake.radiusDp * pxScale
-        drawCircle(
-            color = snowColor.copy(alpha = alpha * 0.28f),
-            radius = r * 1.85f,
-            center = Offset(x, y),
-        )
-        drawCircle(
-            color = snowColor.copy(alpha = alpha),
-            radius = r,
-            center = Offset(x, y),
-        )
-    }
-}
-
-@Composable
-fun ChristmasSnowOverlay(
-    targetFps: Int = 60,
-    modifier: Modifier = Modifier,
+fun DrawScope.drawKeyTapVisualEffect(
+    effect: KeyTapEffect,
+    progress: Float,
+    cornerRadiusPx: Float,
+    primaryGlow: Color,
+    secondaryGlow: Color,
 ) {
-    val timeState = rememberFrameClockSeconds(active = true, targetFps = minOf(targetFps, 60))
-    Canvas(modifier = modifier.clipToBounds()) {
-        drawFallingSnowflakes(t = timeState.value, alphaScale = 0.72f)
+    val p = progress.coerceIn(0f, 1f)
+    if (p <= 0.01f) return
+    val center = size.toCenter()
+
+    when (effect) {
+        KeyTapEffect.GLOW_PULSE -> {
+            drawRoundedKeyGlow(
+                center = center,
+                radius = size.maxDimension * 0.74f,
+                color = primaryGlow,
+                alpha = 0.46f * p,
+            )
+        }
+        KeyTapEffect.RIPPLE_RING -> {
+            val inv = 1f - (1f - p) * 0.55f
+            val ringRadius = size.minDimension * (0.28f + 0.52f * inv)
+            drawCircle(
+                color = primaryGlow.copy(alpha = (0.72f * p).coerceIn(0f, 1f)),
+                radius = ringRadius,
+                center = center,
+                style = Stroke(width = (2.2f * density).coerceAtLeast(1.5f)),
+            )
+            drawCircle(
+                color = secondaryGlow.copy(alpha = (0.30f * p).coerceIn(0f, 1f)),
+                radius = ringRadius * 0.68f,
+                center = center,
+            )
+        }
+        KeyTapEffect.SPARK_BURST -> {
+            drawRoundedKeyGlow(
+                center = center,
+                radius = size.maxDimension * 0.52f,
+                color = primaryGlow,
+                alpha = 0.28f * p,
+            )
+            val dist = size.minDimension * (0.18f + 0.34f * p)
+            val dotR = (2.0f * density).coerceAtLeast(1.5f)
+            for (i in 0..5) {
+                val angle = i * (PI.toFloat() / 3f) + 0.26f
+                val sx = center.x + cos(angle) * dist
+                val sy = center.y + sin(angle) * dist
+                val sparkColor = if (i % 2 == 0) primaryGlow else secondaryGlow
+                drawCircle(
+                    color = sparkColor.copy(alpha = (0.85f * p).coerceIn(0f, 1f)),
+                    radius = dotR,
+                    center = Offset(sx, sy),
+                )
+            }
+        }
+        KeyTapEffect.NEON_BORDER -> {
+            drawRoundRect(
+                color = primaryGlow.copy(alpha = (0.88f * p).coerceIn(0f, 1f)),
+                cornerRadius = CornerRadius(cornerRadiusPx, cornerRadiusPx),
+                style = Stroke(width = (2.1f * density).coerceAtLeast(2f)),
+            )
+            drawRoundRect(
+                color = secondaryGlow.copy(alpha = (0.20f * p).coerceIn(0f, 1f)),
+                cornerRadius = CornerRadius(cornerRadiusPx, cornerRadiusPx),
+            )
+        }
+        KeyTapEffect.SUBTLE_PRESS -> Unit
     }
 }

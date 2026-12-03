@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 
 interface ImeConnection {
@@ -94,6 +96,11 @@ class AndroidImeConnection(
                 sendEditKeyEvent(android.view.KeyEvent.KEYCODE_MOVE_END)
                 true
             }
+            TextEditAction.CASE_UPPER,
+            TextEditAction.CASE_LOWER,
+            TextEditAction.CASE_TITLE,
+            TextEditAction.INSERT_DATE,
+            TextEditAction.INSERT_TIME -> false
         }
     }
 }
@@ -125,6 +132,7 @@ class KeyboardController(
     private val imeConnection: ImeConnection,
     private val onSwitchIme: () -> Unit = {},
     private val onOpenSettings: () -> Unit = {},
+    private val onWordCommitted: (Int) -> Unit = {},
     private val timeProvider: () -> Long = { System.currentTimeMillis() },
 ) {
     private val _uiState = MutableStateFlow(KeyboardUiState())
@@ -217,6 +225,23 @@ class KeyboardController(
             refreshSuggestions()
         } else {
             val isPunctuationBoundary = outputChar in setOf(".", ",", "!", "?", ";", ":")
+            val prevBefore = if (isPunctuationBoundary && composingWord.isEmpty()) {
+                imeConnection.getTextBeforeCursor(2, 0)?.toString().orEmpty()
+            } else {
+                ""
+            }
+            val precededByDigit = if (composingWord.isNotEmpty()) {
+                composingWord.lastOrNull()?.isDigit() == true
+            } else {
+                prevBefore.lastOrNull()?.isDigit() == true
+            }
+            val shouldAutoSpace = preferences.autoSpaceAfterPunctuation &&
+                isPunctuationBoundary &&
+                !state.isPasswordField &&
+                !precededByDigit
+
+            val suffix = if (shouldAutoSpace) "$outputChar " else outputChar
+
             if (composingWord.isNotEmpty()) {
                 val original = composingWord.toString()
                 val correction = if (
@@ -230,16 +255,19 @@ class KeyboardController(
                 }
 
                 if (correction != null && correction != original) {
-                    imeConnection.commitText(correction + outputChar, 1)
-                    lastAutoCorrection = AutoCorrectionRecord(original, correction, outputChar)
+                    imeConnection.commitText(correction + suffix, 1)
+                    lastAutoCorrection = AutoCorrectionRecord(original, correction, suffix)
                 } else {
-                    imeConnection.commitText(original + outputChar, 1)
+                    imeConnection.commitText(original + suffix, 1)
+                }
+                if (!preferences.incognitoMode && !state.isPasswordField) {
+                    onWordCommitted(1)
                 }
                 composingWord.clear()
                 currentAutoCorrectWord = null
                 refreshSuggestions()
             } else {
-                imeConnection.commitText(outputChar, 1)
+                imeConnection.commitText(suffix, 1)
             }
         }
 
@@ -273,6 +301,9 @@ class KeyboardController(
             } else {
                 imeConnection.commitText("$original ", 1)
                 lastAutoCorrection = null
+            }
+            if (!preferences.incognitoMode && !state.isPasswordField) {
+                onWordCommitted(1)
             }
             composingWord.clear()
             currentAutoCorrectWord = null
@@ -415,6 +446,9 @@ class KeyboardController(
         lastAutoCorrection = null
         if (composingWord.isNotEmpty()) {
             imeConnection.commitText(composingWord.toString(), 1)
+            if (!preferences.incognitoMode && !_uiState.value.isPasswordField) {
+                onWordCommitted(1)
+            }
             composingWord.clear()
             currentAutoCorrectWord = null
             refreshSuggestions()
@@ -447,6 +481,9 @@ class KeyboardController(
             currentAutoCorrectWord = null
         } else {
             imeConnection.commitText("${item.text} ", 1)
+        }
+        if (!preferences.incognitoMode && !_uiState.value.isPasswordField) {
+            onWordCommitted(1)
         }
 
         refreshSuggestions()
@@ -589,7 +626,62 @@ class KeyboardController(
             currentAutoCorrectWord = null
             refreshSuggestions()
         }
-        imeConnection.performTextEditAction(action)
+        when (action) {
+            TextEditAction.CASE_UPPER,
+            TextEditAction.CASE_LOWER,
+            TextEditAction.CASE_TITLE -> applyCaseTransform(action)
+            TextEditAction.INSERT_DATE -> {
+                val formatted = SimpleDateFormat("MMM d, yyyy", Locale.US).format(Date(timeProvider()))
+                imeConnection.commitText(formatted, 1)
+            }
+            TextEditAction.INSERT_TIME -> {
+                val formatted = SimpleDateFormat("HH:mm", Locale.US).format(Date(timeProvider()))
+                imeConnection.commitText(formatted, 1)
+            }
+            else -> imeConnection.performTextEditAction(action)
+        }
+    }
+
+    private fun applyCaseTransform(action: TextEditAction) {
+        val selected = imeConnection.getSelectedText(0)?.toString()
+        if (!selected.isNullOrEmpty()) {
+            imeConnection.commitText(transformCase(selected, action), 1)
+            return
+        }
+        val before = imeConnection.getTextBeforeCursor(40, 0)?.toString().orEmpty()
+        if (before.isEmpty()) return
+
+        var end = before.length
+        while (end > 0 && before[end - 1].isWhitespace()) {
+            end--
+        }
+        var start = end
+        while (start > 0 && !before[start - 1].isWhitespace()) {
+            start--
+        }
+        if (end <= start) return
+        val word = before.substring(start, end)
+        val trailingSpaces = before.substring(end)
+        val deleteCount = before.length - start
+        imeConnection.deleteSurroundingTextInCodePoints(deleteCount, 0)
+        imeConnection.commitText(transformCase(word, action) + trailingSpaces, 1)
+    }
+
+    private fun transformCase(text: String, action: TextEditAction): String {
+        return when (action) {
+            TextEditAction.CASE_UPPER -> text.uppercase(Locale.US)
+            TextEditAction.CASE_LOWER -> text.lowercase(Locale.US)
+            TextEditAction.CASE_TITLE -> text.split(Regex("(\\s+)")).joinToString("") { part ->
+                if (part.isBlank()) {
+                    part
+                } else {
+                    part.lowercase(Locale.US).replaceFirstChar { ch ->
+                        if (ch.isLowerCase()) ch.titlecase(Locale.US) else ch.toString()
+                    }
+                }
+            }
+            else -> text
+        }
     }
 
     fun onGlobePressed() {
@@ -655,7 +747,6 @@ class KeyboardController(
         val inputType = info?.inputType ?: InputType.TYPE_CLASS_TEXT
         val capMode = imeConnection.getCursorCapsMode(inputType)
 
-        // Fallback sentence-end check in case host app doesn't compute cursor caps mode
         val shouldCapFromText = if (capMode == 0 && (inputType and InputType.TYPE_TEXT_FLAG_CAP_SENTENCES) != 0) {
             val before = imeConnection.getTextBeforeCursor(4, 0)?.toString()
             before.isNullOrEmpty() || before.endsWith(". ") || before.endsWith("! ") || before.endsWith("? ") || before.endsWith("\n")

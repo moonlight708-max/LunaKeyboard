@@ -8,7 +8,10 @@ import android.view.inputmethod.InputMethodManager
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.GiftRedemptionOutcome
+import com.example.data.KeyShapeStyle
 import com.example.data.KeySoundProfile
+import com.example.data.KeyTapEffect
 import com.example.data.KeyboardMediaStorage
 import com.example.data.KeyboardPreferences
 import com.example.data.LunaFontStyle
@@ -62,6 +65,9 @@ class LunaCompanionViewModel(application: Application) : AndroidViewModel(applic
 
     private val _dictionaryLoaded = MutableStateFlow(false)
     val dictionaryLoaded: StateFlow<Boolean> = _dictionaryLoaded.asStateFlow()
+
+    private val _giftFeedback = MutableStateFlow<GiftFeedbackUi?>(null)
+    val giftFeedback: StateFlow<GiftFeedbackUi?> = _giftFeedback.asStateFlow()
 
     init {
         refreshImeStatus()
@@ -123,6 +129,14 @@ class LunaCompanionViewModel(application: Application) : AndroidViewModel(applic
 
     fun setFontStyle(style: LunaFontStyle) = viewModelScope.launch {
         repository.setFontStyle(style)
+    }
+
+    fun setKeyTapEffect(effect: KeyTapEffect) = viewModelScope.launch {
+        repository.setKeyTapEffect(effect)
+    }
+
+    fun setKeyShapeStyle(shape: KeyShapeStyle) = viewModelScope.launch {
+        repository.setKeyShapeStyle(shape)
     }
 
     fun setAnimationTargetFps(targetFps: Int) = viewModelScope.launch {
@@ -197,6 +211,18 @@ class LunaCompanionViewModel(application: Application) : AndroidViewModel(applic
         repository.setShowNumberRow(enabled)
     }
 
+    fun setShowKeyHints(enabled: Boolean) = viewModelScope.launch {
+        repository.setShowKeyHints(enabled)
+    }
+
+    fun setQuickEmojiBarEnabled(enabled: Boolean) = viewModelScope.launch {
+        repository.setQuickEmojiBarEnabled(enabled)
+    }
+
+    fun setLongPressDelayMs(delayMs: Int) = viewModelScope.launch {
+        repository.setLongPressDelayMs(delayMs)
+    }
+
     fun setHapticEnabled(enabled: Boolean) = viewModelScope.launch {
         repository.setHapticEnabled(enabled)
     }
@@ -221,6 +247,10 @@ class LunaCompanionViewModel(application: Application) : AndroidViewModel(applic
         repository.setDoubleSpacePeriod(enabled)
     }
 
+    fun setAutoSpaceAfterPunctuation(enabled: Boolean) = viewModelScope.launch {
+        repository.setAutoSpaceAfterPunctuation(enabled)
+    }
+
     fun setSwipeBackspaceDeletesWord(enabled: Boolean) = viewModelScope.launch {
         repository.setSwipeBackspaceDeletesWord(enabled)
     }
@@ -243,6 +273,38 @@ class LunaCompanionViewModel(application: Application) : AndroidViewModel(applic
 
     fun toggleClipboardPin(clip: String) = viewModelScope.launch {
         repository.toggleClipboardPin(clip)
+    }
+
+    fun redeemGiftCode(rawCode: String) = viewModelScope.launch {
+        when (val outcome = repository.redeemGiftCode(rawCode)) {
+            is GiftRedemptionOutcome.Success -> {
+                _giftFeedback.value = GiftFeedbackUi(
+                    message = "${outcome.reward.title}: ${outcome.reward.description}",
+                    isSuccess = true,
+                )
+            }
+            is GiftRedemptionOutcome.AlreadyRedeemed -> {
+                _giftFeedback.value = GiftFeedbackUi(
+                    message = "Code ${outcome.code} was already claimed on this device.",
+                    isSuccess = false,
+                )
+            }
+            is GiftRedemptionOutcome.Invalid -> {
+                _giftFeedback.value = GiftFeedbackUi(
+                    message = outcome.message,
+                    isSuccess = false,
+                )
+            }
+        }
+    }
+
+    fun importBackupJson(rawJson: String, onResult: (Boolean) -> Unit) = viewModelScope.launch {
+        val result = repository.importBackupJson(rawJson)
+        onResult(result.isSuccess)
+    }
+
+    fun resetVisualDefaults() = viewModelScope.launch {
+        repository.resetToDefaults()
     }
 
     fun applyBundledWallpaper(wallpaper: BundledVideoWallpaper) = viewModelScope.launch {

@@ -125,11 +125,49 @@ fun TextToolsPanel(
             )
         }
 
+        // Case Transform & Quick Date/Time Stamps
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            listOf(
+                Triple("UPPER", TextEditAction.CASE_UPPER, "tool_case_upper"),
+                Triple("lower", TextEditAction.CASE_LOWER, "tool_case_lower"),
+                Triple("Title", TextEditAction.CASE_TITLE, "tool_case_title"),
+                Triple("Date", TextEditAction.INSERT_DATE, "tool_insert_date"),
+                Triple("Time", TextEditAction.INSERT_TIME, "tool_insert_time"),
+            ).forEach { (label, action, tag) ->
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(34.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(colors.modifierKeyBackground)
+                        .border(0.75.dp, colors.divider, RoundedCornerShape(10.dp))
+                        .clickable {
+                            onTapFeedback()
+                            onTextEditAction(action)
+                        }
+                        .testTag(tag),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = label,
+                        color = colors.modifierKeyText,
+                        fontFamily = hintFont,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 11.5.sp,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+
         // Precision 4-Way Cursor D-Pad + Home/End
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height((118.dp * scale).coerceIn(100.dp, 150.dp)),
+                .height((104.dp * scale).coerceIn(88.dp, 134.dp)),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

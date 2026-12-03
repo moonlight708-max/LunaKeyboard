@@ -81,6 +81,7 @@ fun ClipboardPanel(
     val hintFont = LocalLunaHintFontFamily.current
     val scope = rememberCoroutineScope()
     var pendingDeletePrompt by remember { mutableStateOf<ClipboardDeletePrompt?>(null) }
+    var activeFilter by remember { mutableStateOf("ALL") }
 
     Box(
         modifier = modifier
@@ -143,9 +144,58 @@ fun ClipboardPanel(
                 }
             }
 
+            // Smart Clipboard Filter Chips
+            if (items.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    listOf(
+                        "ALL" to "All",
+                        "PINNED" to "Pinned",
+                        "LINKS" to "Links",
+                        "NUMBERS" to "Numbers",
+                    ).forEach { (id, label) ->
+                        val selected = activeFilter == id
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(
+                                    if (selected) colors.accentKeyBackground else colors.modifierKeyBackground
+                                )
+                                .clickable {
+                                    onTapFeedback()
+                                    activeFilter = id
+                                }
+                                .padding(horizontal = 9.dp, vertical = 4.dp)
+                                .testTag("clipboard_filter_${id.lowercase()}"),
+                        ) {
+                            Text(
+                                text = label,
+                                color = if (selected) colors.accentKeyText else colors.modifierKeyText,
+                                fontFamily = hintFont,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                fontSize = 11.sp,
+                            )
+                        }
+                    }
+                }
+            }
+
             // Clipboard List
-            val listHeight = 180.dp * heightScale.coerceIn(0.80f, 1.25f)
-            if (items.isEmpty()) {
+            val listHeight = 164.dp * heightScale.coerceIn(0.80f, 1.25f)
+            val filteredItems = remember(items, pinnedClips, activeFilter) {
+                val base = items.filter { it in pinnedClips } + items.filter { it !in pinnedClips }
+                when (activeFilter) {
+                    "PINNED" -> base.filter { it in pinnedClips }
+                    "LINKS" -> base.filter { it.contains("http://", true) || it.contains("https://", true) || it.contains("www.", true) }
+                    "NUMBERS" -> base.filter { clip -> clip.any { it.isDigit() } }
+                    else -> base
+                }
+            }
+            if (filteredItems.isEmpty()) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -164,14 +214,18 @@ fun ClipboardPanel(
                             modifier = Modifier.size(28.dp),
                         )
                         Text(
-                            text = "Clipboard is empty",
+                            text = if (items.isEmpty()) "Clipboard is empty" else "No matching clips",
                             color = colors.keyText,
                             fontFamily = keyFont,
                             fontWeight = FontWeight.Medium,
                             fontSize = 14.sp,
                         )
                         Text(
-                            text = "Copy any text to save it here for 1-tap pasting.",
+                            text = if (items.isEmpty()) {
+                                "Copy any text to save it here for 1-tap pasting."
+                            } else {
+                                "Switch filter above to view your other saved clips."
+                            },
                             color = colors.keyHintText,
                             fontFamily = hintFont,
                             fontSize = 12.sp,
@@ -179,9 +233,6 @@ fun ClipboardPanel(
                     }
                 }
             } else {
-                val sortedItems = remember(items, pinnedClips) {
-                    items.filter { it in pinnedClips } + items.filter { it !in pinnedClips }
-                }
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -190,7 +241,7 @@ fun ClipboardPanel(
                     contentPadding = PaddingValues(vertical = 4.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    items(sortedItems, key = { it }) { clip ->
+                    items(filteredItems, key = { it }) { clip ->
                         val isPinned = clip in pinnedClips
                         Row(
                             modifier = Modifier

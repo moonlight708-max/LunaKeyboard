@@ -11,12 +11,18 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
+import com.example.data.GiftCodeManager
+import com.example.data.GiftRedemptionOutcome
+import com.example.data.KeyTapEffect
 import com.example.data.KeyboardPreferences
+import com.example.data.LunaSettingsRepository
 import com.example.data.LunaThemeMode
 import com.example.dictionary.EnglishDictionary
 import com.example.dictionary.SuggestionResult
 import com.example.ui.companion.CompanionTab
+import com.example.ui.companion.GiftFeedbackUi
 import com.example.ui.companion.ImeActivationStatus
 import com.example.ui.companion.LunaCompanionScreen
 import com.example.ui.theme.LocalBackdropAnimationsEnabled
@@ -61,9 +67,12 @@ class ExampleRobolectricTest {
     }
 
     @Test
-    fun `companion screen switches tabs and toggles theme`() {
+    fun `companion screen redeems gift code switches tabs and toggles v2 themes`() {
         var selectedTheme by mutableStateOf(LunaThemeMode.AUTO)
         var currentTab by mutableStateOf(CompanionTab.HOME)
+        var redeemed by mutableStateOf(emptySet<String>())
+        var badge by mutableStateOf("")
+        var giftFeedback by mutableStateOf<GiftFeedbackUi?>(null)
         val dict = EnglishDictionary().apply { loadLines(sequenceOf("luna", "keyboard", "hello")) }
 
         composeTestRule.setContent {
@@ -71,7 +80,11 @@ class ExampleRobolectricTest {
                 LunaTheme(themeMode = selectedTheme) {
                     LunaCompanionScreen(
                         selectedTab = currentTab,
-                        preferences = KeyboardPreferences(themeMode = selectedTheme),
+                        preferences = KeyboardPreferences(
+                            themeMode = selectedTheme,
+                            redeemedGiftCodes = redeemed,
+                            activeGiftBadge = badge,
+                        ),
                         imeStatus = ImeActivationStatus(isEnabled = false, isSelectedAsDefault = false),
                         sandboxText = "",
                         dictionary = dict,
@@ -93,6 +106,23 @@ class ExampleRobolectricTest {
                         onHapticStrengthChange = {},
                         onAddCustomWord = {},
                         onRemoveCustomWord = {},
+                        giftFeedback = giftFeedback,
+                        onRedeemGiftCode = { code ->
+                            when (val outcome = GiftCodeManager.evaluateRedemption(code, redeemed)) {
+                                is GiftRedemptionOutcome.Success -> {
+                                    redeemed = redeemed + outcome.reward.code
+                                    badge = outcome.reward.badgeLabel
+                                    outcome.reward.themeMode?.let { selectedTheme = it }
+                                    giftFeedback = GiftFeedbackUi(outcome.reward.title, true)
+                                }
+                                is GiftRedemptionOutcome.AlreadyRedeemed -> {
+                                    giftFeedback = GiftFeedbackUi("Already redeemed", false)
+                                }
+                                is GiftRedemptionOutcome.Invalid -> {
+                                    giftFeedback = GiftFeedbackUi(outcome.message, false)
+                                }
+                            }
+                        },
                     )
                 }
             }
@@ -100,12 +130,18 @@ class ExampleRobolectricTest {
 
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("enable_keyboard_button").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("gift_code_input").performScrollTo().performTextInput("LUNA200")
+        composeTestRule.onNodeWithTag("redeem_gift_code_button").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        assertTrue("LUNA200" in redeemed)
+        assertEquals(LunaThemeMode.STARLIGHT_PRISM, selectedTheme)
+
         composeTestRule.onNodeWithTag("nav_studio").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("strip_gif_button").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("theme_christmas").performScrollTo().assertIsDisplayed().performClick()
+        composeTestRule.onNodeWithTag("theme_midnight_galaxy").performScrollTo().assertIsDisplayed().performClick()
         composeTestRule.waitForIdle()
-        assertEquals(LunaThemeMode.CHRISTMAS, selectedTheme)
+        assertEquals(LunaThemeMode.MIDNIGHT_GALAXY, selectedTheme)
         composeTestRule.onNodeWithTag("theme_aurora").performScrollTo().assertIsDisplayed().performClick()
         composeTestRule.waitForIdle()
         assertEquals(LunaThemeMode.AURORA, selectedTheme)
@@ -119,5 +155,20 @@ class ExampleRobolectricTest {
         composeTestRule.onNodeWithTag("wallpaper_open_studio_button").performScrollTo().performClick()
         composeTestRule.waitForIdle()
         assertEquals(CompanionTab.STUDIO, currentTab)
+    }
+
+    @Test
+    fun `backup json encodes v2 preferences cleanly`() {
+        val prefs = KeyboardPreferences(
+            themeMode = LunaThemeMode.MIDNIGHT_GALAXY,
+            keyTapEffect = KeyTapEffect.SPARK_BURST,
+            textShortcuts = mapOf("gm" to "Good morning!"),
+            customWords = setOf("LunaKey"),
+        )
+        val backup = LunaSettingsRepository.encodeBackupJson(prefs)
+        assertTrue(backup.contains("MIDNIGHT_GALAXY"))
+        assertTrue(backup.contains("SPARK_BURST"))
+        assertTrue(backup.contains("Good morning!"))
+        assertTrue(backup.contains("LunaKey"))
     }
 }

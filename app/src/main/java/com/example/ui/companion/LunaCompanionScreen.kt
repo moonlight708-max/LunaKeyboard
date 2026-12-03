@@ -47,19 +47,21 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.KeyShapeStyle
 import com.example.data.KeySoundProfile
+import com.example.data.KeyTapEffect
 import com.example.data.KeyboardPreferences
 import com.example.data.LunaFontStyle
 import com.example.data.LunaThemeMode
 import com.example.data.OneHandedMode
 import com.example.dictionary.EnglishDictionary
 import com.example.dictionary.SuggestionResult
-import com.example.ui.theme.ChristmasSnowOverlay
 
 @Composable
 fun LunaCompanionScreen(
@@ -78,10 +80,16 @@ fun LunaCompanionScreen(
     onTestHaptic: () -> Unit,
     onThemeModeChange: (LunaThemeMode) -> Unit,
     onFontStyleChange: (LunaFontStyle) -> Unit = {},
+    onKeyShapeStyleChange: (KeyShapeStyle) -> Unit = {},
+    onKeyTapEffectChange: (KeyTapEffect) -> Unit = {},
     onShowNumberRowChange: (Boolean) -> Unit,
+    onShowKeyHintsChange: (Boolean) -> Unit = {},
+    onQuickEmojiBarChange: (Boolean) -> Unit = {},
+    onLongPressDelayChange: (Int) -> Unit = {},
     onAutoCorrectChange: (Boolean) -> Unit,
     onAutoCapChange: (Boolean) -> Unit,
     onDoubleSpacePeriodChange: (Boolean) -> Unit,
+    onAutoSpaceAfterPunctuationChange: (Boolean) -> Unit = {},
     onAutoFullscreenChange: (Boolean) -> Unit = {},
     onKeyPopupChange: (Boolean) -> Unit,
     onHapticEnabledChange: (Boolean) -> Unit,
@@ -105,10 +113,13 @@ fun LunaCompanionScreen(
     onKeySoundProfileChange: (KeySoundProfile) -> Unit = {},
     onSwipeBackspaceDeletesWordChange: (Boolean) -> Unit = {},
     onIncognitoModeChange: (Boolean) -> Unit = {},
+    giftFeedback: GiftFeedbackUi? = null,
+    onRedeemGiftCode: (String) -> Unit = {},
+    onImportBackupJson: (String, (Boolean) -> Unit) -> Unit = { _, _ -> },
+    onResetVisualDefaults: () -> Unit = {},
     onApplyBundledWallpaper: (BundledVideoWallpaper) -> Unit = {},
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    val isChristmas = preferences.themeMode == LunaThemeMode.CHRISTMAS
 
     BoxWithConstraints(
         modifier = Modifier
@@ -117,16 +128,24 @@ fun LunaCompanionScreen(
     ) {
         val useRail = maxWidth >= 600.dp
 
-        if (isChristmas) {
-            ChristmasSnowOverlay(
-                targetFps = preferences.animationTargetFps,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(220.dp)
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            colorScheme.primary.copy(alpha = 0.13f),
+                            colorScheme.secondary.copy(alpha = 0.05f),
+                            Color.Transparent,
+                        )
+                    )
+                ),
+        )
 
         Scaffold(
             modifier = Modifier.fillMaxSize(),
-            containerColor = if (isChristmas) Color.Transparent else colorScheme.background,
+            containerColor = Color.Transparent,
             contentWindowInsets = WindowInsets.safeDrawing,
             bottomBar = {
                 if (!useRail) {
@@ -224,6 +243,11 @@ fun LunaCompanionScreen(
                     }
                 }
 
+                val tabScrollState = androidx.compose.foundation.rememberScrollState()
+                androidx.compose.runtime.LaunchedEffect(selectedTab) {
+                    tabScrollState.scrollTo(0)
+                }
+
                 Box(
                     modifier = Modifier
                         .weight(1f)
@@ -234,7 +258,7 @@ fun LunaCompanionScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .widthIn(max = 680.dp)
-                            .verticalScroll(rememberScrollState())
+                            .verticalScroll(tabScrollState)
                             .padding(horizontal = 16.dp, vertical = 16.dp),
                     ) {
                         AnimatedContent(
@@ -260,11 +284,13 @@ fun LunaCompanionScreen(
                                 CompanionTab.HOME -> SetupHomeTab(
                                     imeStatus = imeStatus,
                                     sandboxText = sandboxText,
-                                    animationTargetFps = preferences.animationTargetFps,
+                                    preferences = preferences,
+                                    giftFeedback = giftFeedback,
                                     onOpenImeSettings = onOpenImeSettings,
                                     onShowImePicker = onShowImePicker,
                                     onSandboxTextChange = onSandboxTextChange,
                                     onClearSandbox = onClearSandbox,
+                                    onRedeemGiftCode = onRedeemGiftCode,
                                     onOpenStudio = { onSelectTab(CompanionTab.STUDIO) },
                                 )
                                 CompanionTab.STUDIO -> StudioTab(
@@ -272,6 +298,8 @@ fun LunaCompanionScreen(
                                     dictionary = dictionary,
                                     onThemeModeChange = onThemeModeChange,
                                     onFontStyleChange = onFontStyleChange,
+                                    onKeyShapeStyleChange = onKeyShapeStyleChange,
+                                    onKeyTapEffectChange = onKeyTapEffectChange,
                                     onAnimationTargetFpsChange = onAnimationTargetFpsChange,
                                     onPickCustomBackgroundUri = onPickCustomBackgroundUri,
                                     onClearCustomBackground = onClearCustomBackground,
@@ -286,6 +314,9 @@ fun LunaCompanionScreen(
                                     onKeyboardHeightScaleChange = onKeyboardHeightScaleChange,
                                     onOneHandedModeChange = onOneHandedModeChange,
                                     onShowNumberRowChange = onShowNumberRowChange,
+                                    onShowKeyHintsChange = onShowKeyHintsChange,
+                                    onQuickEmojiBarChange = onQuickEmojiBarChange,
+                                    onLongPressDelayChange = onLongPressDelayChange,
                                     onKeyPopupChange = onKeyPopupChange,
                                     onHapticEnabledChange = onHapticEnabledChange,
                                     onHapticStrengthChange = onHapticStrengthChange,
@@ -305,12 +336,15 @@ fun LunaCompanionScreen(
                                     onAutoCorrectChange = onAutoCorrectChange,
                                     onAutoCapChange = onAutoCapChange,
                                     onDoubleSpacePeriodChange = onDoubleSpacePeriodChange,
+                                    onAutoSpaceAfterPunctuationChange = onAutoSpaceAfterPunctuationChange,
                                     onSwipeBackspaceDeletesWordChange = onSwipeBackspaceDeletesWordChange,
                                     onIncognitoModeChange = onIncognitoModeChange,
                                     onAddCustomWord = onAddCustomWord,
                                     onRemoveCustomWord = onRemoveCustomWord,
                                     onAddTextShortcut = onAddTextShortcut,
                                     onRemoveTextShortcut = onRemoveTextShortcut,
+                                    onImportBackupJson = onImportBackupJson,
+                                    onResetVisualDefaults = onResetVisualDefaults,
                                 )
                             }
                         }

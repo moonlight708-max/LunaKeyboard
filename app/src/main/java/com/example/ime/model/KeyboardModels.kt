@@ -21,6 +21,11 @@ enum class TextEditAction {
     CURSOR_DOWN,
     CURSOR_HOME,
     CURSOR_END,
+    CASE_UPPER,
+    CASE_LOWER,
+    CASE_TITLE,
+    INSERT_DATE,
+    INSERT_TIME,
 }
 
 enum class ShiftState {

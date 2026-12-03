@@ -24,10 +24,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Dialpad
+import androidx.compose.material.icons.filled.EmojiEmotions
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Height
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Smartphone
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material3.AlertDialog
@@ -56,7 +59,9 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.data.KeyShapeStyle
 import com.example.data.KeySoundProfile
+import com.example.data.KeyTapEffect
 import com.example.data.KeyboardPreferences
 import com.example.data.LunaFontStyle
 import com.example.data.LunaThemeMode
@@ -169,6 +174,8 @@ fun StudioTab(
     dictionary: EnglishDictionary,
     onThemeModeChange: (LunaThemeMode) -> Unit,
     onFontStyleChange: (LunaFontStyle) -> Unit = {},
+    onKeyShapeStyleChange: (KeyShapeStyle) -> Unit = {},
+    onKeyTapEffectChange: (KeyTapEffect) -> Unit = {},
     onAnimationTargetFpsChange: (Int) -> Unit = {},
     onPickCustomBackgroundUri: (Uri) -> Unit = {},
     onClearCustomBackground: () -> Unit = {},
@@ -183,6 +190,9 @@ fun StudioTab(
     onKeyboardHeightScaleChange: (Float) -> Unit = {},
     onOneHandedModeChange: (OneHandedMode) -> Unit = {},
     onShowNumberRowChange: (Boolean) -> Unit,
+    onShowKeyHintsChange: (Boolean) -> Unit = {},
+    onQuickEmojiBarChange: (Boolean) -> Unit = {},
+    onLongPressDelayChange: (Int) -> Unit = {},
     onKeyPopupChange: (Boolean) -> Unit,
     onHapticEnabledChange: (Boolean) -> Unit,
     onHapticStrengthChange: (Int) -> Unit,
@@ -365,10 +375,12 @@ fun StudioTab(
             }
         }
 
-        // Visual Theme Swatches, 90fps Control & Custom Photo/Video Background
+        // Visual Theme Swatches, 90fps Control, Key Shapes, Tap FX & Custom Photo/Video Background
         StudioAppearanceCard(
             selectedTheme = preferences.themeMode,
             selectedFontStyle = preferences.fontStyle,
+            selectedKeyShape = preferences.keyShapeStyle,
+            selectedTapEffect = preferences.keyTapEffect,
             targetFps = preferences.animationTargetFps,
             customBackgroundType = preferences.customBackgroundType,
             customBackgroundDim = preferences.customBackgroundDim,
@@ -381,6 +393,8 @@ fun StudioTab(
                 onThemeModeChange(mode)
             },
             onFontStyleChange = onFontStyleChange,
+            onKeyShapeStyleChange = onKeyShapeStyleChange,
+            onKeyTapEffectChange = onKeyTapEffectChange,
             onTargetFpsChange = onAnimationTargetFpsChange,
             onPickCustomBackground = {
                 mediaPickerLauncher.launch(
@@ -565,6 +579,28 @@ fun StudioTab(
                 HorizontalDivider(color = colorScheme.outline.copy(alpha = 0.25f))
 
                 PreferenceToggleItem(
+                    icon = Icons.Filled.Info,
+                    title = "Keycap Secondary Hints",
+                    subtitle = "Display subtle corner symbol labels on letter keys",
+                    checked = preferences.showKeyHints,
+                    onCheckedChange = onShowKeyHintsChange,
+                    testTag = "switch_key_hints",
+                )
+
+                HorizontalDivider(color = colorScheme.outline.copy(alpha = 0.25f))
+
+                PreferenceToggleItem(
+                    icon = Icons.Filled.EmojiEmotions,
+                    title = "Quick Emoji Row",
+                    subtitle = "Pin a 1-tap recent emoji ribbon directly above keys",
+                    checked = preferences.quickEmojiBarEnabled,
+                    onCheckedChange = onQuickEmojiBarChange,
+                    testTag = "switch_quick_emoji_bar",
+                )
+
+                HorizontalDivider(color = colorScheme.outline.copy(alpha = 0.25f))
+
+                PreferenceToggleItem(
                     icon = Icons.Filled.TouchApp,
                     title = "Key Preview Popup",
                     subtitle = "Show magnified popup bubble above pressed keys",
@@ -572,6 +608,57 @@ fun StudioTab(
                     onCheckedChange = onKeyPopupChange,
                     testTag = "switch_key_popup",
                 )
+
+                HorizontalDivider(color = colorScheme.outline.copy(alpha = 0.25f))
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Timer,
+                                contentDescription = null,
+                                tint = colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(22.dp),
+                            )
+                            Column {
+                                Text(
+                                    text = "Long-Press Delay",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = "Hold ${preferences.longPressDelayMs} ms for accents & alternate symbols",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                    Slider(
+                        value = preferences.longPressDelayMs.toFloat(),
+                        onValueChange = { raw ->
+                            val snapped = ((raw / 20f).roundToInt() * 20).coerceIn(200, 560)
+                            onLongPressDelayChange(snapped)
+                        },
+                        valueRange = 200f..560f,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 34.dp)
+                            .testTag("slider_long_press_delay"),
+                    )
+                }
 
                 HorizontalDivider(color = colorScheme.outline.copy(alpha = 0.25f))
 

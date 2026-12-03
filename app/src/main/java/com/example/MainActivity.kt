@@ -38,6 +38,7 @@ class MainActivity : ComponentActivity() {
             val imeStatus by viewModel.imeStatus.collectAsStateWithLifecycle()
             val sandboxText by viewModel.sandboxText.collectAsStateWithLifecycle()
             val dictionaryLoaded by viewModel.dictionaryLoaded.collectAsStateWithLifecycle()
+            val giftFeedback by viewModel.giftFeedback.collectAsStateWithLifecycle()
             val systemDark = isSystemInDarkTheme()
             val isDarkContent = isLunaThemeDark(preferences.themeMode, systemDark)
 
@@ -99,6 +100,8 @@ class MainActivity : ComponentActivity() {
                     onTestHaptic = viewModel::testHapticTap,
                     onThemeModeChange = viewModel::setThemeMode,
                     onFontStyleChange = viewModel::setFontStyle,
+                    onKeyShapeStyleChange = viewModel::setKeyShapeStyle,
+                    onKeyTapEffectChange = viewModel::setKeyTapEffect,
                     onAnimationTargetFpsChange = viewModel::setAnimationTargetFps,
                     onPickCustomBackgroundUri = { uri -> viewModel.setCustomBackgroundFromUri(uri) },
                     onClearCustomBackground = viewModel::clearCustomBackground,
@@ -113,9 +116,13 @@ class MainActivity : ComponentActivity() {
                     onKeyboardHeightScaleChange = viewModel::setKeyboardHeightScale,
                     onOneHandedModeChange = viewModel::setOneHandedMode,
                     onShowNumberRowChange = viewModel::setShowNumberRow,
+                    onShowKeyHintsChange = viewModel::setShowKeyHints,
+                    onQuickEmojiBarChange = viewModel::setQuickEmojiBarEnabled,
+                    onLongPressDelayChange = viewModel::setLongPressDelayMs,
                     onAutoCorrectChange = viewModel::setAutoCorrectEnabled,
                     onAutoCapChange = viewModel::setAutoCapEnabled,
                     onDoubleSpacePeriodChange = viewModel::setDoubleSpacePeriod,
+                    onAutoSpaceAfterPunctuationChange = viewModel::setAutoSpaceAfterPunctuation,
                     onSwipeBackspaceDeletesWordChange = viewModel::setSwipeBackspaceDeletesWord,
                     onIncognitoModeChange = viewModel::setIncognitoMode,
                     onAutoFullscreenChange = viewModel::setAutoFullscreen,
@@ -126,6 +133,10 @@ class MainActivity : ComponentActivity() {
                     onRemoveCustomWord = viewModel::removeCustomWord,
                     onAddTextShortcut = viewModel::setTextShortcut,
                     onRemoveTextShortcut = viewModel::removeTextShortcut,
+                    giftFeedback = giftFeedback,
+                    onRedeemGiftCode = viewModel::redeemGiftCode,
+                    onImportBackupJson = viewModel::importBackupJson,
+                    onResetVisualDefaults = viewModel::resetVisualDefaults,
                     onApplyBundledWallpaper = viewModel::applyBundledWallpaper,
                 )
             }

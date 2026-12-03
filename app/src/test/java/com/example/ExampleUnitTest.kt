@@ -1,12 +1,22 @@
 package com.example
 
 import com.example.data.CustomBackgroundType
+import com.example.data.GiftCodeManager
+import com.example.data.GiftRedemptionOutcome
+import com.example.data.KeyShapeStyle
+import com.example.data.KeySoundProfile
+import com.example.data.KeyTapEffect
 import com.example.data.KeyboardPreferences
 import com.example.data.LunaFontStyle
+import com.example.data.LunaSettingsRepository
 import com.example.data.LunaThemeMode
 import com.example.data.OneHandedMode
+import com.example.dictionary.EnglishDictionary
+import com.example.ime.ImeConnection
+import com.example.ime.KeyboardController
 import com.example.ime.gif.AnimeGifCatalog
 import com.example.ime.model.EmojiCatalog
+import com.example.ime.model.TextEditAction
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -19,7 +29,7 @@ class ExampleUnitTest {
   }
 
   @Test
-  fun animated_themes_90fps_and_auto_fullscreen_defaults() {
+  fun v2_themes_effects_shapes_and_sounds_defaults() {
     val prefs = KeyboardPreferences()
     assertTrue(prefs.autoFullscreen)
     assertEquals(90, prefs.animationTargetFps)
@@ -28,6 +38,11 @@ class ExampleUnitTest {
     assertFalse(LunaThemeMode.AUTO.isAnimated)
     assertFalse(LunaThemeMode.DARK.isAnimated)
     assertFalse(LunaThemeMode.LIGHT.isAnimated)
+    assertEquals(LunaThemeMode.STARLIGHT_PRISM, prefs.themeMode)
+    assertTrue(LunaThemeMode.STARLIGHT_PRISM.isAnimated)
+    assertTrue(LunaThemeMode.FROST_GLACIER.isAnimated)
+    assertTrue(LunaThemeMode.SUNSET_VAPOR.isAnimated)
+    assertTrue(LunaThemeMode.MIDNIGHT_GALAXY.isAnimated)
     assertTrue(LunaThemeMode.AURORA.isAnimated)
     assertTrue(LunaThemeMode.NEBULA.isAnimated)
     assertTrue(LunaThemeMode.OCEAN.isAnimated)
@@ -35,10 +50,107 @@ class ExampleUnitTest {
     assertTrue(LunaThemeMode.CYBER_NEON.isAnimated)
     assertTrue(LunaThemeMode.GOLDEN_ECLIPSE.isAnimated)
     assertTrue(LunaThemeMode.CRIMSON_VELVET.isAnimated)
-    assertEquals(LunaThemeMode.CHRISTMAS, prefs.themeMode)
-    assertTrue(LunaThemeMode.CHRISTMAS.isAnimated)
     assertTrue(LunaThemeMode.EMERALD_MIST.isAnimated)
-    assertEquals(12, LunaThemeMode.entries.size)
+    assertEquals(15, LunaThemeMode.entries.size)
+
+    assertEquals(KeyTapEffect.GLOW_PULSE, prefs.keyTapEffect)
+    assertEquals(5, KeyTapEffect.entries.size)
+    assertEquals(KeyShapeStyle.FLOATING_GLASS, prefs.keyShapeStyle)
+    assertEquals(4, KeyShapeStyle.entries.size)
+    assertEquals(KeySoundProfile.SOFT_POP, prefs.keySoundProfile)
+    assertEquals(8, KeySoundProfile.entries.size)
+  }
+
+  @Test
+  fun gift_code_manager_validates_launch_and_event_codes() {
+    val first = GiftCodeManager.evaluateRedemption(" luna200 ", emptySet())
+    assertTrue(first is GiftRedemptionOutcome.Success)
+    assertEquals("v2.0 Pioneer", (first as GiftRedemptionOutcome.Success).reward.badgeLabel)
+
+    val duplicate = GiftCodeManager.evaluateRedemption("LUNA200", setOf("LUNA200"))
+    assertTrue(duplicate is GiftRedemptionOutcome.AlreadyRedeemed)
+
+    val moonlight = GiftCodeManager.evaluateRedemption("MOONLIGHT", emptySet())
+    assertTrue(moonlight is GiftRedemptionOutcome.Success)
+
+    val creatorEvent = GiftCodeManager.evaluateRedemption("LUNA-FEST2026", emptySet())
+    assertTrue(creatorEvent is GiftRedemptionOutcome.Success)
+
+    val invalid = GiftCodeManager.evaluateRedemption("BADCODE", emptySet())
+    assertTrue(invalid is GiftRedemptionOutcome.Invalid)
+  }
+
+  @Test
+  fun emoji_search_returns_matching_emojis() {
+    val results = EmojiCatalog.searchEmojis("moon")
+    assertTrue(results.contains("🌙"))
+    assertFalse(EmojiCatalog.searchEmojis("smile").isEmpty())
+  }
+
+  @Test
+  fun keyboard_controller_supports_auto_space_and_case_transform() {
+    val buffer = StringBuilder()
+    val conn = object : ImeConnection {
+      var composing = ""
+      override fun commitText(text: CharSequence, newCursorPosition: Int): Boolean {
+        if (composing.isNotEmpty()) {
+          val start = buffer.length - composing.length
+          if (start >= 0) buffer.delete(start, buffer.length)
+          composing = ""
+        }
+        buffer.append(text)
+        return true
+      }
+
+      override fun setComposingText(text: CharSequence, newCursorPosition: Int): Boolean {
+        if (composing.isNotEmpty()) {
+          val start = buffer.length - composing.length
+          if (start >= 0) buffer.delete(start, buffer.length)
+        }
+        composing = text.toString()
+        buffer.append(composing)
+        return true
+      }
+
+      override fun finishComposingText(): Boolean {
+        composing = ""
+        return true
+      }
+
+      override fun deleteSurroundingTextInCodePoints(beforeLength: Int, afterLength: Int): Boolean {
+        val count = beforeLength.coerceAtMost(buffer.length)
+        if (count > 0) buffer.delete(buffer.length - count, buffer.length)
+        return true
+      }
+
+      override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence =
+        buffer.substring((buffer.length - n).coerceAtLeast(0))
+
+      override fun getSelectedText(flags: Int): CharSequence? = null
+      override fun getCursorCapsMode(reqModes: Int): Int = 0
+      override fun performEditorAction(editorAction: Int): Boolean = true
+      override fun sendEnterKeyEvent() { buffer.append('\n') }
+      override fun sendCursorMove(steps: Int) = Unit
+    }
+
+    val dict = EnglishDictionary().apply { loadLines(sequenceOf("hello", "luna")) }
+    val controller = KeyboardController(dictionary = dict, imeConnection = conn)
+    controller.updatePreferences(
+      KeyboardPreferences(
+        autoCorrectEnabled = false,
+        autoSpaceAfterPunctuation = true,
+      )
+    )
+    "hello".forEach { controller.onCharTyped(it.toString()) }
+    controller.onCharTyped(",")
+    assertEquals("hello, ", buffer.toString())
+
+    controller.onTextEditAction(TextEditAction.CASE_UPPER)
+    assertEquals("HELLO, ", buffer.toString())
+
+    "luna".forEach { controller.onCharTyped(it.toString()) }
+    controller.onTextEditAction(TextEditAction.CASE_LOWER)
+    assertEquals("HELLO, luna", buffer.toString())
   }
 
   @Test

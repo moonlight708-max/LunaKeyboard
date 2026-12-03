@@ -25,11 +25,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.BlurOn
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PermMedia
+import androidx.compose.material.icons.filled.RoundedCorner
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Button
@@ -55,6 +57,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.CustomBackgroundType
+import com.example.data.KeyShapeStyle
+import com.example.data.KeyTapEffect
 import com.example.data.LunaFontStyle
 import com.example.data.LunaThemeMode
 import com.example.ui.theme.AnimatedThemeBackdrop
@@ -66,6 +70,8 @@ import kotlin.math.roundToInt
 fun StudioAppearanceCard(
     selectedTheme: LunaThemeMode,
     selectedFontStyle: LunaFontStyle = LunaFontStyle.MODERN,
+    selectedKeyShape: KeyShapeStyle = KeyShapeStyle.FLOATING_GLASS,
+    selectedTapEffect: KeyTapEffect = KeyTapEffect.GLOW_PULSE,
     targetFps: Int = 90,
     customBackgroundType: CustomBackgroundType = CustomBackgroundType.NONE,
     customBackgroundDim: Float = 0.35f,
@@ -75,6 +81,8 @@ fun StudioAppearanceCard(
     customVideoVolume: Float = 0.70f,
     onThemeModeChange: (LunaThemeMode) -> Unit,
     onFontStyleChange: (LunaFontStyle) -> Unit = {},
+    onKeyShapeStyleChange: (KeyShapeStyle) -> Unit = {},
+    onKeyTapEffectChange: (KeyTapEffect) -> Unit = {},
     onTargetFpsChange: (Int) -> Unit = {},
     onPickCustomBackground: () -> Unit = {},
     onClearCustomBackground: () -> Unit = {},
@@ -217,18 +225,64 @@ fun StudioAppearanceCard(
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                AnimatedThemeSwatchCard(
-                    label = "Christmas Snowfall ❄️",
-                    themeMode = LunaThemeMode.CHRISTMAS,
-                    targetFps = targetFps,
-                    keyColor = Color(0xCC132B21),
-                    accentColor = Color(0xFFEF4444),
-                    selected = !hasCustomBg && selectedTheme == LunaThemeMode.CHRISTMAS,
-                    sharedTimeState = sharedSwatchTime,
-                    onClick = { onThemeModeChange(LunaThemeMode.CHRISTMAS) },
-                    testTag = "theme_christmas",
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                )
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    AnimatedThemeSwatchCard(
+                        label = "Starlight Prism",
+                        themeMode = LunaThemeMode.STARLIGHT_PRISM,
+                        targetFps = targetFps,
+                        keyColor = Color(0xCC121B3A),
+                        accentColor = Color(0xFF38BDF8),
+                        selected = !hasCustomBg && selectedTheme == LunaThemeMode.STARLIGHT_PRISM,
+                        sharedTimeState = sharedSwatchTime,
+                        onClick = { onThemeModeChange(LunaThemeMode.STARLIGHT_PRISM) },
+                        testTag = "theme_starlight_prism",
+                        modifier = Modifier.weight(1f),
+                    )
+                    AnimatedThemeSwatchCard(
+                        label = "Frost Glacier",
+                        themeMode = LunaThemeMode.FROST_GLACIER,
+                        targetFps = targetFps,
+                        keyColor = Color(0xCC0D2338),
+                        accentColor = Color(0xFF67E8F9),
+                        selected = !hasCustomBg && selectedTheme == LunaThemeMode.FROST_GLACIER,
+                        sharedTimeState = sharedSwatchTime,
+                        onClick = { onThemeModeChange(LunaThemeMode.FROST_GLACIER) },
+                        testTag = "theme_frost_glacier",
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    AnimatedThemeSwatchCard(
+                        label = "Sunset Vapor",
+                        themeMode = LunaThemeMode.SUNSET_VAPOR,
+                        targetFps = targetFps,
+                        keyColor = Color(0xCC2A1238),
+                        accentColor = Color(0xFFFB923C),
+                        selected = !hasCustomBg && selectedTheme == LunaThemeMode.SUNSET_VAPOR,
+                        sharedTimeState = sharedSwatchTime,
+                        onClick = { onThemeModeChange(LunaThemeMode.SUNSET_VAPOR) },
+                        testTag = "theme_sunset_vapor",
+                        modifier = Modifier.weight(1f),
+                    )
+                    AnimatedThemeSwatchCard(
+                        label = "Midnight Galaxy",
+                        themeMode = LunaThemeMode.MIDNIGHT_GALAXY,
+                        targetFps = targetFps,
+                        keyColor = Color(0xCC141036),
+                        accentColor = Color(0xFFA78BFA),
+                        selected = !hasCustomBg && selectedTheme == LunaThemeMode.MIDNIGHT_GALAXY,
+                        sharedTimeState = sharedSwatchTime,
+                        onClick = { onThemeModeChange(LunaThemeMode.MIDNIGHT_GALAXY) },
+                        testTag = "theme_midnight_galaxy",
+                        modifier = Modifier.weight(1f),
+                    )
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -414,6 +468,141 @@ fun StudioAppearanceCard(
                                 fontFamily = previewFamily,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                 fontSize = 11.5.sp,
+                                color = if (isSelected) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+
+            HorizontalDivider(color = colorScheme.outline.copy(alpha = 0.25f))
+
+            // Keycap Geometry Selector
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.RoundedCorner,
+                        contentDescription = null,
+                        tint = colorScheme.primary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Column {
+                        Text(
+                            text = "Keycap Geometry",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = colorScheme.onSurface,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            text = "Switch between frosted glass, soft pills, or crisp blocks",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(KeyShapeStyle.entries) { shape ->
+                        val isSelected = selectedKeyShape == shape
+                        Column(
+                            modifier = Modifier
+                                .widthIn(min = 92.dp)
+                                .heightIn(min = 52.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(
+                                    if (isSelected) colorScheme.primaryContainer else colorScheme.surfaceVariant
+                                )
+                                .border(
+                                    width = if (isSelected) 1.8.dp else 1.dp,
+                                    color = if (isSelected) colorScheme.primary else colorScheme.outline.copy(alpha = 0.4f),
+                                    shape = RoundedCornerShape(14.dp),
+                                )
+                                .clickable { onKeyShapeStyleChange(shape) }
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                                .testTag("shape_${shape.name.lowercase()}"),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .width(34.dp)
+                                    .height(14.dp)
+                                    .clip(RoundedCornerShape(shape.cornerDp.dp))
+                                    .background(
+                                        if (isSelected) colorScheme.primary else colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+                                    ),
+                            )
+                            Text(
+                                text = shape.label,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSelected) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+
+            HorizontalDivider(color = colorScheme.outline.copy(alpha = 0.25f))
+
+            // Key Tap Visual Effects Selector
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.BlurOn,
+                        contentDescription = null,
+                        tint = colorScheme.primary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Column {
+                        Text(
+                            text = "Key Tap Visual Effects",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = colorScheme.onSurface,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            text = selectedTapEffect.subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(KeyTapEffect.entries) { effect ->
+                        val isSelected = selectedTapEffect == effect
+                        Box(
+                            modifier = Modifier
+                                .heightIn(min = 44.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(
+                                    if (isSelected) colorScheme.primaryContainer else colorScheme.surfaceVariant
+                                )
+                                .border(
+                                    width = if (isSelected) 1.8.dp else 1.dp,
+                                    color = if (isSelected) colorScheme.primary else colorScheme.outline.copy(alpha = 0.4f),
+                                    shape = RoundedCornerShape(12.dp),
+                                )
+                                .clickable { onKeyTapEffectChange(effect) }
+                                .padding(horizontal = 14.dp, vertical = 10.dp)
+                                .testTag("effect_${effect.name.lowercase()}"),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = effect.label,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                 color = if (isSelected) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
                             )
                         }

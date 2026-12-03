@@ -15,7 +15,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -102,6 +103,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.CustomBackgroundType
+import com.example.data.KeyShapeStyle
+import com.example.data.KeyTapEffect
 import com.example.data.KeyboardPreferences
 import com.example.data.OneHandedMode
 import com.example.dictionary.SuggestionItem
@@ -120,12 +123,9 @@ import com.example.ui.theme.LocalLunaHintFontFamily
 import com.example.ui.theme.LocalLunaKeyFontFamily
 import com.example.ui.theme.LocalLunaKeyboardColors
 import com.example.ui.theme.LocalLunaThemeMode
-import com.example.ui.theme.drawRoundedKeyGlow
-import com.example.ui.theme.toCenter
+import com.example.ui.theme.drawKeyTapVisualEffect
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-
-private val KeyCornerShape = RoundedCornerShape(8.dp)
 
 private data class ResponsiveKeyboardMetrics(
     val keyBaseHeight: Dp,
@@ -408,6 +408,17 @@ fun LunaKeyboardView(
 
                 HorizontalDivider(thickness = 0.5.dp, color = colors.divider)
 
+                if (preferences.quickEmojiBarEnabled && uiState.currentPage == KeyboardPage.QWERTY) {
+                    QuickEmojiBarStrip(
+                        emojis = uiState.recentEmojis.take(10),
+                        onEmojiSelected = { emoji ->
+                            onTapHaptic()
+                            onEmojiSelected(emoji)
+                        },
+                    )
+                    HorizontalDivider(thickness = 0.5.dp, color = colors.divider)
+                }
+
                 AnimatedContent(
                     targetState = uiState.currentPage,
                     transitionSpec = {
@@ -529,6 +540,10 @@ fun LunaKeyboardView(
                                                         isNumberRow = isNumberRow,
                                                         heightScale = heightScale,
                                                         metrics = metrics,
+                                                        keyShapeStyle = preferences.keyShapeStyle,
+                                                        keyTapEffect = preferences.keyTapEffect,
+                                                        showKeyHints = preferences.showKeyHints,
+                                                        longPressDelayMs = preferences.longPressDelayMs,
                                                         keyPopupEnabled = preferences.keyPopupEnabled,
                                                         swipeBackspaceDeletesWord = preferences.swipeBackspaceDeletesWord,
                                                         rootCoordinatesProvider = { rootCoordinates },
@@ -909,6 +924,41 @@ private fun SuggestionAndToolbarStrip(
 }
 
 @Composable
+private fun QuickEmojiBarStrip(
+    emojis: List<String>,
+    onEmojiSelected: (String) -> Unit,
+) {
+    val colors = LocalLunaKeyboardColors.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(34.dp)
+            .background(colors.suggestionStripBackground.copy(alpha = 0.85f))
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 6.dp)
+            .testTag("quick_emoji_bar"),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        emojis.forEachIndexed { idx, emoji ->
+            Box(
+                modifier = Modifier
+                    .height(28.dp)
+                    .widthIn(min = 34.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(colors.suggestionPillBackground.copy(alpha = 0.65f))
+                    .clickable { onEmojiSelected(emoji) }
+                    .padding(horizontal = 6.dp)
+                    .testTag("quick_emoji_item_$idx"),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(text = emoji, fontSize = 16.sp)
+            }
+        }
+    }
+}
+
+@Composable
 private fun KeyButton(
     keySpec: KeySpec,
     shiftState: ShiftState,
@@ -916,6 +966,10 @@ private fun KeyButton(
     isNumberRow: Boolean,
     heightScale: Float,
     metrics: ResponsiveKeyboardMetrics,
+    keyShapeStyle: KeyShapeStyle,
+    keyTapEffect: KeyTapEffect,
+    showKeyHints: Boolean,
+    longPressDelayMs: Int,
     keyPopupEnabled: Boolean,
     swipeBackspaceDeletesWord: Boolean,
     rootCoordinatesProvider: () -> LayoutCoordinates?,
@@ -951,6 +1005,8 @@ private fun KeyButton(
 
     val currentKeySpec by rememberUpdatedState(keySpec)
     val currentDisplayLabel by rememberUpdatedState(displayLabel)
+    val currentTapEffect by rememberUpdatedState(keyTapEffect)
+    val currentLongPressDelayMs by rememberUpdatedState(longPressDelayMs.coerceIn(200, 560))
     val currentPopupEnabled by rememberUpdatedState(keyPopupEnabled)
     val currentTapHaptic by rememberUpdatedState(onTapHaptic)
     val currentLongPressHaptic by rememberUpdatedState(onLongPressHaptic)
@@ -987,8 +1043,12 @@ private fun KeyButton(
     }
 
     val isTranslucentKey = baseBackgroundColor.alpha < 0.95f
+    val isGlassStyle = keyShapeStyle == KeyShapeStyle.FLOATING_GLASS
+    val keyShape = remember(keyShapeStyle) { RoundedCornerShape(keyShapeStyle.cornerDp.dp) }
+    val cornerRadiusPx = with(density) { keyShapeStyle.cornerDp.dp.toPx() }
     val borderColor = when {
         colors.keyBorderAccent != Color.Transparent -> colors.keyBorderAccent
+        isGlassStyle -> Color.White.copy(alpha = if (isTranslucentKey) 0.22f else 0.10f)
         isTranslucentKey -> Color.White.copy(alpha = 0.16f)
         else -> Color.Transparent
     }
@@ -1027,10 +1087,10 @@ private fun KeyButton(
                 scaleY = 1f - 0.082f * p
                 translationY = p * pressDepthPx
             }
-            .clip(KeyCornerShape)
+            .clip(keyShape)
             .then(
                 if (borderColor != Color.Transparent) {
-                    Modifier.border(0.75.dp, borderColor, KeyCornerShape)
+                    Modifier.border(0.75.dp, borderColor, keyShape)
                 } else {
                     Modifier
                 }
@@ -1043,6 +1103,13 @@ private fun KeyButton(
                     lerp(baseBackgroundColor, pressedBackgroundColor, p)
                 }
                 drawRect(color = bg)
+                if (isGlassStyle && !isAccent && p < 0.75f) {
+                    drawRect(
+                        color = Color.White.copy(alpha = 0.12f * (1f - p)),
+                        topLeft = Offset.Zero,
+                        size = androidx.compose.ui.geometry.Size(size.width, 1.25.dp.toPx()),
+                    )
+                }
                 if (!isTranslucentKey && p < 0.85f) {
                     val shadowStripPx = 1.5.dp.toPx()
                     drawRect(
@@ -1052,11 +1119,12 @@ private fun KeyButton(
                     )
                 }
                 if (p > 0.01f) {
-                    drawRoundedKeyGlow(
-                        center = size.toCenter(),
-                        radius = size.maxDimension * 0.72f,
-                        color = colors.glowAccent,
-                        alpha = 0.42f * p,
+                    drawKeyTapVisualEffect(
+                        effect = currentTapEffect,
+                        progress = p,
+                        cornerRadiusPx = cornerRadiusPx,
+                        primaryGlow = colors.glowAccent,
+                        secondaryGlow = colors.secondaryGlowAccent,
                     )
                 }
             }
@@ -1087,7 +1155,7 @@ private fun KeyButton(
                                 delay(55L)
                             }
                         } else if (spec is KeySpec.CharKey && longPressOptions.isNotEmpty()) {
-                            delay(360L)
+                            delay(currentLongPressDelayMs.toLong())
                             if (boundsInRoot != null) {
                                 longPressTriggered = true
                                 currentLongPressHaptic()
@@ -1204,7 +1272,7 @@ private fun KeyButton(
         when (keySpec) {
             is KeySpec.CharKey -> {
                 val needsTextShadow = baseBackgroundColor.alpha < 0.35f
-                if (!keySpec.hint.isNullOrEmpty()) {
+                if (showKeyHints && !keySpec.hint.isNullOrEmpty()) {
                     Text(
                         text = keySpec.hint,
                         color = colors.keyHintText,

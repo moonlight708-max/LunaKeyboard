@@ -212,6 +212,10 @@ fun AnimatedThemeBackdrop(
     Canvas(modifier = modifier.clipToBounds()) {
         val t = timeState.value
         when (themeMode) {
+            LunaThemeMode.STARLIGHT_PRISM -> drawStarlightPrism(t, path1, path2)
+            LunaThemeMode.FROST_GLACIER -> drawFrostGlacier(t, path1, path2)
+            LunaThemeMode.SUNSET_VAPOR -> drawSunsetVapor(t)
+            LunaThemeMode.MIDNIGHT_GALAXY -> drawMidnightGalaxy(t)
             LunaThemeMode.AURORA -> drawAurora(t, path1, path2)
             LunaThemeMode.NEBULA -> drawNebula(t)
             LunaThemeMode.OCEAN -> drawOcean(t, path1, path2)
@@ -220,7 +224,6 @@ fun AnimatedThemeBackdrop(
             LunaThemeMode.GOLDEN_ECLIPSE -> drawGoldenEclipse(t)
             LunaThemeMode.CRIMSON_VELVET -> drawCrimsonVelvet(t, path1, path2)
             LunaThemeMode.EMERALD_MIST -> drawEmeraldMist(t, path1, path2)
-            LunaThemeMode.CHRISTMAS -> drawChristmasSnow(t, path1, path2)
             LunaThemeMode.LIGHT -> {
                 drawRect(color = LightLunaKeyboardColors.deckBackground)
             }
@@ -231,71 +234,6 @@ fun AnimatedThemeBackdrop(
                     drawStars(t, alphaScale = 0.45f, tint = Color(0xFFB4C8FF))
                 }
             }
-        }
-    }
-}
-
-@Composable
-fun GoddessHeroBackdrop(
-    modifier: Modifier = Modifier,
-    targetFps: Int = 90,
-    externalTimeState: State<Float>? = null,
-) {
-    val internalTimeState = rememberFrameClockSeconds(
-        active = externalTimeState == null,
-        targetFps = targetFps,
-    )
-    val timeState = externalTimeState ?: internalTimeState
-    val ribbonPath = remember { Path() }
-    val sparklePath = remember { Path() }
-
-    Box(modifier = modifier.clipToBounds()) {
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .background(BackdropBrushes.GoddessSky),
-        )
-        Image(
-            painter = painterResource(id = R.drawable.img_goddess_luna),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            alignment = Alignment.TopCenter,
-            alpha = 0.92f,
-            modifier = Modifier
-                .matchParentSize()
-                .graphicsLayer {
-                    val t = timeState.value
-                    val floatY = sin(t * 0.72f) * 3.8.dp.toPx()
-                    val swayX = cos(t * 0.45f) * 2.0.dp.toPx()
-                    val breathe = 1.06f + 0.024f * sin(t * 0.52f)
-                    translationX = size.width * 0.14f + swayX
-                    translationY = -size.height * 0.06f + floatY
-                    scaleX = breathe
-                    scaleY = breathe
-                    rotationZ = 0.65f * sin(t * 0.42f)
-                },
-        )
-        // Left-side protective gradient scrim so Hero text & status pills stay crisp over the artwork
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .background(
-                    Brush.horizontalGradient(
-                        0.0f to Color(0xEE070515),
-                        0.46f to Color(0xBD0D0926),
-                        0.78f to Color(0x3D120C2E),
-                        1.0f to Color(0x24070515),
-                    )
-                ),
-        )
-        Canvas(modifier = Modifier.matchParentSize()) {
-            drawGoddessLuna(
-                t = timeState.value,
-                ribbonPath = ribbonPath,
-                sparklePath = sparklePath,
-                offsetX = 0.18f,
-                offsetY = -0.06f,
-            )
         }
     }
 }

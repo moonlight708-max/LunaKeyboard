@@ -3,6 +3,6 @@
     <item
         android:width="66dp"
         android:height="66dp"
-        android:drawable="@drawable/luna_christmas_icon_1796288240708"
+        android:drawable="@drawable/luna_v2_app_icon_1796290636815"
         android:gravity="center" />
 </layer-list>

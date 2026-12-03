@@ -107,6 +107,11 @@ class LunaInputMethodService : InputMethodService() {
                 }
                 startActivity(intent)
             },
+            onWordCommitted = { delta ->
+                serviceScope.launch {
+                    settingsRepository.incrementWordsTyped(delta)
+                }
+            },
         )
 
         clipboardManager = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
