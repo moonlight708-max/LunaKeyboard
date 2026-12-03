@@ -15,11 +15,14 @@ import com.example.dictionary.EnglishDictionary
 import com.example.ime.ImeConnection
 import com.example.ime.KeyboardController
 import com.example.ime.gif.AnimeGifCatalog
+import com.example.ime.gif.DetectedImageFormat
+import com.example.ime.gif.GifMediaMimeSupport
 import com.example.ime.model.EmojiCatalog
 import com.example.ime.model.TextEditAction
 import com.example.ui.theme.effectiveThemeTargetFps
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -201,5 +204,44 @@ class ExampleUnitTest {
     AnimeGifCatalog.categories.forEach { category ->
       assertTrue(category.tags.isNotEmpty())
     }
+  }
+
+  @Test
+  fun gif_media_mime_support_detects_formats_and_matches_editor_mimes() {
+    assertEquals(
+      DetectedImageFormat.GIF,
+      GifMediaMimeSupport.detectImageFormat("GIF89a......".toByteArray()),
+    )
+    assertEquals(
+      DetectedImageFormat.GIF,
+      GifMediaMimeSupport.detectImageFormat("GIF87a......".toByteArray()),
+    )
+    assertEquals(
+      DetectedImageFormat.WEBP,
+      GifMediaMimeSupport.detectImageFormat("RIFF1234WEBP".toByteArray()),
+    )
+    assertNull(
+      GifMediaMimeSupport.detectImageFormat("<html><body>blocked</body></html>".toByteArray()),
+    )
+
+    assertEquals(
+      "image/gif",
+      GifMediaMimeSupport.resolveCommitMimeType(arrayOf("image/png", "image/gif"), "image/gif"),
+    )
+    assertEquals(
+      "image/gif",
+      GifMediaMimeSupport.resolveCommitMimeType(arrayOf("image/*"), "image/gif"),
+    )
+    assertEquals(
+      "image/gif",
+      GifMediaMimeSupport.resolveCommitMimeType(arrayOf(" IMAGE/GIF ; charset=utf-8 "), "image/gif"),
+    )
+    assertEquals(
+      "image/gif",
+      GifMediaMimeSupport.resolveCommitMimeType(emptyArray(), "image/gif"),
+    )
+    assertNull(
+      GifMediaMimeSupport.resolveCommitMimeType(arrayOf("text/plain"), "image/gif"),
+    )
   }
 }

@@ -95,9 +95,11 @@ import kotlinx.coroutines.withContext
 fun GifPickerPanel(
     recentGifs: List<AnimeGifItem>,
     statusMessage: String?,
+    fallbackLinkItem: AnimeGifItem? = null,
     heightScale: Float = 1.0f,
     targetFps: Int = 90,
     onGifSelected: (AnimeGifItem) -> Unit,
+    onSendFallbackLink: (AnimeGifItem) -> Unit = {},
     onBackspace: (Boolean) -> Unit,
     onReturnToAbc: () -> Unit,
     onTapFeedback: () -> Unit,
@@ -487,14 +489,15 @@ fun GifPickerPanel(
             }
 
             if (!statusMessage.isNullOrBlank()) {
-                Box(
+                Row(
                     modifier = Modifier
                         .weight(1f)
-                        .height(34.dp)
+                        .height(36.dp)
                         .clip(RoundedCornerShape(8.dp))
                         .background(colors.suggestionAutoCorrectBackground)
-                        .padding(horizontal = 10.dp),
-                    contentAlignment = Alignment.CenterStart,
+                        .padding(start = 10.dp, end = if (fallbackLinkItem != null) 4.dp else 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Text(
                         text = statusMessage,
@@ -504,7 +507,31 @@ fun GifPickerPanel(
                         fontSize = 11.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
                     )
+                    if (fallbackLinkItem != null) {
+                        Box(
+                            modifier = Modifier
+                                .height(28.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(colors.accentKeyBackground)
+                                .clickable {
+                                    onTapFeedback()
+                                    onSendFallbackLink(fallbackLinkItem)
+                                }
+                                .padding(horizontal = 8.dp)
+                                .testTag("gif_send_link_button"),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = "Link",
+                                color = colors.accentKeyText,
+                                fontFamily = keyFont,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 10.5.sp,
+                            )
+                        }
+                    }
                 }
             } else {
                 Spacer(modifier = Modifier.weight(1f))

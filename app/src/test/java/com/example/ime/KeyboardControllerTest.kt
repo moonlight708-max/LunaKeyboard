@@ -231,6 +231,19 @@ class KeyboardControllerTest {
 
         assertEquals(listOf(loveGif, danceGif), controller.uiState.value.recentGifs)
         assertEquals("Sent anime GIF!", controller.uiState.value.gifStatusMessage)
+        assertNull(controller.uiState.value.gifFallbackLinkItem)
+
+        controller.onGifUsed(
+            danceGif,
+            statusMessage = "GIF copied — tap Paste in chat",
+            fallbackLinkItem = danceGif,
+        )
+        assertEquals(danceGif, controller.uiState.value.gifFallbackLinkItem)
+
+        controller.onSendGifFallbackLink(danceGif)
+        assertEquals(danceGif.url, connection.buffer.toString())
+        assertNull(controller.uiState.value.gifFallbackLinkItem)
+        assertEquals("Inserted GIF link", controller.uiState.value.gifStatusMessage)
 
         controller.onSetGifStatus(null)
         assertNull(controller.uiState.value.gifStatusMessage)

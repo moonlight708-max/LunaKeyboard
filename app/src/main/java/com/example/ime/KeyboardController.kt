@@ -119,6 +119,7 @@ data class KeyboardUiState(
     val recentEmojis: List<String> = EmojiCatalog.defaultRecent,
     val recentGifs: List<AnimeGifItem> = emptyList(),
     val gifStatusMessage: String? = null,
+    val gifFallbackLinkItem: AnimeGifItem? = null,
     val clipboardHistory: List<String> = emptyList(),
     val quickPasteClip: String? = null,
     val imeAction: ImeActionType = ImeActionType.ENTER,
@@ -515,25 +516,57 @@ class KeyboardController(
         }
     }
 
-    fun onGifUsed(gif: AnimeGifItem, statusMessage: String? = null) {
+    fun flushComposingWordForMedia() {
         lastAutoCorrection = null
         if (composingWord.isNotEmpty()) {
             imeConnection.commitText(composingWord.toString(), 1)
             composingWord.clear()
             currentAutoCorrectWord = null
             refreshSuggestions()
+        } else {
+            imeConnection.finishComposingText()
         }
+    }
+
+    fun onGifUsed(
+        gif: AnimeGifItem,
+        statusMessage: String? = null,
+        fallbackLinkItem: AnimeGifItem? = null,
+    ) {
+        flushComposingWordForMedia()
         _uiState.update { state ->
             val updatedRecents = (listOf(gif) + state.recentGifs.filter { it.url != gif.url }).take(16)
             state.copy(
                 recentGifs = updatedRecents,
                 gifStatusMessage = statusMessage,
+                gifFallbackLinkItem = fallbackLinkItem,
             )
         }
     }
 
-    fun onSetGifStatus(message: String?) {
-        _uiState.update { it.copy(gifStatusMessage = message) }
+    fun onSendGifFallbackLink(gif: AnimeGifItem) {
+        flushComposingWordForMedia()
+        imeConnection.commitText(gif.url, 1)
+        _uiState.update { state ->
+            val updatedRecents = (listOf(gif) + state.recentGifs.filter { it.url != gif.url }).take(16)
+            state.copy(
+                recentGifs = updatedRecents,
+                gifStatusMessage = "Inserted GIF link",
+                gifFallbackLinkItem = null,
+            )
+        }
+    }
+
+    fun onSetGifStatus(
+        message: String?,
+        fallbackLinkItem: AnimeGifItem? = null,
+    ) {
+        _uiState.update {
+            it.copy(
+                gifStatusMessage = message,
+                gifFallbackLinkItem = fallbackLinkItem,
+            )
+        }
     }
 
     fun onClipboardCopied(text: String) {
