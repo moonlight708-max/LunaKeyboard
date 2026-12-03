@@ -24,6 +24,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -63,8 +65,10 @@ private sealed interface ClipboardDeletePrompt {
 @Composable
 fun ClipboardPanel(
     items: List<String>,
+    pinnedClips: Set<String> = emptySet(),
     heightScale: Float = 1.0f,
     onClipSelected: (String) -> Unit,
+    onTogglePinClip: (String) -> Unit = {},
     onDeleteClip: (String) -> Unit,
     onClearAll: () -> Unit,
     onBackspace: (Boolean) -> Unit,
@@ -115,7 +119,8 @@ fun ClipboardPanel(
                     )
                 }
 
-                if (items.isNotEmpty()) {
+                val hasUnpinned = items.any { it !in pinnedClips }
+                if (hasUnpinned) {
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
@@ -128,7 +133,7 @@ fun ClipboardPanel(
                             .testTag("clipboard_clear_all_button"),
                     ) {
                         Text(
-                            text = "Clear all",
+                            text = if (pinnedClips.isEmpty()) "Clear all" else "Clear unpinned",
                             color = colors.modifierKeyText,
                             fontFamily = hintFont,
                             fontWeight = FontWeight.Medium,
@@ -174,6 +179,9 @@ fun ClipboardPanel(
                     }
                 }
             } else {
+                val sortedItems = remember(items, pinnedClips) {
+                    items.filter { it in pinnedClips } + items.filter { it !in pinnedClips }
+                }
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -182,13 +190,18 @@ fun ClipboardPanel(
                     contentPadding = PaddingValues(vertical = 4.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    items(items, key = { it }) { clip ->
+                    items(sortedItems, key = { it }) { clip ->
+                        val isPinned = clip in pinnedClips
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(colors.keyBackground)
-                                .border(0.5.dp, colors.divider, RoundedCornerShape(12.dp))
+                                .border(
+                                    width = if (isPinned) 1.dp else 0.5.dp,
+                                    color = if (isPinned) colors.accentKeyBackground.copy(alpha = 0.65f) else colors.divider,
+                                    shape = RoundedCornerShape(12.dp),
+                                )
                                 .clickable {
                                     onTapFeedback()
                                     onClipSelected(clip)
@@ -209,10 +222,26 @@ fun ClipboardPanel(
                             IconButton(
                                 onClick = {
                                     onTapFeedback()
+                                    onTogglePinClip(clip)
+                                },
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .testTag("clipboard_pin_item_button"),
+                            ) {
+                                Icon(
+                                    imageVector = if (isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
+                                    contentDescription = if (isPinned) "Unpin clip" else "Pin clip",
+                                    tint = if (isPinned) colors.accentKeyBackground else colors.keyHintText,
+                                    modifier = Modifier.size(17.dp),
+                                )
+                            }
+                            IconButton(
+                                onClick = {
+                                    onTapFeedback()
                                     pendingDeletePrompt = ClipboardDeletePrompt.SingleItem(clip)
                                 },
                                 modifier = Modifier
-                                    .size(38.dp)
+                                    .size(36.dp)
                                     .testTag("clipboard_delete_item_button"),
                             ) {
                                 Icon(

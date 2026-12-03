@@ -9,6 +9,18 @@ enum class KeyboardPage {
     EMOJI,
     GIF,
     CLIPBOARD,
+    TEXT_TOOLS,
+}
+
+enum class TextEditAction {
+    SELECT_ALL,
+    COPY,
+    CUT,
+    PASTE,
+    CURSOR_UP,
+    CURSOR_DOWN,
+    CURSOR_HOME,
+    CURSOR_END,
 }
 
 enum class ShiftState {

@@ -164,13 +164,18 @@ private val SakuraPetals = listOf(
 
 val LocalBackdropAnimationsEnabled = staticCompositionLocalOf { true }
 
+private const val FRAME_INTERVAL_24FPS_NANOS = 41_000_000L
 private const val FRAME_INTERVAL_60FPS_NANOS = 15_500_000L
 private const val FRAME_INTERVAL_90FPS_NANOS = 10_600_000L
 
 @Composable
 fun rememberFrameClockSeconds(active: Boolean, targetFps: Int = 90): State<Float> {
     val enabled = active && LocalBackdropAnimationsEnabled.current
-    val intervalNanos = if (targetFps >= 90) FRAME_INTERVAL_90FPS_NANOS else FRAME_INTERVAL_60FPS_NANOS
+    val intervalNanos = when {
+        targetFps >= 90 -> FRAME_INTERVAL_90FPS_NANOS
+        targetFps <= 30 -> FRAME_INTERVAL_24FPS_NANOS
+        else -> FRAME_INTERVAL_60FPS_NANOS
+    }
     val timeSec = remember { mutableFloatStateOf(0f) }
     LaunchedEffect(enabled, intervalNanos) {
         if (!enabled) return@LaunchedEffect
@@ -402,14 +407,16 @@ private fun DrawScope.drawOcean(t: Float, path1: Path, path2: Path) {
 
     drawPath(path = path2, brush = BackdropBrushes.OceanWave2)
 
+    val pxScale = density
+    val eightDp = 8f * pxScale
     for (i in 0 until 8) {
         val seed = StarSeeds[i]
         val cycle = ((seed.yFrac - t * (0.08f + seed.speed * 0.02f)) % 1f + 1f) % 1f
-        val x = w * seed.xFrac + sin(t * 1.5f + seed.phase) * 8.dp.toPx()
+        val x = w * seed.xFrac + sin(t * 1.5f + seed.phase) * eightDp
         val y = h * cycle
         drawCircle(
             color = Color(0x667DD3FC),
-            radius = (seed.radiusDp * 1.5f).dp.toPx(),
+            radius = seed.radiusDp * 1.5f * pxScale,
             center = Offset(x, y),
         )
     }
@@ -429,12 +436,13 @@ private fun DrawScope.drawSakura(t: Float, petalPath: Path) {
         radius = w * 0.55f,
     )
 
+    val pxScale = density
     SakuraPetals.forEach { p ->
         val progressY = ((p.yOffset + t * p.speed) % 1.16f) - 0.08f
         val y = h * progressY
-        val x = w * p.xFrac + sin(t * 1.6f + p.yOffset * 6f) * p.swayAmp.dp.toPx()
+        val x = w * p.xFrac + sin(t * 1.6f + p.yOffset * 6f) * p.swayAmp * pxScale
         val angle = t * p.rotSpeed + p.yOffset * 180f
-        val r = p.sizeDp.dp.toPx()
+        val r = p.sizeDp * pxScale
 
         rotate(degrees = angle, pivot = Offset(x, y)) {
             petalPath.reset()
@@ -641,31 +649,37 @@ private fun DrawScope.drawGoddessLuna(
     }
 
     // 12 Rising luminous stardust motes floating gracefully upward at 60fps
+    val pxScale = density
+    val outerGlowR = 3.4f * pxScale
+    val innerCoreR = 1.4f * pxScale
+    val goldColor = Color(0xFFFDE68A)
+    val lilacColor = Color(0xFFD8B4FE)
     for (i in 0..11) {
         val seed = i / 12f
         val xFrac = (0.06f + seed * 0.88f + 0.035f * sin(t * 0.9f + i * 1.7f)).coerceIn(0.03f, 0.97f)
         val rawY = 1f - ((t * (0.075f + (i % 3) * 0.024f) + seed * 1.25f) % 1.15f)
         val alpha = (sin((rawY.coerceIn(0f, 1f)) * PI.toFloat()) * 0.78f).coerceIn(0f, 0.78f)
-        val moteColor = if (i % 2 == 0) Color(0xFFFDE68A) else Color(0xFFD8B4FE)
+        val moteColor = if (i % 2 == 0) goldColor else lilacColor
+        val center = Offset(w * xFrac, h * rawY)
         drawCircle(
             color = moteColor.copy(alpha = alpha * 0.36f),
-            radius = 3.4.dp.toPx(),
-            center = Offset(w * xFrac, h * rawY),
+            radius = outerGlowR,
+            center = center,
         )
         drawCircle(
             color = moteColor.copy(alpha = alpha),
-            radius = 1.4.dp.toPx(),
-            center = Offset(w * xFrac, h * rawY),
+            radius = innerCoreR,
+            center = center,
         )
     }
 
     // 4-point luminous starlight sparkles around the Moon Goddess & sky
-    drawCelestialSparkle(sparklePath, w * 0.16f, h * 0.28f, 5.5.dp.toPx(), Color(0xFFFDE68A), t, 0.2f)
-    drawCelestialSparkle(sparklePath, w * 0.38f, h * 0.20f, 4.4.dp.toPx(), Color(0xFFE9D5FF), t, 1.8f)
-    drawCelestialSparkle(sparklePath, w * 0.88f, h * 0.22f, 5.2.dp.toPx(), Color(0xFFFDE68A), t, 3.1f)
-    drawCelestialSparkle(sparklePath, w * 0.84f, h * 0.64f, 4.0.dp.toPx(), Color(0xFFFFF4CC), t, 4.4f)
-    drawCelestialSparkle(sparklePath, moonCx - moonRadius * 1.2f, moonCy - moonRadius * 0.6f, 4.5.dp.toPx(), Color(0xFFFDE68A), t, 2.5f)
-    drawCelestialSparkle(sparklePath, w * 0.28f, h * 0.72f, 3.6.dp.toPx(), Color(0xFFD8B4FE), t, 5.1f)
+    drawCelestialSparkle(sparklePath, w * 0.16f, h * 0.28f, 5.5f * pxScale, Color(0xFFFDE68A), t, 0.2f)
+    drawCelestialSparkle(sparklePath, w * 0.38f, h * 0.20f, 4.4f * pxScale, Color(0xFFE9D5FF), t, 1.8f)
+    drawCelestialSparkle(sparklePath, w * 0.88f, h * 0.22f, 5.2f * pxScale, Color(0xFFFDE68A), t, 3.1f)
+    drawCelestialSparkle(sparklePath, w * 0.84f, h * 0.64f, 4.0f * pxScale, Color(0xFFFFF4CC), t, 4.4f)
+    drawCelestialSparkle(sparklePath, moonCx - moonRadius * 1.2f, moonCy - moonRadius * 0.6f, 4.5f * pxScale, Color(0xFFFDE68A), t, 2.5f)
+    drawCelestialSparkle(sparklePath, w * 0.28f, h * 0.72f, 3.6f * pxScale, Color(0xFFD8B4FE), t, 5.1f)
 
     drawStars(t, alphaScale = 0.88f, tint = Color(0xFFFFF4CC))
 }
@@ -698,11 +712,12 @@ private fun DrawScope.drawCelestialSparkle(
 internal fun DrawScope.drawStars(t: Float, alphaScale: Float, tint: Color) {
     val w = size.width
     val h = size.height
+    val pxScale = density
     StarSeeds.forEach { star ->
         val twinkle = (0.35f + 0.65f * ((sin(t * star.speed + star.phase) + 1f) * 0.5f)) * alphaScale
         drawCircle(
             color = tint.copy(alpha = twinkle),
-            radius = star.radiusDp.dp.toPx(),
+            radius = star.radiusDp * pxScale,
             center = Offset(w * star.xFrac, h * star.yFrac),
         )
     }

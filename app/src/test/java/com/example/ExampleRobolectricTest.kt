@@ -109,5 +109,12 @@ class ExampleRobolectricTest {
         composeTestRule.onNodeWithTag("theme_dark").performScrollTo().assertIsDisplayed().performClick()
         composeTestRule.waitForIdle()
         assertEquals(LunaThemeMode.DARK, selectedTheme)
+
+        composeTestRule.onNodeWithTag("nav_wallpaper").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("wallpaper_empty_state").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("wallpaper_open_studio_button").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(CompanionTab.STUDIO, currentTab)
     }
 }

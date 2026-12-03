@@ -49,6 +49,7 @@ class LunaInputMethodService : InputMethodService() {
     private lateinit var settingsRepository: LunaSettingsRepository
     private lateinit var dictionary: EnglishDictionary
     private lateinit var hapticHelper: HapticHelper
+    private lateinit var keySoundHelper: KeySoundHelper
     private lateinit var controller: KeyboardController
 
     private var clipboardManager: ClipboardManager? = null
@@ -67,6 +68,7 @@ class LunaInputMethodService : InputMethodService() {
         settingsRepository = LunaSettingsRepository(applicationContext)
         dictionary = EnglishDictionary()
         hapticHelper = HapticHelper(applicationContext)
+        keySoundHelper = KeySoundHelper()
 
         val imeConnection = AndroidImeConnection(
             inputConnectionProvider = { currentInputConnection },
@@ -76,6 +78,9 @@ class LunaInputMethodService : InputMethodService() {
                 repeat(kotlin.math.abs(steps)) {
                     sendDownUpKeyEvents(code)
                 }
+            },
+            sendEditKeyEvent = { keyCode ->
+                sendDownUpKeyEvents(keyCode)
             },
         )
 
@@ -165,6 +170,11 @@ class LunaInputMethodService : InputMethodService() {
                         onQuickPastePressed = controller::onQuickPastePressed,
                         onDismissQuickPaste = controller::onDismissQuickPaste,
                         onClipboardItemSelected = controller::onClipboardItemSelected,
+                        onTogglePinClipboardClip = { clip ->
+                            serviceScope.launch {
+                                settingsRepository.toggleClipboardPin(clip)
+                            }
+                        },
                         onDeleteClipboardClip = { clip ->
                             controller.onClipboardClipRemoved(clip)
                             serviceScope.launch {
@@ -178,6 +188,18 @@ class LunaInputMethodService : InputMethodService() {
                             }
                         },
                         onMoveCursor = controller::onMoveCursor,
+                        onTextEditAction = controller::onTextEditAction,
+                        onDeleteWord = controller::onDeleteWord,
+                        onToggleVideoAudio = {
+                            serviceScope.launch {
+                                settingsRepository.setCustomVideoAudioEnabled(!prefs.customVideoAudioEnabled)
+                            }
+                        },
+                        onToggleIncognito = {
+                            serviceScope.launch {
+                                settingsRepository.setIncognitoMode(!prefs.incognitoMode)
+                            }
+                        },
                         onGlobePressed = controller::onGlobePressed,
                         onSettingsPressed = controller::onSettingsPressed,
                         onOneHandedModeChange = { mode ->
@@ -191,11 +213,23 @@ class LunaInputMethodService : InputMethodService() {
                                 enabled = prefs.hapticEnabled,
                                 strengthMs = prefs.hapticStrengthMs,
                             )
+                            keySoundHelper.playKeyTap(
+                                enabled = prefs.keySoundEnabled,
+                                volume = prefs.keySoundVolume,
+                                profile = prefs.keySoundProfile,
+                                isSpecialKey = false,
+                            )
                         },
                         onLongPressHaptic = {
                             hapticHelper.triggerLongPress(
                                 view = rootComposeView,
                                 enabled = prefs.hapticEnabled,
+                            )
+                            keySoundHelper.playKeyTap(
+                                enabled = prefs.keySoundEnabled,
+                                volume = prefs.keySoundVolume,
+                                profile = prefs.keySoundProfile,
+                                isSpecialKey = true,
                             )
                         },
                     )
@@ -254,6 +288,7 @@ class LunaInputMethodService : InputMethodService() {
         runCatching {
             clipboardManager?.removePrimaryClipChangedListener(clipChangedListener)
         }
+        keySoundHelper.release()
         lifecycleOwner.onDestroy()
         serviceScope.cancel()
         rootComposeView = null
@@ -277,7 +312,7 @@ class LunaInputMethodService : InputMethodService() {
             }
 
             val text = clip.getItemAt(0)?.coerceToText(applicationContext)?.toString()
-            if (!text.isNullOrBlank() && text != lastObservedClipboardText) {
+            if (!text.isNullOrBlank() && text != lastObservedClipboardText && !preferencesFlow.value.incognitoMode) {
                 lastObservedClipboardText = text
                 controller.onClipboardCopied(text)
                 serviceScope.launch {

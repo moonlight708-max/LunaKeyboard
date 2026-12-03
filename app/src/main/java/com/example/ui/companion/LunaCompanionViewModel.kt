@@ -8,6 +8,7 @@ import android.view.inputmethod.InputMethodManager
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.KeySoundProfile
 import com.example.data.KeyboardMediaStorage
 import com.example.data.KeyboardPreferences
 import com.example.data.LunaFontStyle
@@ -28,8 +29,8 @@ import kotlinx.coroutines.launch
 enum class CompanionTab {
     HOME,
     STUDIO,
+    WALLPAPER,
     TYPING,
-    PROFILE,
 }
 
 @Immutable
@@ -156,6 +157,26 @@ class LunaCompanionViewModel(application: Application) : AndroidViewModel(applic
         repository.setCustomTextAlpha(alpha)
     }
 
+    fun setCustomVideoAudioEnabled(enabled: Boolean) = viewModelScope.launch {
+        repository.setCustomVideoAudioEnabled(enabled)
+    }
+
+    fun setCustomVideoVolume(volume: Float) = viewModelScope.launch {
+        repository.setCustomVideoVolume(volume)
+    }
+
+    fun setKeySoundEnabled(enabled: Boolean) = viewModelScope.launch {
+        repository.setKeySoundEnabled(enabled)
+    }
+
+    fun setKeySoundVolume(volume: Float) = viewModelScope.launch {
+        repository.setKeySoundVolume(volume)
+    }
+
+    fun setKeySoundProfile(profile: KeySoundProfile) = viewModelScope.launch {
+        repository.setKeySoundProfile(profile)
+    }
+
     fun setKeyboardHeightScale(scale: Float) = viewModelScope.launch {
         repository.setKeyboardHeightScale(scale)
     }
@@ -200,6 +221,14 @@ class LunaCompanionViewModel(application: Application) : AndroidViewModel(applic
         repository.setDoubleSpacePeriod(enabled)
     }
 
+    fun setSwipeBackspaceDeletesWord(enabled: Boolean) = viewModelScope.launch {
+        repository.setSwipeBackspaceDeletesWord(enabled)
+    }
+
+    fun setIncognitoMode(enabled: Boolean) = viewModelScope.launch {
+        repository.setIncognitoMode(enabled)
+    }
+
     fun setAutoFullscreen(enabled: Boolean) = viewModelScope.launch {
         repository.setAutoFullscreen(enabled)
     }
@@ -210,5 +239,15 @@ class LunaCompanionViewModel(application: Application) : AndroidViewModel(applic
 
     fun removeCustomWord(word: String) = viewModelScope.launch {
         repository.removeCustomWord(word)
+    }
+
+    fun toggleClipboardPin(clip: String) = viewModelScope.launch {
+        repository.toggleClipboardPin(clip)
+    }
+
+    fun applyBundledWallpaper(wallpaper: BundledVideoWallpaper) = viewModelScope.launch {
+        val context = getApplication<Application>().applicationContext
+        val rawUri = Uri.parse("android.resource://${context.packageName}/${wallpaper.rawResId}")
+        setCustomBackgroundFromUri(rawUri)
     }
 }

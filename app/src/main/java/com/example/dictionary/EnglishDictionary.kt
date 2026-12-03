@@ -35,6 +35,11 @@ class EnglishDictionary {
     private val wordRanks = HashMap<String, Int>(4096)
     private val exactCaseForms = HashMap<String, String>(64)
     private val learnedWords = ConcurrentHashMap<String, Int>()
+    private val suggestionCache = object : LinkedHashMap<String, SuggestionResult>(128, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, SuggestionResult>?): Boolean {
+            return size > 96
+        }
+    }
 
     @Volatile
     var isLoaded: Boolean = false
@@ -66,6 +71,9 @@ class EnglishDictionary {
             }
         }
         isLoaded = true
+        synchronized(suggestionCache) {
+            suggestionCache.clear()
+        }
     }
 
     fun learnWord(word: String) {
@@ -76,6 +84,9 @@ class EnglishDictionary {
             insertIntoTrie(lower, 50)
             if (clean != lower) {
                 exactCaseForms[lower] = clean
+            }
+            synchronized(suggestionCache) {
+                suggestionCache.clear()
             }
         }
     }
@@ -99,6 +110,11 @@ class EnglishDictionary {
 
         if (rawInput.any { it.isDigit() }) {
             return SuggestionResult(emptyList(), null)
+        }
+
+        val cacheKey = "$rawInput|$maxResults"
+        synchronized(suggestionCache) {
+            suggestionCache[cacheKey]?.let { return it }
         }
 
         val lower = rawInput.lowercase(Locale.US)
@@ -205,10 +221,14 @@ class EnglishDictionary {
             }
         }.distinctBy { it.text }.take(maxResults)
 
-        return SuggestionResult(
+        val result = SuggestionResult(
             suggestions = items,
             autoCorrectWord = bestCorrection,
         )
+        synchronized(suggestionCache) {
+            suggestionCache[cacheKey] = result
+        }
+        return result
     }
 
     private fun insertIntoTrie(word: String, rank: Int) {
@@ -265,9 +285,9 @@ class EnglishDictionary {
             }
         }
 
-        // If no distance-1 correction found, inspect distance-2 for common words (rank <= 1500)
-        if (scored.isEmpty() && lower.length >= 3) {
-            val limited = candidates1.take(80)
+        // If no distance-1 correction found, inspect distance-2 for short common words (rank <= 1500)
+        if (scored.isEmpty() && lower.length in 3..9) {
+            val limited = candidates1.take(28)
             for ((mid, _) in limited) {
                 for ((candidate, penalty) in generateEdits1(mid)) {
                     val rank = wordRanks[candidate]

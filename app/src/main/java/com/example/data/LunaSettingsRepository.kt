@@ -31,6 +31,11 @@ class LunaSettingsRepository(private val context: Context) {
         val CUSTOM_BG_DIM = floatPreferencesKey("custom_bg_dim")
         val CUSTOM_KEY_ALPHA = floatPreferencesKey("custom_key_alpha")
         val CUSTOM_TEXT_ALPHA = floatPreferencesKey("custom_text_alpha")
+        val CUSTOM_VIDEO_AUDIO_ENABLED = booleanPreferencesKey("custom_video_audio_enabled")
+        val CUSTOM_VIDEO_VOLUME = floatPreferencesKey("custom_video_volume")
+        val KEY_SOUND_ENABLED = booleanPreferencesKey("key_sound_enabled")
+        val KEY_SOUND_VOLUME = floatPreferencesKey("key_sound_volume")
+        val KEY_SOUND_PROFILE = stringPreferencesKey("key_sound_profile")
         val SHOW_NUMBER_ROW = booleanPreferencesKey("show_number_row")
         val HAPTIC_ENABLED = booleanPreferencesKey("haptic_enabled")
         val HAPTIC_STRENGTH_MS = intPreferencesKey("haptic_strength_ms")
@@ -38,12 +43,15 @@ class LunaSettingsRepository(private val context: Context) {
         val AUTO_CORRECT_ENABLED = booleanPreferencesKey("auto_correct_enabled")
         val AUTO_CAP_ENABLED = booleanPreferencesKey("auto_cap_enabled")
         val DOUBLE_SPACE_PERIOD = booleanPreferencesKey("double_space_period")
+        val SWIPE_BACKSPACE_WORD = booleanPreferencesKey("swipe_backspace_word")
+        val INCOGNITO_MODE = booleanPreferencesKey("incognito_mode")
         val AUTO_FULLSCREEN = booleanPreferencesKey("auto_fullscreen")
         val KEYBOARD_HEIGHT_SCALE = floatPreferencesKey("keyboard_height_scale")
         val ONE_HANDED_MODE = stringPreferencesKey("one_handed_mode")
         val TEXT_SHORTCUTS = stringPreferencesKey("text_shortcuts_json")
         val CUSTOM_WORDS = stringSetPreferencesKey("custom_words")
         val CLIPBOARD_HISTORY = stringPreferencesKey("clipboard_history_json")
+        val PINNED_CLIPBOARD_CLIPS = stringSetPreferencesKey("pinned_clipboard_clips")
     }
 
     val preferencesFlow: Flow<KeyboardPreferences> = context.lunaDataStore.data.map { prefs ->
@@ -59,6 +67,9 @@ class LunaSettingsRepository(private val context: Context) {
         val bgTypeName = prefs[Keys.CUSTOM_BG_TYPE] ?: CustomBackgroundType.NONE.name
         val bgType = runCatching { CustomBackgroundType.valueOf(bgTypeName) }
             .getOrDefault(CustomBackgroundType.NONE)
+        val soundProfileName = prefs[Keys.KEY_SOUND_PROFILE] ?: KeySoundProfile.SOFT_POP.name
+        val soundProfile = runCatching { KeySoundProfile.valueOf(soundProfileName) }
+            .getOrDefault(KeySoundProfile.SOFT_POP)
         val targetFps = if ((prefs[Keys.ANIMATION_TARGET_FPS] ?: 90) >= 90) 90 else 60
         KeyboardPreferences(
             themeMode = themeMode,
@@ -69,6 +80,11 @@ class LunaSettingsRepository(private val context: Context) {
             customBackgroundDim = (prefs[Keys.CUSTOM_BG_DIM] ?: 0.35f).coerceIn(0.0f, 0.85f),
             customKeyAlpha = (prefs[Keys.CUSTOM_KEY_ALPHA] ?: 0.48f).coerceIn(0.0f, 0.95f),
             customTextAlpha = (prefs[Keys.CUSTOM_TEXT_ALPHA] ?: 1.0f).coerceIn(0.30f, 1.0f),
+            customVideoAudioEnabled = prefs[Keys.CUSTOM_VIDEO_AUDIO_ENABLED] ?: true,
+            customVideoVolume = (prefs[Keys.CUSTOM_VIDEO_VOLUME] ?: 0.70f).coerceIn(0.0f, 1.0f),
+            keySoundEnabled = prefs[Keys.KEY_SOUND_ENABLED] ?: false,
+            keySoundVolume = (prefs[Keys.KEY_SOUND_VOLUME] ?: 0.55f).coerceIn(0.0f, 1.0f),
+            keySoundProfile = soundProfile,
             showNumberRow = prefs[Keys.SHOW_NUMBER_ROW] ?: true,
             hapticEnabled = prefs[Keys.HAPTIC_ENABLED] ?: true,
             hapticStrengthMs = (prefs[Keys.HAPTIC_STRENGTH_MS] ?: 18).coerceIn(8, 40),
@@ -76,12 +92,15 @@ class LunaSettingsRepository(private val context: Context) {
             autoCorrectEnabled = prefs[Keys.AUTO_CORRECT_ENABLED] ?: true,
             autoCapEnabled = prefs[Keys.AUTO_CAP_ENABLED] ?: true,
             doubleSpacePeriod = prefs[Keys.DOUBLE_SPACE_PERIOD] ?: true,
+            swipeBackspaceDeletesWord = prefs[Keys.SWIPE_BACKSPACE_WORD] ?: true,
+            incognitoMode = prefs[Keys.INCOGNITO_MODE] ?: false,
             autoFullscreen = prefs[Keys.AUTO_FULLSCREEN] ?: true,
             keyboardHeightScale = (prefs[Keys.KEYBOARD_HEIGHT_SCALE] ?: 1.0f).coerceIn(0.80f, 1.25f),
             oneHandedMode = oneHandedMode,
             textShortcuts = decodeTextShortcuts(prefs[Keys.TEXT_SHORTCUTS]),
             customWords = prefs[Keys.CUSTOM_WORDS] ?: emptySet(),
             clipboardHistory = decodeClipboardHistory(prefs[Keys.CLIPBOARD_HISTORY]),
+            pinnedClipboardClips = prefs[Keys.PINNED_CLIPBOARD_CLIPS] ?: emptySet(),
         )
     }
 
@@ -124,6 +143,26 @@ class LunaSettingsRepository(private val context: Context) {
         context.lunaDataStore.edit { it[Keys.CUSTOM_TEXT_ALPHA] = alpha.coerceIn(0.30f, 1.0f) }
     }
 
+    suspend fun setCustomVideoAudioEnabled(enabled: Boolean) {
+        context.lunaDataStore.edit { it[Keys.CUSTOM_VIDEO_AUDIO_ENABLED] = enabled }
+    }
+
+    suspend fun setCustomVideoVolume(volume: Float) {
+        context.lunaDataStore.edit { it[Keys.CUSTOM_VIDEO_VOLUME] = volume.coerceIn(0.0f, 1.0f) }
+    }
+
+    suspend fun setKeySoundEnabled(enabled: Boolean) {
+        context.lunaDataStore.edit { it[Keys.KEY_SOUND_ENABLED] = enabled }
+    }
+
+    suspend fun setKeySoundVolume(volume: Float) {
+        context.lunaDataStore.edit { it[Keys.KEY_SOUND_VOLUME] = volume.coerceIn(0.0f, 1.0f) }
+    }
+
+    suspend fun setKeySoundProfile(profile: KeySoundProfile) {
+        context.lunaDataStore.edit { it[Keys.KEY_SOUND_PROFILE] = profile.name }
+    }
+
     suspend fun setShowNumberRow(enabled: Boolean) {
         context.lunaDataStore.edit { it[Keys.SHOW_NUMBER_ROW] = enabled }
     }
@@ -150,6 +189,14 @@ class LunaSettingsRepository(private val context: Context) {
 
     suspend fun setDoubleSpacePeriod(enabled: Boolean) {
         context.lunaDataStore.edit { it[Keys.DOUBLE_SPACE_PERIOD] = enabled }
+    }
+
+    suspend fun setSwipeBackspaceDeletesWord(enabled: Boolean) {
+        context.lunaDataStore.edit { it[Keys.SWIPE_BACKSPACE_WORD] = enabled }
+    }
+
+    suspend fun setIncognitoMode(enabled: Boolean) {
+        context.lunaDataStore.edit { it[Keys.INCOGNITO_MODE] = enabled }
     }
 
     suspend fun setAutoFullscreen(enabled: Boolean) {
@@ -204,9 +251,32 @@ class LunaSettingsRepository(private val context: Context) {
     suspend fun addClipboardClip(text: String) {
         if (text.isBlank()) return
         context.lunaDataStore.edit { prefs ->
+            val pinned = prefs[Keys.PINNED_CLIPBOARD_CLIPS] ?: emptySet()
             val current = decodeClipboardHistory(prefs[Keys.CLIPBOARD_HISTORY])
-            val updated = (listOf(text) + current.filter { it != text }).take(20)
+            val pinnedItems = current.filter { it in pinned && it != text }
+            val unpinnedItems = current.filter { it !in pinned && it != text }
+            val updated = if (text in pinned) {
+                listOf(text) + pinnedItems + unpinnedItems.take(20)
+            } else {
+                pinnedItems + (listOf(text) + unpinnedItems).take(20)
+            }
             prefs[Keys.CLIPBOARD_HISTORY] = encodeClipboardHistory(updated)
+        }
+    }
+
+    suspend fun toggleClipboardPin(text: String) {
+        if (text.isBlank()) return
+        context.lunaDataStore.edit { prefs ->
+            val pinned = (prefs[Keys.PINNED_CLIPBOARD_CLIPS] ?: emptySet()).toMutableSet()
+            if (text in pinned) {
+                pinned.remove(text)
+            } else {
+                pinned.add(text)
+            }
+            prefs[Keys.PINNED_CLIPBOARD_CLIPS] = pinned
+            val current = decodeClipboardHistory(prefs[Keys.CLIPBOARD_HISTORY])
+            val reordered = current.filter { it in pinned } + current.filter { it !in pinned }
+            prefs[Keys.CLIPBOARD_HISTORY] = encodeClipboardHistory(reordered)
         }
     }
 
@@ -215,12 +285,19 @@ class LunaSettingsRepository(private val context: Context) {
             val current = decodeClipboardHistory(prefs[Keys.CLIPBOARD_HISTORY])
             val updated = current.filter { it != text }
             prefs[Keys.CLIPBOARD_HISTORY] = encodeClipboardHistory(updated)
+            val pinned = prefs[Keys.PINNED_CLIPBOARD_CLIPS] ?: emptySet()
+            if (text in pinned) {
+                prefs[Keys.PINNED_CLIPBOARD_CLIPS] = pinned - text
+            }
         }
     }
 
     suspend fun clearClipboardHistory() {
         context.lunaDataStore.edit { prefs ->
-            prefs[Keys.CLIPBOARD_HISTORY] = "[]"
+            val pinned = prefs[Keys.PINNED_CLIPBOARD_CLIPS] ?: emptySet()
+            val current = decodeClipboardHistory(prefs[Keys.CLIPBOARD_HISTORY])
+            val keptPinned = current.filter { it in pinned }
+            prefs[Keys.CLIPBOARD_HISTORY] = encodeClipboardHistory(keptPinned)
         }
     }
 

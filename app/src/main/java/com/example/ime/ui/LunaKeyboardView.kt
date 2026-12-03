@@ -53,8 +53,13 @@ import androidx.compose.material.icons.filled.KeyboardCapslock
 import androidx.compose.material.icons.filled.KeyboardTab
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.OpenInFull
+import androidx.compose.material.icons.filled.OpenWith
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.VolumeOff
+import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -63,6 +68,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -73,7 +79,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -108,6 +113,7 @@ import com.example.ime.model.KeyboardLayouts
 import com.example.ime.model.KeyboardPage
 import com.example.ime.model.ShiftState
 import com.example.ime.model.SpecialKeyType
+import com.example.ime.model.TextEditAction
 import com.example.ui.theme.AnimatedThemeBackdrop
 import com.example.ui.theme.CustomMediaBackdrop
 import com.example.ui.theme.LocalLunaHintFontFamily
@@ -149,9 +155,14 @@ fun LunaKeyboardView(
     onQuickPastePressed: () -> Unit = {},
     onDismissQuickPaste: () -> Unit = {},
     onClipboardItemSelected: (String) -> Unit = {},
+    onTogglePinClipboardClip: (String) -> Unit = {},
     onDeleteClipboardClip: (String) -> Unit = {},
     onClearClipboardHistory: () -> Unit = {},
     onMoveCursor: (Int) -> Unit = {},
+    onTextEditAction: (TextEditAction) -> Unit = {},
+    onDeleteWord: () -> Unit = {},
+    onToggleVideoAudio: () -> Unit = {},
+    onToggleIncognito: () -> Unit = {},
     onGlobePressed: () -> Unit,
     onSettingsPressed: () -> Unit,
     onOneHandedModeChange: (OneHandedMode) -> Unit = {},
@@ -271,10 +282,16 @@ fun LunaKeyboardView(
             }
 
             if (hasCustomBg) {
+                val videoVolume = if (preferences.customVideoAudioEnabled) {
+                    preferences.customVideoVolume.coerceIn(0f, 1f)
+                } else {
+                    0f
+                }
                 CustomMediaBackdrop(
                     mediaPath = preferences.customBackgroundPath,
                     mediaType = preferences.customBackgroundType,
                     dimAlpha = preferences.customBackgroundDim,
+                    videoVolume = videoVolume,
                     modifier = Modifier.matchParentSize(),
                 )
             } else {
@@ -323,6 +340,10 @@ fun LunaKeyboardView(
                 ) {
                 SuggestionAndToolbarStrip(
                     uiState = uiState,
+                    isIncognito = preferences.incognitoMode,
+                    hasVideoBackground = preferences.customBackgroundType == CustomBackgroundType.VIDEO &&
+                        preferences.customBackgroundPath.isNotBlank(),
+                    isVideoAudioEnabled = preferences.customVideoAudioEnabled,
                     onSuggestionSelected = {
                         onTapHaptic()
                         onSuggestionSelected(it)
@@ -361,6 +382,23 @@ fun LunaKeyboardView(
                             KeyboardPage.CLIPBOARD
                         }
                         onPageSelected(nextPage)
+                    },
+                    onToggleTextTools = {
+                        onTapHaptic()
+                        val nextPage = if (uiState.currentPage == KeyboardPage.TEXT_TOOLS) {
+                            KeyboardPage.QWERTY
+                        } else {
+                            KeyboardPage.TEXT_TOOLS
+                        }
+                        onPageSelected(nextPage)
+                    },
+                    onToggleVideoAudio = {
+                        onTapHaptic()
+                        onToggleVideoAudio()
+                    },
+                    onToggleIncognito = {
+                        onTapHaptic()
+                        onToggleIncognito()
                     },
                     onOpenSettings = {
                         onTapHaptic()
@@ -414,10 +452,23 @@ fun LunaKeyboardView(
                         KeyboardPage.CLIPBOARD -> {
                             ClipboardPanel(
                                 items = uiState.clipboardHistory,
+                                pinnedClips = preferences.pinnedClipboardClips,
                                 heightScale = heightScale,
                                 onClipSelected = onClipboardItemSelected,
+                                onTogglePinClip = onTogglePinClipboardClip,
                                 onDeleteClip = onDeleteClipboardClip,
                                 onClearAll = onClearClipboardHistory,
+                                onBackspace = onBackspacePressed,
+                                onReturnToAbc = { onPageSelected(KeyboardPage.QWERTY) },
+                                onTapFeedback = onTapHaptic,
+                            )
+                        }
+                        KeyboardPage.TEXT_TOOLS -> {
+                            TextToolsPanel(
+                                heightScale = heightScale,
+                                onMoveCursor = onMoveCursor,
+                                onTextEditAction = onTextEditAction,
+                                onDeleteWord = onDeleteWord,
                                 onBackspace = onBackspacePressed,
                                 onReturnToAbc = { onPageSelected(KeyboardPage.QWERTY) },
                                 onTapFeedback = onTapHaptic,
@@ -436,7 +487,10 @@ fun LunaKeyboardView(
                                     )
                                     KeyboardPage.SYMBOLS_PRIMARY -> KeyboardLayouts.symbolsPrimaryRows
                                     KeyboardPage.SYMBOLS_SECONDARY -> KeyboardLayouts.symbolsSecondaryRows
-                                    KeyboardPage.EMOJI, KeyboardPage.GIF, KeyboardPage.CLIPBOARD -> emptyList()
+                                    KeyboardPage.EMOJI,
+                                    KeyboardPage.GIF,
+                                    KeyboardPage.CLIPBOARD,
+                                    KeyboardPage.TEXT_TOOLS -> emptyList()
                                 }
                             }
 
@@ -447,44 +501,54 @@ fun LunaKeyboardView(
                                 verticalArrangement = Arrangement.spacedBy(metrics.verticalGap * heightScale),
                             ) {
                                 rows.forEachIndexed { rowIndex, rowKeys ->
-                                    val isCompactRow2 = page == KeyboardPage.QWERTY &&
-                                        ((preferences.showNumberRow && rowIndex == 2) ||
-                                            (!preferences.showNumberRow && rowIndex == 1))
-                                    val isNumberRow = (page == KeyboardPage.QWERTY &&
-                                        preferences.showNumberRow && rowIndex == 0) ||
-                                        (page == KeyboardPage.SYMBOLS_PRIMARY && rowIndex == 0)
+                                    key(page, rowIndex) {
+                                        val isCompactRow2 = page == KeyboardPage.QWERTY &&
+                                            ((preferences.showNumberRow && rowIndex == 2) ||
+                                                (!preferences.showNumberRow && rowIndex == 1))
+                                        val isNumberRow = (page == KeyboardPage.QWERTY &&
+                                            preferences.showNumberRow && rowIndex == 0) ||
+                                            (page == KeyboardPage.SYMBOLS_PRIMARY && rowIndex == 0)
 
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = if (isCompactRow2) metrics.row2SideIndent else 0.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(metrics.horizontalGap),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        rowKeys.forEach { keySpec ->
-                                            KeyButton(
-                                                keySpec = keySpec,
-                                                shiftState = uiState.shiftState,
-                                                imeAction = uiState.imeAction,
-                                                isNumberRow = isNumberRow,
-                                                heightScale = heightScale,
-                                                metrics = metrics,
-                                                keyPopupEnabled = preferences.keyPopupEnabled,
-                                                rootCoordinatesProvider = { rootCoordinates },
-                                                onShowPreview = { activeKeyPopup = it },
-                                                onShowLongPress = { longPressPopup = it },
-                                                onTapHaptic = onTapHaptic,
-                                                onLongPressHaptic = onLongPressHaptic,
-                                                onCharCommitted = onCharTyped,
-                                                onSpacePressed = onSpacePressed,
-                                                onBackspacePressed = onBackspacePressed,
-                                                onShiftPressed = onShiftPressed,
-                                                onEnterPressed = onEnterPressed,
-                                                onPageSelected = onPageSelected,
-                                                onMoveCursor = onMoveCursor,
-                                                onGlobePressed = onGlobePressed,
-                                                modifier = Modifier.weight(keySpec.weight),
-                                            )
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = if (isCompactRow2) metrics.row2SideIndent else 0.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(metrics.horizontalGap),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            rowKeys.forEach { keySpec ->
+                                                val specId = when (keySpec) {
+                                                    is KeySpec.CharKey -> keySpec.id
+                                                    is KeySpec.ActionKey -> keySpec.id
+                                                }
+                                                key(specId) {
+                                                    KeyButton(
+                                                        keySpec = keySpec,
+                                                        shiftState = uiState.shiftState,
+                                                        imeAction = uiState.imeAction,
+                                                        isNumberRow = isNumberRow,
+                                                        heightScale = heightScale,
+                                                        metrics = metrics,
+                                                        keyPopupEnabled = preferences.keyPopupEnabled,
+                                                        swipeBackspaceDeletesWord = preferences.swipeBackspaceDeletesWord,
+                                                        rootCoordinatesProvider = { rootCoordinates },
+                                                        onShowPreview = { activeKeyPopup = it },
+                                                        onShowLongPress = { longPressPopup = it },
+                                                        onTapHaptic = onTapHaptic,
+                                                        onLongPressHaptic = onLongPressHaptic,
+                                                        onCharCommitted = onCharTyped,
+                                                        onSpacePressed = onSpacePressed,
+                                                        onBackspacePressed = onBackspacePressed,
+                                                        onDeleteWord = onDeleteWord,
+                                                        onShiftPressed = onShiftPressed,
+                                                        onEnterPressed = onEnterPressed,
+                                                        onPageSelected = onPageSelected,
+                                                        onMoveCursor = onMoveCursor,
+                                                        onGlobePressed = onGlobePressed,
+                                                        modifier = Modifier.weight(keySpec.weight),
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -577,12 +641,18 @@ private fun OneHandedSideDock(
 @Composable
 private fun SuggestionAndToolbarStrip(
     uiState: KeyboardUiState,
+    isIncognito: Boolean,
+    hasVideoBackground: Boolean,
+    isVideoAudioEnabled: Boolean,
     onSuggestionSelected: (SuggestionItem) -> Unit,
     onQuickPastePressed: () -> Unit,
     onDismissQuickPaste: () -> Unit,
     onToggleEmoji: () -> Unit,
     onToggleGif: () -> Unit,
     onToggleClipboard: () -> Unit,
+    onToggleTextTools: () -> Unit,
+    onToggleVideoAudio: () -> Unit,
+    onToggleIncognito: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     val colors = LocalLunaKeyboardColors.current
@@ -600,7 +670,7 @@ private fun SuggestionAndToolbarStrip(
         IconButton(
             onClick = onToggleEmoji,
             modifier = Modifier
-                .size(32.dp)
+                .size(30.dp)
                 .testTag("strip_emoji_button"),
         ) {
             Icon(
@@ -618,7 +688,7 @@ private fun SuggestionAndToolbarStrip(
         IconButton(
             onClick = onToggleGif,
             modifier = Modifier
-                .size(32.dp)
+                .size(30.dp)
                 .testTag("strip_gif_button"),
         ) {
             Icon(
@@ -629,20 +699,38 @@ private fun SuggestionAndToolbarStrip(
                 } else {
                     colors.modifierKeyText
                 },
-                modifier = Modifier.size(19.dp),
+                modifier = Modifier.size(18.dp),
             )
         }
 
         IconButton(
             onClick = onToggleClipboard,
             modifier = Modifier
-                .size(32.dp)
+                .size(30.dp)
                 .testTag("strip_clipboard_button"),
         ) {
             Icon(
                 imageVector = Icons.Filled.ContentPaste,
                 contentDescription = stringResource(R.string.cd_clipboard),
                 tint = if (uiState.currentPage == KeyboardPage.CLIPBOARD) {
+                    colors.accentKeyBackground
+                } else {
+                    colors.modifierKeyText
+                },
+                modifier = Modifier.size(17.dp),
+            )
+        }
+
+        IconButton(
+            onClick = onToggleTextTools,
+            modifier = Modifier
+                .size(30.dp)
+                .testTag("strip_text_tools_button"),
+        ) {
+            Icon(
+                imageVector = Icons.Filled.OpenWith,
+                contentDescription = stringResource(R.string.cd_text_tools),
+                tint = if (uiState.currentPage == KeyboardPage.TEXT_TOOLS) {
                     colors.accentKeyBackground
                 } else {
                     colors.modifierKeyText
@@ -754,14 +842,60 @@ private fun SuggestionAndToolbarStrip(
                     )
                 }
             }
+        } else if (isIncognito) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "Incognito • Learning & clipboard paused",
+                    color = colors.accentKeyBackground,
+                    fontFamily = hintFont,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         } else {
             Spacer(modifier = Modifier.weight(1f))
+        }
+
+        if (hasVideoBackground) {
+            IconButton(
+                onClick = onToggleVideoAudio,
+                modifier = Modifier
+                    .size(30.dp)
+                    .testTag("strip_video_audio_button"),
+            ) {
+                Icon(
+                    imageVector = if (isVideoAudioEnabled) Icons.Filled.VolumeUp else Icons.Filled.VolumeOff,
+                    contentDescription = stringResource(R.string.cd_video_sound),
+                    tint = if (isVideoAudioEnabled) colors.accentKeyBackground else colors.keyHintText,
+                    modifier = Modifier.size(17.dp),
+                )
+            }
+        }
+
+        IconButton(
+            onClick = onToggleIncognito,
+            modifier = Modifier
+                .size(30.dp)
+                .testTag("strip_incognito_button"),
+        ) {
+            Icon(
+                imageVector = if (isIncognito) Icons.Filled.VisibilityOff else Icons.Outlined.VisibilityOff,
+                contentDescription = stringResource(R.string.cd_incognito),
+                tint = if (isIncognito) colors.accentKeyBackground else colors.modifierKeyText,
+                modifier = Modifier.size(16.dp),
+            )
         }
 
         IconButton(
             onClick = onOpenSettings,
             modifier = Modifier
-                .size(32.dp)
+                .size(30.dp)
                 .testTag("strip_settings_button"),
         ) {
             Icon(
@@ -783,6 +917,7 @@ private fun KeyButton(
     heightScale: Float,
     metrics: ResponsiveKeyboardMetrics,
     keyPopupEnabled: Boolean,
+    swipeBackspaceDeletesWord: Boolean,
     rootCoordinatesProvider: () -> LayoutCoordinates?,
     onShowPreview: (ActiveKeyPopup?) -> Unit,
     onShowLongPress: (LongPressPopupState?) -> Unit,
@@ -791,6 +926,7 @@ private fun KeyButton(
     onCharCommitted: (String) -> Unit,
     onSpacePressed: () -> Unit,
     onBackspacePressed: (Boolean) -> Unit,
+    onDeleteWord: () -> Unit,
     onShiftPressed: () -> Unit,
     onEnterPressed: () -> Unit,
     onPageSelected: (KeyboardPage) -> Unit,
@@ -821,6 +957,8 @@ private fun KeyButton(
     val currentOnCharCommitted by rememberUpdatedState(onCharCommitted)
     val currentOnSpacePressed by rememberUpdatedState(onSpacePressed)
     val currentOnBackspacePressed by rememberUpdatedState(onBackspacePressed)
+    val currentOnDeleteWord by rememberUpdatedState(onDeleteWord)
+    val currentSwipeBackspace by rememberUpdatedState(swipeBackspaceDeletesWord)
     val currentOnShiftPressed by rememberUpdatedState(onShiftPressed)
     val currentOnEnterPressed by rememberUpdatedState(onEnterPressed)
     val currentOnPageSelected by rememberUpdatedState(onPageSelected)
@@ -889,18 +1027,6 @@ private fun KeyButton(
                 scaleY = 1f - 0.082f * p
                 translationY = p * pressDepthPx
             }
-            .then(
-                if (!isTranslucentKey) {
-                    Modifier.shadow(
-                        elevation = 1.5.dp,
-                        shape = KeyCornerShape,
-                        ambientColor = colors.keyShadow,
-                        spotColor = colors.keyShadow,
-                    )
-                } else {
-                    Modifier
-                }
-            )
             .clip(KeyCornerShape)
             .then(
                 if (borderColor != Color.Transparent) {
@@ -917,6 +1043,14 @@ private fun KeyButton(
                     lerp(baseBackgroundColor, pressedBackgroundColor, p)
                 }
                 drawRect(color = bg)
+                if (!isTranslucentKey && p < 0.85f) {
+                    val shadowStripPx = 1.5.dp.toPx()
+                    drawRect(
+                        color = colors.keyShadow,
+                        topLeft = Offset(0f, size.height - shadowStripPx),
+                        size = androidx.compose.ui.geometry.Size(size.width, shadowStripPx),
+                    )
+                }
                 if (p > 0.01f) {
                     drawRoundedKeyGlow(
                         center = size.toCenter(),
@@ -970,7 +1104,20 @@ private fun KeyButton(
                     }
 
                     if (spec is KeySpec.ActionKey && spec.type == SpecialKeyType.BACKSPACE) {
-                        waitForUpOrCancellation()
+                        val swipeWordThresholdPx = with(density) { 38.dp.toPx() }
+                        var swipedWord = false
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Main)
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) break
+                            val deltaX = change.position.x - down.position.x
+                            if (currentSwipeBackspace && !swipedWord && deltaX <= -swipeWordThresholdPx) {
+                                swipedWord = true
+                                timerJob.cancel()
+                                currentLongPressHaptic()
+                                currentOnDeleteWord()
+                            }
+                        }
                         timerJob.cancel()
                         isPressed = false
                     } else {

@@ -49,7 +49,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -356,6 +358,11 @@ fun GifPickerPanel(
                     }
                 }
                 else -> {
+                    val sharedMovieClock = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+                        rememberFrameClockSeconds(active = true, targetFps = minOf(targetFps, 24))
+                    } else {
+                        remember { mutableFloatStateOf(0f) }
+                    }
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(columnCount),
                         modifier = Modifier.fillMaxSize(),
@@ -386,7 +393,7 @@ fun GifPickerPanel(
                                     contentDescription = gifItem.title,
                                     accentColor = colors.accentKeyBackground,
                                     fallbackColor = colors.keyHintText,
-                                    targetFps = targetFps,
+                                    sharedMovieTimeState = sharedMovieClock,
                                     modifier = Modifier.fillMaxSize(),
                                 )
 
@@ -624,7 +631,7 @@ private fun AnimatedGifThumbnail(
     contentDescription: String,
     accentColor: Color,
     fallbackColor: Color,
-    targetFps: Int,
+    sharedMovieTimeState: State<Float>,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -724,12 +731,11 @@ private fun AnimatedGifThumbnail(
             )
         }
         is GifThumbState.MovieReady -> {
-            val timeSeconds by rememberFrameClockSeconds(active = true, targetFps = targetFps)
             Canvas(modifier = modifier) {
                 @Suppress("DEPRECATION")
                 val movie = state.movie
                 val duration = movie.duration().takeIf { it > 0 } ?: 1000
-                val relTime = ((timeSeconds * 1000f).toInt() % duration).coerceAtLeast(0)
+                val relTime = ((sharedMovieTimeState.value * 1000f).toInt() % duration).coerceAtLeast(0)
                 movie.setTime(relTime)
                 val mw = movie.width().toFloat().coerceAtLeast(1f)
                 val mh = movie.height().toFloat().coerceAtLeast(1f)

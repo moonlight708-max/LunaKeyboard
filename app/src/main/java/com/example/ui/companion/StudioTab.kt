@@ -18,11 +18,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Dialpad
 import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Height
 import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material.icons.filled.TouchApp
@@ -39,6 +42,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -52,13 +56,16 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.data.KeySoundProfile
 import com.example.data.KeyboardPreferences
 import com.example.data.LunaFontStyle
 import com.example.data.LunaThemeMode
 import com.example.data.OneHandedMode
 import com.example.dictionary.EnglishDictionary
 import com.example.ime.ImeConnection
+import com.example.ime.KeySoundHelper
 import com.example.ime.KeyboardController
+import com.example.ime.model.TextEditAction
 import com.example.ime.ui.LunaKeyboardView
 import com.example.ui.theme.LunaTheme
 import kotlin.math.roundToInt
@@ -140,6 +147,20 @@ private class StudioPreviewConnection(
     }
 
     override fun sendCursorMove(steps: Int) = Unit
+
+    override fun performTextEditAction(action: TextEditAction): Boolean {
+        return when (action) {
+            TextEditAction.CUT -> {
+                clear()
+                true
+            }
+            TextEditAction.PASTE -> {
+                commitText("Luna ", 1)
+                true
+            }
+            else -> true
+        }
+    }
 }
 
 @Composable
@@ -154,6 +175,11 @@ fun StudioTab(
     onCustomBackgroundDimChange: (Float) -> Unit = {},
     onCustomKeyAlphaChange: (Float) -> Unit = {},
     onCustomTextAlphaChange: (Float) -> Unit = {},
+    onCustomVideoAudioEnabledChange: (Boolean) -> Unit = {},
+    onCustomVideoVolumeChange: (Float) -> Unit = {},
+    onKeySoundEnabledChange: (Boolean) -> Unit = {},
+    onKeySoundVolumeChange: (Float) -> Unit = {},
+    onKeySoundProfileChange: (KeySoundProfile) -> Unit = {},
     onKeyboardHeightScaleChange: (Float) -> Unit = {},
     onOneHandedModeChange: (OneHandedMode) -> Unit = {},
     onShowNumberRowChange: (Boolean) -> Unit,
@@ -161,6 +187,7 @@ fun StudioTab(
     onHapticEnabledChange: (Boolean) -> Unit,
     onHapticStrengthChange: (Int) -> Unit,
     onAutoFullscreenChange: (Boolean) -> Unit = {},
+    onToggleIncognito: () -> Unit = {},
     onTestHaptic: () -> Unit,
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -184,6 +211,10 @@ fun StudioTab(
             dictionary = dictionary,
             imeConnection = previewConnection,
         )
+    }
+    val keySoundHelper = remember { KeySoundHelper() }
+    DisposableEffect(keySoundHelper) {
+        onDispose { keySoundHelper.release() }
     }
 
     LaunchedEffect(preferences) {
@@ -298,16 +329,34 @@ fun StudioTab(
                             onDeleteClipboardClip = previewController::onClipboardClipRemoved,
                             onClearClipboardHistory = previewController::onClipboardCleared,
                             onMoveCursor = previewController::onMoveCursor,
+                            onTextEditAction = previewController::onTextEditAction,
+                            onDeleteWord = previewController::onDeleteWord,
+                            onToggleVideoAudio = {
+                                onCustomVideoAudioEnabledChange(!preferences.customVideoAudioEnabled)
+                            },
+                            onToggleIncognito = onToggleIncognito,
                             onGlobePressed = {},
                             onSettingsPressed = {},
                             onOneHandedModeChange = onOneHandedModeChange,
                             onTapHaptic = {
                                 if (preferences.hapticEnabled) onTestHaptic()
+                                keySoundHelper.playKeyTap(
+                                    enabled = preferences.keySoundEnabled,
+                                    volume = preferences.keySoundVolume,
+                                    profile = preferences.keySoundProfile,
+                                    isSpecialKey = false,
+                                )
                             },
                             onLongPressHaptic = {
                                 if (preferences.hapticEnabled) {
                                     view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
                                 }
+                                keySoundHelper.playKeyTap(
+                                    enabled = preferences.keySoundEnabled,
+                                    volume = preferences.keySoundVolume,
+                                    profile = preferences.keySoundProfile,
+                                    isSpecialKey = true,
+                                )
                             },
                             applyNavigationBarsPadding = false,
                         )
@@ -325,6 +374,8 @@ fun StudioTab(
             customBackgroundDim = preferences.customBackgroundDim,
             customKeyAlpha = preferences.customKeyAlpha,
             customTextAlpha = preferences.customTextAlpha,
+            customVideoAudioEnabled = preferences.customVideoAudioEnabled,
+            customVideoVolume = preferences.customVideoVolume,
             onThemeModeChange = { mode ->
                 onClearCustomBackground()
                 onThemeModeChange(mode)
@@ -340,6 +391,8 @@ fun StudioTab(
             onCustomBackgroundDimChange = onCustomBackgroundDimChange,
             onCustomKeyAlphaChange = onCustomKeyAlphaChange,
             onCustomTextAlphaChange = onCustomTextAlphaChange,
+            onCustomVideoAudioEnabledChange = onCustomVideoAudioEnabledChange,
+            onCustomVideoVolumeChange = onCustomVideoVolumeChange,
         )
 
         // Layout & Tactile Feedback Controls
@@ -563,6 +616,99 @@ fun StudioTab(
                             valueRange = 8f..40f,
                             modifier = Modifier.testTag("slider_haptic_strength"),
                         )
+                    }
+                }
+
+                HorizontalDivider(color = colorScheme.outline.copy(alpha = 0.25f))
+
+                PreferenceToggleItem(
+                    icon = Icons.Filled.GraphicEq,
+                    title = "Keypress Sound Effects",
+                    subtitle = "Play crisp synthesized audio clicks on every key press",
+                    checked = preferences.keySoundEnabled,
+                    onCheckedChange = onKeySoundEnabledChange,
+                    testTag = "switch_key_sound",
+                )
+
+                AnimatedVisibility(visible = preferences.keySoundEnabled) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 34.dp, top = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Key Sound Volume: ${(preferences.keySoundVolume * 100f).roundToInt()}%",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colorScheme.onSurfaceVariant,
+                            )
+                            FilledTonalButton(
+                                onClick = {
+                                    keySoundHelper.playKeyTap(
+                                        enabled = true,
+                                        volume = preferences.keySoundVolume,
+                                        profile = preferences.keySoundProfile,
+                                        isSpecialKey = false,
+                                    )
+                                },
+                                modifier = Modifier
+                                    .height(36.dp)
+                                    .testTag("test_key_sound_button"),
+                            ) {
+                                Text("Test Sound", style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                        Slider(
+                            value = preferences.keySoundVolume,
+                            onValueChange = onKeySoundVolumeChange,
+                            valueRange = 0.05f..1.0f,
+                            modifier = Modifier.testTag("slider_key_sound_volume"),
+                        )
+                        LazyRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            items(KeySoundProfile.entries) { profile ->
+                                val selected = preferences.keySoundProfile == profile
+                                Box(
+                                    modifier = Modifier
+                                        .heightIn(min = 40.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(
+                                            if (selected) colorScheme.primaryContainer else colorScheme.surfaceVariant
+                                        )
+                                        .border(
+                                            width = if (selected) 1.5.dp else 1.dp,
+                                            color = if (selected) colorScheme.primary else colorScheme.outline.copy(alpha = 0.35f),
+                                            shape = RoundedCornerShape(12.dp),
+                                        )
+                                        .clickable {
+                                            onKeySoundProfileChange(profile)
+                                            keySoundHelper.playKeyTap(
+                                                enabled = true,
+                                                volume = preferences.keySoundVolume,
+                                                profile = profile,
+                                                isSpecialKey = false,
+                                            )
+                                        }
+                                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                                        .testTag("sound_profile_${profile.name.lowercase()}"),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = profile.label,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (selected) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }

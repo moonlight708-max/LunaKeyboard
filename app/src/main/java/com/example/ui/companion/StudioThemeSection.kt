@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PermMedia
 import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -39,6 +40,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
@@ -69,6 +71,8 @@ fun StudioAppearanceCard(
     customBackgroundDim: Float = 0.35f,
     customKeyAlpha: Float = 0.48f,
     customTextAlpha: Float = 1.0f,
+    customVideoAudioEnabled: Boolean = true,
+    customVideoVolume: Float = 0.70f,
     onThemeModeChange: (LunaThemeMode) -> Unit,
     onFontStyleChange: (LunaFontStyle) -> Unit = {},
     onTargetFpsChange: (Int) -> Unit = {},
@@ -77,10 +81,13 @@ fun StudioAppearanceCard(
     onCustomBackgroundDimChange: (Float) -> Unit = {},
     onCustomKeyAlphaChange: (Float) -> Unit = {},
     onCustomTextAlphaChange: (Float) -> Unit = {},
+    onCustomVideoAudioEnabledChange: (Boolean) -> Unit = {},
+    onCustomVideoVolumeChange: (Float) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    val sharedSwatchTime = rememberFrameClockSeconds(active = true, targetFps = targetFps)
+    // Miniature swatch cards run at 24fps so the live keyboard preview keeps smooth 60/90fps headroom
+    val sharedSwatchTime = rememberFrameClockSeconds(active = true, targetFps = 24)
     val hasCustomBg = customBackgroundType != CustomBackgroundType.NONE
 
     Card(
@@ -430,7 +437,7 @@ fun StudioAppearanceCard(
                                 fontWeight = FontWeight.SemiBold,
                             )
                             Text(
-                                text = "Use any gallery photo or looping muted video",
+                                text = "Use any gallery photo or looping video with optional sound",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colorScheme.onSurfaceVariant,
                             )
@@ -570,6 +577,70 @@ fun StudioAppearanceCard(
                             valueRange = 0.30f..1.0f,
                             modifier = Modifier.testTag("slider_text_opacity"),
                         )
+
+                        if (customBackgroundType == CustomBackgroundType.VIDEO) {
+                            HorizontalDivider(color = colorScheme.outline.copy(alpha = 0.2f))
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { onCustomVideoAudioEnabledChange(!customVideoAudioEnabled) }
+                                    .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.VolumeUp,
+                                    contentDescription = null,
+                                    tint = if (customVideoAudioEnabled) colorScheme.primary else colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Video Background Sound",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Medium,
+                                        color = colorScheme.onSurface,
+                                    )
+                                    Text(
+                                        text = "Play audio from your looping video wallpaper",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Switch(
+                                    checked = customVideoAudioEnabled,
+                                    onCheckedChange = onCustomVideoAudioEnabledChange,
+                                    modifier = Modifier.testTag("switch_video_audio"),
+                                )
+                            }
+
+                            AnimatedVisibility(visible = customVideoAudioEnabled) {
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Text(
+                                            text = "Video Sound Volume",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = colorScheme.onSurfaceVariant,
+                                        )
+                                        Text(
+                                            text = "${(customVideoVolume * 100f).roundToInt()}%",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = colorScheme.primary,
+                                        )
+                                    }
+                                    Slider(
+                                        value = customVideoVolume,
+                                        onValueChange = onCustomVideoVolumeChange,
+                                        valueRange = 0.0f..1.0f,
+                                        modifier = Modifier.testTag("slider_video_volume"),
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }

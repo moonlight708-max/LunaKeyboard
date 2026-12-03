@@ -238,14 +238,16 @@ internal fun DrawScope.drawEmeraldMist(t: Float, path1: Path, path2: Path) {
     drawPath(path2, brush = ExtraBackdropBrushes.EmeraldMist2)
 
     // Floating forest firefly motes
+    val fireflyRadius = 2.0f * density
+    val fireflyColor = Color(0xFF6EE7B7)
     for (i in 0..7) {
         val phase = i * 0.85f
         val x = w * ((0.10f + i * 0.11f + 0.04f * sin(t * 0.8f + phase)).coerceIn(0.05f, 0.95f))
         val y = h * ((0.22f + ((i * 0.17f - t * 0.06f) % 0.7f + 0.7f) % 0.7f))
         val alpha = 0.35f + 0.45f * ((sin(t * 2.0f + phase) + 1f) * 0.5f)
         drawCircle(
-            color = Color(0xFF6EE7B7).copy(alpha = alpha),
-            radius = 2.0.dp.toPx(),
+            color = fireflyColor.copy(alpha = alpha),
+            radius = fireflyRadius,
             center = Offset(x, y),
         )
     }

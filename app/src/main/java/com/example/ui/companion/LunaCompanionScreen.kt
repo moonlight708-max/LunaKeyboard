@@ -30,11 +30,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material.icons.outlined.AutoFixHigh
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Wallpaper
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -50,6 +50,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.KeySoundProfile
 import com.example.data.KeyboardPreferences
 import com.example.data.LunaFontStyle
 import com.example.data.LunaThemeMode
@@ -94,7 +95,14 @@ fun LunaCompanionScreen(
     onCustomBackgroundDimChange: (Float) -> Unit = {},
     onCustomKeyAlphaChange: (Float) -> Unit = {},
     onCustomTextAlphaChange: (Float) -> Unit = {},
-    profileSlot: @Composable () -> Unit = {},
+    onCustomVideoAudioEnabledChange: (Boolean) -> Unit = {},
+    onCustomVideoVolumeChange: (Float) -> Unit = {},
+    onKeySoundEnabledChange: (Boolean) -> Unit = {},
+    onKeySoundVolumeChange: (Float) -> Unit = {},
+    onKeySoundProfileChange: (KeySoundProfile) -> Unit = {},
+    onSwipeBackspaceDeletesWordChange: (Boolean) -> Unit = {},
+    onIncognitoModeChange: (Boolean) -> Unit = {},
+    onApplyBundledWallpaper: (BundledVideoWallpaper) -> Unit = {},
 ) {
     val colorScheme = MaterialTheme.colorScheme
 
@@ -124,16 +132,16 @@ fun LunaCompanionScreen(
                             onClick = { onSelectTab(CompanionTab.STUDIO) },
                         )
                         CompanionNavItem(
+                            tab = CompanionTab.WALLPAPER,
+                            selected = selectedTab == CompanionTab.WALLPAPER,
+                            label = stringResource(R.string.nav_wallpaper),
+                            onClick = { onSelectTab(CompanionTab.WALLPAPER) },
+                        )
+                        CompanionNavItem(
                             tab = CompanionTab.TYPING,
                             selected = selectedTab == CompanionTab.TYPING,
                             label = stringResource(R.string.nav_typing),
                             onClick = { onSelectTab(CompanionTab.TYPING) },
-                        )
-                        CompanionNavItem(
-                            tab = CompanionTab.PROFILE,
-                            selected = selectedTab == CompanionTab.PROFILE,
-                            label = stringResource(R.string.nav_profile),
-                            onClick = { onSelectTab(CompanionTab.PROFILE) },
                         )
                     }
                 }
@@ -175,6 +183,18 @@ fun LunaCompanionScreen(
                             modifier = Modifier.testTag("nav_studio"),
                         )
                         NavigationRailItem(
+                            selected = selectedTab == CompanionTab.WALLPAPER,
+                            onClick = { onSelectTab(CompanionTab.WALLPAPER) },
+                            icon = {
+                                Icon(
+                                    imageVector = if (selectedTab == CompanionTab.WALLPAPER) Icons.Filled.Wallpaper else Icons.Outlined.Wallpaper,
+                                    contentDescription = stringResource(R.string.nav_wallpaper),
+                                )
+                            },
+                            label = { Text(stringResource(R.string.nav_wallpaper)) },
+                            modifier = Modifier.testTag("nav_wallpaper"),
+                        )
+                        NavigationRailItem(
                             selected = selectedTab == CompanionTab.TYPING,
                             onClick = { onSelectTab(CompanionTab.TYPING) },
                             icon = {
@@ -185,18 +205,6 @@ fun LunaCompanionScreen(
                             },
                             label = { Text(stringResource(R.string.nav_typing)) },
                             modifier = Modifier.testTag("nav_typing"),
-                        )
-                        NavigationRailItem(
-                            selected = selectedTab == CompanionTab.PROFILE,
-                            onClick = { onSelectTab(CompanionTab.PROFILE) },
-                            icon = {
-                                Icon(
-                                    imageVector = if (selectedTab == CompanionTab.PROFILE) Icons.Filled.Person else Icons.Outlined.Person,
-                                    contentDescription = stringResource(R.string.nav_profile),
-                                )
-                            },
-                            label = { Text(stringResource(R.string.nav_profile)) },
-                            modifier = Modifier.testTag("nav_profile"),
                         )
                     }
                 }
@@ -255,6 +263,11 @@ fun LunaCompanionScreen(
                                     onCustomBackgroundDimChange = onCustomBackgroundDimChange,
                                     onCustomKeyAlphaChange = onCustomKeyAlphaChange,
                                     onCustomTextAlphaChange = onCustomTextAlphaChange,
+                                    onCustomVideoAudioEnabledChange = onCustomVideoAudioEnabledChange,
+                                    onCustomVideoVolumeChange = onCustomVideoVolumeChange,
+                                    onKeySoundEnabledChange = onKeySoundEnabledChange,
+                                    onKeySoundVolumeChange = onKeySoundVolumeChange,
+                                    onKeySoundProfileChange = onKeySoundProfileChange,
                                     onKeyboardHeightScaleChange = onKeyboardHeightScaleChange,
                                     onOneHandedModeChange = onOneHandedModeChange,
                                     onShowNumberRowChange = onShowNumberRowChange,
@@ -262,7 +275,13 @@ fun LunaCompanionScreen(
                                     onHapticEnabledChange = onHapticEnabledChange,
                                     onHapticStrengthChange = onHapticStrengthChange,
                                     onAutoFullscreenChange = onAutoFullscreenChange,
+                                    onToggleIncognito = { onIncognitoModeChange(!preferences.incognitoMode) },
                                     onTestHaptic = onTestHaptic,
+                                )
+                                CompanionTab.WALLPAPER -> WallpaperTab(
+                                    preferences = preferences,
+                                    onApplyBundledVideo = onApplyBundledWallpaper,
+                                    onOpenStudio = { onSelectTab(CompanionTab.STUDIO) },
                                 )
                                 CompanionTab.TYPING -> TypingTab(
                                     preferences = preferences,
@@ -271,12 +290,13 @@ fun LunaCompanionScreen(
                                     onAutoCorrectChange = onAutoCorrectChange,
                                     onAutoCapChange = onAutoCapChange,
                                     onDoubleSpacePeriodChange = onDoubleSpacePeriodChange,
+                                    onSwipeBackspaceDeletesWordChange = onSwipeBackspaceDeletesWordChange,
+                                    onIncognitoModeChange = onIncognitoModeChange,
                                     onAddCustomWord = onAddCustomWord,
                                     onRemoveCustomWord = onRemoveCustomWord,
                                     onAddTextShortcut = onAddTextShortcut,
                                     onRemoveTextShortcut = onRemoveTextShortcut,
                                 )
-                                CompanionTab.PROFILE -> profileSlot()
                             }
                         }
                         Spacer(modifier = Modifier.height(12.dp))
@@ -297,8 +317,8 @@ private fun androidx.compose.foundation.layout.RowScope.CompanionNavItem(
     val (selectedIcon, unselectedIcon, tag) = when (tab) {
         CompanionTab.HOME -> Triple(Icons.Filled.Home, Icons.Outlined.Home, "nav_home")
         CompanionTab.STUDIO -> Triple(Icons.Filled.Palette, Icons.Outlined.Palette, "nav_studio")
+        CompanionTab.WALLPAPER -> Triple(Icons.Filled.Wallpaper, Icons.Outlined.Wallpaper, "nav_wallpaper")
         CompanionTab.TYPING -> Triple(Icons.Filled.AutoFixHigh, Icons.Outlined.AutoFixHigh, "nav_typing")
-        CompanionTab.PROFILE -> Triple(Icons.Filled.Person, Icons.Outlined.Person, "nav_profile")
     }
 
     NavigationBarItem(

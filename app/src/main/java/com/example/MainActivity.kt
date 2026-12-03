@@ -19,8 +19,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ui.companion.LunaCompanionScreen
 import com.example.ui.companion.LunaCompanionViewModel
-import com.example.ui.companion.CompanionTab
-import com.example.ui.companion.ProfileTabGate
 import com.example.ui.theme.DisplayRefreshHelper
 import com.example.ui.theme.LunaTheme
 import com.example.ui.theme.isLunaThemeDark
@@ -107,12 +105,19 @@ class MainActivity : ComponentActivity() {
                     onCustomBackgroundDimChange = viewModel::setCustomBackgroundDim,
                     onCustomKeyAlphaChange = viewModel::setCustomKeyAlpha,
                     onCustomTextAlphaChange = viewModel::setCustomTextAlpha,
+                    onCustomVideoAudioEnabledChange = viewModel::setCustomVideoAudioEnabled,
+                    onCustomVideoVolumeChange = viewModel::setCustomVideoVolume,
+                    onKeySoundEnabledChange = viewModel::setKeySoundEnabled,
+                    onKeySoundVolumeChange = viewModel::setKeySoundVolume,
+                    onKeySoundProfileChange = viewModel::setKeySoundProfile,
                     onKeyboardHeightScaleChange = viewModel::setKeyboardHeightScale,
                     onOneHandedModeChange = viewModel::setOneHandedMode,
                     onShowNumberRowChange = viewModel::setShowNumberRow,
                     onAutoCorrectChange = viewModel::setAutoCorrectEnabled,
                     onAutoCapChange = viewModel::setAutoCapEnabled,
                     onDoubleSpacePeriodChange = viewModel::setDoubleSpacePeriod,
+                    onSwipeBackspaceDeletesWordChange = viewModel::setSwipeBackspaceDeletesWord,
+                    onIncognitoModeChange = viewModel::setIncognitoMode,
                     onAutoFullscreenChange = viewModel::setAutoFullscreen,
                     onKeyPopupChange = viewModel::setKeyPopupEnabled,
                     onHapticEnabledChange = viewModel::setHapticEnabled,
@@ -121,12 +126,7 @@ class MainActivity : ComponentActivity() {
                     onRemoveCustomWord = viewModel::removeCustomWord,
                     onAddTextShortcut = viewModel::setTextShortcut,
                     onRemoveTextShortcut = viewModel::removeTextShortcut,
-                    profileSlot = {
-                        ProfileTabGate(
-                            appVersion = BuildConfig.VERSION_NAME,
-                            onOpenStudio = { viewModel.selectTab(CompanionTab.STUDIO) },
-                        )
-                    },
+                    onApplyBundledWallpaper = viewModel::applyBundledWallpaper,
                 )
             }
         }

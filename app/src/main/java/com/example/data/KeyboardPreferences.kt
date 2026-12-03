@@ -39,6 +39,13 @@ enum class CustomBackgroundType {
     VIDEO,
 }
 
+enum class KeySoundProfile(val label: String) {
+    SOFT_POP("Soft Pop"),
+    MECHANICAL("Mechanical"),
+    CRYSTAL("Crystal"),
+    WATERDROP("Waterdrop"),
+}
+
 @Immutable
 data class KeyboardPreferences(
     val themeMode: LunaThemeMode = LunaThemeMode.AUTO,
@@ -49,6 +56,11 @@ data class KeyboardPreferences(
     val customBackgroundDim: Float = 0.35f,
     val customKeyAlpha: Float = 0.48f,
     val customTextAlpha: Float = 1.0f,
+    val customVideoAudioEnabled: Boolean = true,
+    val customVideoVolume: Float = 0.70f,
+    val keySoundEnabled: Boolean = false,
+    val keySoundVolume: Float = 0.55f,
+    val keySoundProfile: KeySoundProfile = KeySoundProfile.SOFT_POP,
     val showNumberRow: Boolean = true,
     val hapticEnabled: Boolean = true,
     val hapticStrengthMs: Int = 18,
@@ -56,10 +68,13 @@ data class KeyboardPreferences(
     val autoCorrectEnabled: Boolean = true,
     val autoCapEnabled: Boolean = true,
     val doubleSpacePeriod: Boolean = true,
+    val swipeBackspaceDeletesWord: Boolean = true,
+    val incognitoMode: Boolean = false,
     val autoFullscreen: Boolean = true,
     val keyboardHeightScale: Float = 1.0f,
     val oneHandedMode: OneHandedMode = OneHandedMode.OFF,
     val textShortcuts: Map<String, String> = emptyMap(),
     val customWords: Set<String> = emptySet(),
     val clipboardHistory: List<String> = emptyList(),
+    val pinnedClipboardClips: Set<String> = emptySet(),
 )

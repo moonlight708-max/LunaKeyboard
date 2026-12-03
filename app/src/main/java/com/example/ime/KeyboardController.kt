@@ -12,6 +12,7 @@ import com.example.ime.model.EmojiCatalog
 import com.example.ime.model.ImeActionType
 import com.example.ime.model.KeyboardPage
 import com.example.ime.model.ShiftState
+import com.example.ime.model.TextEditAction
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -29,12 +30,14 @@ interface ImeConnection {
     fun performEditorAction(editorAction: Int): Boolean
     fun sendEnterKeyEvent()
     fun sendCursorMove(steps: Int)
+    fun performTextEditAction(action: TextEditAction): Boolean = false
 }
 
 class AndroidImeConnection(
     private val inputConnectionProvider: () -> InputConnection?,
     private val sendEnterFallback: () -> Unit,
     private val sendDpadMove: (Int) -> Unit,
+    private val sendEditKeyEvent: (Int) -> Unit = {},
 ) : ImeConnection {
     override fun commitText(text: CharSequence, newCursorPosition: Int): Boolean =
         inputConnectionProvider()?.commitText(text, newCursorPosition) ?: false
@@ -66,6 +69,32 @@ class AndroidImeConnection(
 
     override fun sendCursorMove(steps: Int) {
         sendDpadMove(steps)
+    }
+
+    override fun performTextEditAction(action: TextEditAction): Boolean {
+        val ic = inputConnectionProvider() ?: return false
+        return when (action) {
+            TextEditAction.SELECT_ALL -> ic.performContextMenuAction(android.R.id.selectAll)
+            TextEditAction.COPY -> ic.performContextMenuAction(android.R.id.copy)
+            TextEditAction.CUT -> ic.performContextMenuAction(android.R.id.cut)
+            TextEditAction.PASTE -> ic.performContextMenuAction(android.R.id.paste)
+            TextEditAction.CURSOR_UP -> {
+                sendEditKeyEvent(android.view.KeyEvent.KEYCODE_DPAD_UP)
+                true
+            }
+            TextEditAction.CURSOR_DOWN -> {
+                sendEditKeyEvent(android.view.KeyEvent.KEYCODE_DPAD_DOWN)
+                true
+            }
+            TextEditAction.CURSOR_HOME -> {
+                sendEditKeyEvent(android.view.KeyEvent.KEYCODE_MOVE_HOME)
+                true
+            }
+            TextEditAction.CURSOR_END -> {
+                sendEditKeyEvent(android.view.KeyEvent.KEYCODE_MOVE_END)
+                true
+            }
+        }
     }
 }
 
@@ -289,7 +318,9 @@ class KeyboardController(
                 composingWord.clear()
                 composingWord.append(correction.original)
                 imeConnection.setComposingText(correction.original, 1)
-                dictionary.learnWord(correction.original)
+                if (!preferences.incognitoMode) {
+                    dictionary.learnWord(correction.original)
+                }
                 lastAutoCorrection = null
                 refreshSuggestions()
                 return
@@ -320,6 +351,51 @@ class KeyboardController(
         if (state.currentPage == KeyboardPage.QWERTY) {
             evaluateAutoCap()
         }
+    }
+
+    fun onDeleteWord() {
+        lastAutoCorrection = null
+        if (composingWord.isNotEmpty()) {
+            composingWord.clear()
+            currentAutoCorrectWord = null
+            imeConnection.setComposingText("", 1)
+            imeConnection.finishComposingText()
+            refreshSuggestions()
+            evaluateAutoCap()
+            return
+        }
+
+        val selected = imeConnection.getSelectedText(0)
+        if (!selected.isNullOrEmpty()) {
+            imeConnection.commitText("", 1)
+            evaluateAutoCap()
+            return
+        }
+
+        val before = imeConnection.getTextBeforeCursor(64, 0)?.toString().orEmpty()
+        if (before.isEmpty()) return
+
+        var idx = before.length
+        while (idx > 0 && before[idx - 1].isWhitespace() && before[idx - 1] != '\n') {
+            idx--
+        }
+        if (idx > 0 && before[idx - 1] == '\n') {
+            if (idx == before.length) idx--
+        } else {
+            val isWordChar = idx > 0 && (before[idx - 1].isLetterOrDigit() || before[idx - 1] == '\'')
+            if (isWordChar) {
+                while (idx > 0 && (before[idx - 1].isLetterOrDigit() || before[idx - 1] == '\'')) {
+                    idx--
+                }
+            } else if (idx > 0) {
+                while (idx > 0 && !before[idx - 1].isWhitespace() && !before[idx - 1].isLetterOrDigit()) {
+                    idx--
+                }
+            }
+        }
+        val deleteCount = (before.length - idx).coerceAtLeast(1)
+        imeConnection.deleteSurroundingTextInCodePoints(deleteCount, 0)
+        evaluateAutoCap()
     }
 
     fun onShiftPressed() {
@@ -361,7 +437,7 @@ class KeyboardController(
 
     fun onSuggestionSelected(item: SuggestionItem) {
         lastAutoCorrection = null
-        if (item.isRawKeep) {
+        if (item.isRawKeep && !preferences.incognitoMode) {
             dictionary.learnWord(item.text)
         }
 
@@ -424,9 +500,16 @@ class KeyboardController(
     }
 
     fun onClipboardCopied(text: String) {
-        if (text.isBlank()) return
+        if (text.isBlank() || preferences.incognitoMode) return
         _uiState.update { state ->
-            val updated = (listOf(text) + state.clipboardHistory.filter { it != text }).take(20)
+            val pinned = preferences.pinnedClipboardClips
+            val pinnedItems = state.clipboardHistory.filter { it in pinned && it != text }
+            val unpinnedItems = state.clipboardHistory.filter { it !in pinned && it != text }
+            val updated = if (text in pinned) {
+                listOf(text) + pinnedItems + unpinnedItems.take(20)
+            } else {
+                pinnedItems + (listOf(text) + unpinnedItems).take(20)
+            }
             state.copy(
                 clipboardHistory = updated,
                 quickPasteClip = text,
@@ -464,10 +547,12 @@ class KeyboardController(
     }
 
     fun onClipboardCleared() {
-        _uiState.update {
-            it.copy(
-                clipboardHistory = emptyList(),
-                quickPasteClip = null,
+        val pinned = preferences.pinnedClipboardClips
+        _uiState.update { state ->
+            val keptPinned = state.clipboardHistory.filter { it in pinned }
+            state.copy(
+                clipboardHistory = keptPinned,
+                quickPasteClip = if (state.quickPasteClip in pinned) state.quickPasteClip else null,
             )
         }
     }
@@ -494,6 +579,17 @@ class KeyboardController(
             refreshSuggestions()
         }
         imeConnection.sendCursorMove(steps)
+    }
+
+    fun onTextEditAction(action: TextEditAction) {
+        lastAutoCorrection = null
+        if (composingWord.isNotEmpty()) {
+            imeConnection.commitText(composingWord.toString(), 1)
+            composingWord.clear()
+            currentAutoCorrectWord = null
+            refreshSuggestions()
+        }
+        imeConnection.performTextEditAction(action)
     }
 
     fun onGlobePressed() {

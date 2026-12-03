@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.Bolt
@@ -25,6 +26,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.SpaceBar
 import androidx.compose.material.icons.filled.Spellcheck
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -59,6 +61,8 @@ fun TypingTab(
     onAutoCorrectChange: (Boolean) -> Unit,
     onAutoCapChange: (Boolean) -> Unit,
     onDoubleSpacePeriodChange: (Boolean) -> Unit,
+    onSwipeBackspaceDeletesWordChange: (Boolean) -> Unit = {},
+    onIncognitoModeChange: (Boolean) -> Unit = {},
     onAddCustomWord: (String) -> Unit,
     onRemoveCustomWord: (String) -> Unit,
     onAddTextShortcut: (String, String) -> Unit = { _, _ -> },
@@ -137,6 +141,28 @@ fun TypingTab(
                     checked = preferences.doubleSpacePeriod,
                     onCheckedChange = onDoubleSpacePeriodChange,
                     testTag = "switch_double_space",
+                )
+
+                HorizontalDivider(color = colorScheme.outline.copy(alpha = 0.25f))
+
+                PreferenceToggleItem(
+                    icon = Icons.AutoMirrored.Filled.Backspace,
+                    title = "Swipe Backspace to Delete Word",
+                    subtitle = "Swipe left across the Backspace key to erase a whole word",
+                    checked = preferences.swipeBackspaceDeletesWord,
+                    onCheckedChange = onSwipeBackspaceDeletesWordChange,
+                    testTag = "switch_swipe_backspace_word",
+                )
+
+                HorizontalDivider(color = colorScheme.outline.copy(alpha = 0.25f))
+
+                PreferenceToggleItem(
+                    icon = Icons.Filled.VisibilityOff,
+                    title = "Incognito Typing Mode",
+                    subtitle = "Pause personal word learning and clipboard capture while active",
+                    checked = preferences.incognitoMode,
+                    onCheckedChange = onIncognitoModeChange,
+                    testTag = "switch_incognito_mode",
                 )
             }
         }

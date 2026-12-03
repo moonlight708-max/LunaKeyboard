@@ -11,6 +11,7 @@ import com.example.ime.model.KeyboardLayouts
 import com.example.ime.model.KeyboardPage
 import com.example.ime.model.ShiftState
 import com.example.ime.model.SpecialKeyType
+import com.example.ime.model.TextEditAction
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -22,6 +23,7 @@ private class FakeImeConnection : ImeConnection {
     val buffer = StringBuilder()
     var composing = ""
     var lastPerformedAction: Int? = null
+    val performedTextActions = mutableListOf<TextEditAction>()
 
     override fun commitText(text: CharSequence, newCursorPosition: Int): Boolean {
         if (composing.isNotEmpty()) {
@@ -81,6 +83,11 @@ private class FakeImeConnection : ImeConnection {
     }
 
     override fun sendCursorMove(steps: Int) = Unit
+
+    override fun performTextEditAction(action: TextEditAction): Boolean {
+        performedTextActions.add(action)
+        return true
+    }
 }
 
 class KeyboardControllerTest {
@@ -248,5 +255,55 @@ class KeyboardControllerTest {
         controller.onBackspacePressed(isRepeat = false)
         assertEquals("gm", connection.buffer.toString())
         assertEquals("gm", connection.composing)
+    }
+
+    @Test
+    fun `delete word clears composing word or previous committed word`() {
+        "hello ".forEach { controller.onCharTyped(it.toString()) }
+        "luna".forEach { controller.onCharTyped(it.toString()) }
+        assertEquals("hello luna", connection.buffer.toString())
+
+        controller.onDeleteWord()
+        assertEquals("hello ", connection.buffer.toString())
+
+        controller.onDeleteWord()
+        assertEquals("", connection.buffer.toString())
+    }
+
+    @Test
+    fun `text edit action flushes composing word and delegates to connection`() {
+        "luna".forEach { controller.onCharTyped(it.toString()) }
+        controller.onTextEditAction(TextEditAction.SELECT_ALL)
+        assertEquals("", connection.composing)
+        assertEquals("luna", connection.buffer.toString())
+        assertEquals(listOf(TextEditAction.SELECT_ALL), connection.performedTextActions)
+    }
+
+    @Test
+    fun `incognito mode pauses clipboard capture and word learning`() {
+        controller.updatePreferences(KeyboardPreferences(autoCapEnabled = false, incognitoMode = true))
+        controller.onClipboardCopied("secret token")
+        assertTrue(controller.uiState.value.clipboardHistory.isEmpty())
+        assertNull(controller.uiState.value.quickPasteClip)
+
+        "xyzcustom".forEach { controller.onCharTyped(it.toString()) }
+        controller.onSpacePressed()
+        assertFalse(dictionary.isKnownWord("xyzcustom"))
+    }
+
+    @Test
+    fun `pinned clipboard clips stay at top and survive clear`() {
+        controller.updatePreferences(
+            KeyboardPreferences(
+                autoCapEnabled = false,
+                pinnedClipboardClips = setOf("Pinned Note"),
+            ),
+        )
+        controller.onClipboardCopied("Pinned Note")
+        controller.onClipboardCopied("Temp Clip")
+        assertEquals(listOf("Pinned Note", "Temp Clip"), controller.uiState.value.clipboardHistory)
+
+        controller.onClipboardCleared()
+        assertEquals(listOf("Pinned Note"), controller.uiState.value.clipboardHistory)
     }
 }

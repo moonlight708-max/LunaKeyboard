@@ -15,6 +15,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 
 @Immutable
 data class AnimeGifItem(
@@ -77,7 +78,8 @@ object AnimeGifCatalog {
 object AnimeGifRepository {
     private val memoryCache = ConcurrentHashMap<String, List<AnimeGifItem>>()
     private val downloadSemaphore = Semaphore(4)
-    private const val APP_USER_AGENT = "LunaKeyboard/1.4 (Android)"
+    private val downloadCounter = AtomicInteger(0)
+    private const val APP_USER_AGENT = "LunaKeyboard/1.7 (Android)"
 
     suspend fun fetchCategoryGifs(
         category: AnimeGifCategory,
@@ -132,7 +134,9 @@ object AnimeGifRepository {
     ): Result<File> = withContext(Dispatchers.IO) {
         runCatching {
             val dir = File(context.cacheDir, "shared_gifs").apply { mkdirs() }
-            trimOldGifCache(dir)
+            if (downloadCounter.getAndIncrement() % 20 == 0) {
+                trimOldGifCache(dir)
+            }
 
             val hash = sha256Hex(gifUrl).take(20)
             val targetFile = File(dir, "luna_anime_$hash.gif")

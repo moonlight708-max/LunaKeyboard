@@ -3,6 +3,7 @@ package com.example.ui.theme
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.graphics.SurfaceTexture
+import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.util.LruCache
 import android.view.Surface
@@ -16,6 +17,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -24,6 +26,9 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.data.CustomBackgroundType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -43,6 +48,7 @@ fun CustomMediaBackdrop(
     mediaPath: String,
     mediaType: CustomBackgroundType,
     dimAlpha: Float,
+    videoVolume: Float = 0f,
     modifier: Modifier = Modifier,
 ) {
     val safeDim = dimAlpha.coerceIn(0.0f, 0.85f)
@@ -93,8 +99,9 @@ fun CustomMediaBackdrop(
                 }
             }
             CustomBackgroundType.VIDEO -> {
-                LoopingMutedVideoBackdrop(
+                LoopingVideoBackdrop(
                     videoPath = mediaPath,
+                    volume = videoVolume.coerceIn(0f, 1f),
                     modifier = Modifier.matchParentSize(),
                 )
             }
@@ -111,11 +118,44 @@ fun CustomMediaBackdrop(
 }
 
 @Composable
-private fun LoopingMutedVideoBackdrop(
+private fun LoopingVideoBackdrop(
     videoPath: String,
+    volume: Float,
     modifier: Modifier = Modifier,
 ) {
     var activePlayer by remember(videoPath) { mutableStateOf<MediaPlayer?>(null) }
+    val latestVolume by rememberUpdatedState(volume.coerceIn(0f, 1f))
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    LaunchedEffect(activePlayer, latestVolume) {
+        runCatching {
+            activePlayer?.setVolume(latestVolume, latestVolume)
+        }
+    }
+
+    DisposableEffect(lifecycleOwner, videoPath) {
+        val observer = LifecycleEventObserver { _, event ->
+            val player = activePlayer ?: return@LifecycleEventObserver
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> runCatching {
+                    player.setVolume(latestVolume, latestVolume)
+                    if (!player.isPlaying) {
+                        player.start()
+                    }
+                }
+                Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> runCatching {
+                    if (player.isPlaying) {
+                        player.pause()
+                    }
+                }
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
 
     DisposableEffect(videoPath) {
         onDispose {
@@ -135,6 +175,7 @@ private fun LoopingMutedVideoBackdrop(
                 attachVideoListener(
                     textureView = this,
                     videoPath = videoPath,
+                    volumeProvider = { latestVolume },
                     onPlayerCreated = { player ->
                         runCatching { activePlayer?.release() }
                         activePlayer = player
@@ -153,6 +194,7 @@ private fun LoopingMutedVideoBackdrop(
                 attachVideoListener(
                     textureView = textureView,
                     videoPath = videoPath,
+                    volumeProvider = { latestVolume },
                     onPlayerCreated = { player ->
                         runCatching { activePlayer?.release() }
                         activePlayer = player
@@ -174,6 +216,7 @@ private fun LoopingMutedVideoBackdrop(
 private fun attachVideoListener(
     textureView: TextureView,
     videoPath: String,
+    volumeProvider: () -> Float,
     onPlayerCreated: (MediaPlayer?) -> Unit,
 ) {
     var mediaPlayer: MediaPlayer? = null
@@ -206,10 +249,17 @@ private fun attachVideoListener(
             val surface = Surface(surfaceTexture)
             activeSurface = surface
             val player = MediaPlayer().apply {
+                setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
+                        .build()
+                )
                 setDataSource(file.absolutePath)
                 setSurface(surface)
                 isLooping = true
-                setVolume(0f, 0f)
+                val initialVol = volumeProvider().coerceIn(0f, 1f)
+                setVolume(initialVol, initialVol)
                 setOnVideoSizeChangedListener { _, w, h ->
                     videoW = w
                     videoH = h
@@ -219,6 +269,8 @@ private fun attachVideoListener(
                     videoW = prepared.videoWidth
                     videoH = prepared.videoHeight
                     applyCenterCropMatrix(textureView.width.takeIf { it > 0 } ?: width, textureView.height.takeIf { it > 0 } ?: height)
+                    val currentVol = volumeProvider().coerceIn(0f, 1f)
+                    prepared.setVolume(currentVol, currentVol)
                     prepared.start()
                 }
                 setOnErrorListener { _, _, _ -> true }
