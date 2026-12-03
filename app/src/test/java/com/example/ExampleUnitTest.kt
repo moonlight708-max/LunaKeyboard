@@ -1,8 +1,6 @@
 package com.example
 
 import com.example.data.CustomBackgroundType
-import com.example.data.GiftCodeManager
-import com.example.data.GiftRedemptionOutcome
 import com.example.data.KeyShapeStyle
 import com.example.data.KeySoundProfile
 import com.example.data.KeyTapEffect
@@ -55,56 +53,18 @@ class ExampleUnitTest {
     assertTrue(LunaThemeMode.GOLDEN_ECLIPSE.isAnimated)
     assertTrue(LunaThemeMode.CRIMSON_VELVET.isAnimated)
     assertTrue(LunaThemeMode.EMERALD_MIST.isAnimated)
-    assertTrue(LunaThemeMode.CHRISTMAS_EVE.isAnimated)
-    assertTrue(LunaThemeMode.CHRISTMAS_EVE.isGiftExclusive)
-    assertEquals(16, LunaThemeMode.entries.size)
+    assertEquals(15, LunaThemeMode.entries.size)
 
     assertEquals(KeyTapEffect.GLOW_PULSE, prefs.keyTapEffect)
-    assertEquals(6, KeyTapEffect.entries.size)
-    assertTrue(KeyTapEffect.SNOW_SPARKLE.isGiftExclusive)
+    assertEquals(5, KeyTapEffect.entries.size)
     assertEquals(KeyShapeStyle.FLOATING_GLASS, prefs.keyShapeStyle)
     assertEquals(4, KeyShapeStyle.entries.size)
     assertEquals(KeySoundProfile.SOFT_POP, prefs.keySoundProfile)
     assertEquals(8, KeySoundProfile.entries.size)
 
-    assertEquals(120, effectiveThemeTargetFps(LunaThemeMode.CHRISTMAS_EVE, 60))
-    assertEquals(120, effectiveThemeTargetFps(LunaThemeMode.CHRISTMAS_EVE, 90))
     assertEquals(90, effectiveThemeTargetFps(LunaThemeMode.STARLIGHT_PRISM, 90))
     assertEquals(60, effectiveThemeTargetFps(LunaThemeMode.AURORA, 60))
-  }
-
-  @Test
-  fun gift_code_manager_validates_launch_and_event_codes() {
-    val first = GiftCodeManager.evaluateRedemption(" luna200 ", emptySet())
-    assertTrue(first is GiftRedemptionOutcome.Success)
-    assertEquals("v2.0 Pioneer", (first as GiftRedemptionOutcome.Success).reward.badgeLabel)
-
-    val duplicate = GiftCodeManager.evaluateRedemption("LUNA200", setOf("LUNA200"))
-    assertTrue(duplicate is GiftRedemptionOutcome.AlreadyRedeemed)
-
-    val xmas = GiftCodeManager.evaluateRedemption("MerryChristmas2026", emptySet())
-    assertTrue(xmas is GiftRedemptionOutcome.Success)
-    val xmasReward = (xmas as GiftRedemptionOutcome.Success).reward
-    assertEquals(LunaThemeMode.CHRISTMAS_EVE, xmasReward.themeMode)
-    assertEquals(KeyTapEffect.SNOW_SPARKLE, xmasReward.tapEffect)
-    assertEquals("Holiday 2026", xmasReward.badgeLabel)
-
-    val xmasDuplicate = GiftCodeManager.evaluateRedemption("merrychristmas2026", setOf("MERRYCHRISTMAS2026"))
-    assertTrue(xmasDuplicate is GiftRedemptionOutcome.AlreadyRedeemed)
-
-    val unlockedThemes = GiftCodeManager.unlockedThemesForCodes(setOf("MERRYCHRISTMAS2026"))
-    val unlockedEffects = GiftCodeManager.unlockedEffectsForCodes(setOf("MERRYCHRISTMAS2026"))
-    assertTrue(LunaThemeMode.CHRISTMAS_EVE in unlockedThemes)
-    assertTrue(KeyTapEffect.SNOW_SPARKLE in unlockedEffects)
-
-    val moonlight = GiftCodeManager.evaluateRedemption("MOONLIGHT", emptySet())
-    assertTrue(moonlight is GiftRedemptionOutcome.Success)
-
-    val creatorEvent = GiftCodeManager.evaluateRedemption("LUNA-FEST2026", emptySet())
-    assertTrue(creatorEvent is GiftRedemptionOutcome.Success)
-
-    val invalid = GiftCodeManager.evaluateRedemption("BADCODE", emptySet())
-    assertTrue(invalid is GiftRedemptionOutcome.Invalid)
+    assertEquals(120, effectiveThemeTargetFps(LunaThemeMode.MIDNIGHT_GALAXY, 120))
   }
 
   @Test

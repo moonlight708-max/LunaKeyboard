@@ -27,7 +27,6 @@ import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.TextFields
-import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -61,7 +60,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.KeyboardPreferences
-import com.example.data.LunaThemeMode
 import kotlin.math.roundToInt
 
 @Composable
@@ -69,12 +67,10 @@ fun SetupHomeTab(
     imeStatus: ImeActivationStatus,
     sandboxText: String,
     preferences: KeyboardPreferences = KeyboardPreferences(),
-    giftFeedback: GiftFeedbackUi? = null,
     onOpenImeSettings: () -> Unit,
     onShowImePicker: () -> Unit,
     onSandboxTextChange: (String) -> Unit,
     onClearSandbox: () -> Unit,
-    onRedeemGiftCode: (String) -> Unit = {},
     onOpenStudio: () -> Unit,
 ) {
     Column(
@@ -83,9 +79,7 @@ fun SetupHomeTab(
     ) {
         LunaHeaderCard(
             imeStatus = imeStatus,
-            activeBadge = preferences.activeGiftBadge,
             totalWordsTyped = preferences.totalWordsTyped,
-            isChristmasTheme = preferences.themeMode == LunaThemeMode.CHRISTMAS_EVE,
             onOpenStudio = onOpenStudio,
         )
 
@@ -93,13 +87,6 @@ fun SetupHomeTab(
             imeStatus = imeStatus,
             onOpenImeSettings = onOpenImeSettings,
             onShowImePicker = onShowImePicker,
-        )
-
-        GiftCodeCard(
-            redeemedCodes = preferences.redeemedGiftCodes,
-            activeBadge = preferences.activeGiftBadge,
-            feedback = giftFeedback,
-            onRedeemCode = onRedeemGiftCode,
         )
 
         LiveSandboxCard(
@@ -113,9 +100,7 @@ fun SetupHomeTab(
 @Composable
 private fun LunaHeaderCard(
     imeStatus: ImeActivationStatus,
-    activeBadge: String,
     totalWordsTyped: Int,
-    isChristmasTheme: Boolean = false,
     onOpenStudio: () -> Unit,
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -130,23 +115,6 @@ private fun LunaHeaderCard(
         else -> Color(0xFFF59E0B)
     }
 
-    val cardBorderBrush = if (isChristmasTheme) {
-        Brush.linearGradient(
-            colors = listOf(
-                Color(0xBBFFD875),
-                Color(0x887CE8FF),
-                Color(0x99FB7185),
-            )
-        )
-    } else {
-        Brush.linearGradient(
-            colors = listOf(
-                colorScheme.outline.copy(alpha = 0.45f),
-                colorScheme.outline.copy(alpha = 0.45f),
-            )
-        )
-    }
-
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
@@ -157,26 +125,16 @@ private fun LunaHeaderCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .border(
-                    width = if (isChristmasTheme) 1.4.dp else 1.dp,
-                    brush = cardBorderBrush,
+                    width = 1.dp,
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            colorScheme.outline.copy(alpha = 0.45f),
+                            colorScheme.outline.copy(alpha = 0.45f),
+                        )
+                    ),
                     shape = RoundedCornerShape(22.dp),
                 ),
         ) {
-            if (isChristmasTheme) {
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .background(
-                            Brush.linearGradient(
-                                colors = listOf(
-                                    Color(0x1EFFD875),
-                                    Color(0x167CE8FF),
-                                    Color(0x1AE11D48),
-                                )
-                            )
-                        ),
-                )
-            }
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -196,7 +154,7 @@ private fun LunaHeaderCard(
                         .clip(RoundedCornerShape(18.dp))
                         .border(
                             width = 1.6.dp,
-                            color = if (isChristmasTheme) Color(0xCCFFD875) else colorScheme.primary.copy(alpha = 0.55f),
+                            color = colorScheme.primary.copy(alpha = 0.55f),
                             shape = RoundedCornerShape(18.dp),
                         ),
                 )
@@ -227,21 +185,6 @@ private fun LunaHeaderCard(
                                 fontWeight = FontWeight.Bold,
                                 color = colorScheme.primary,
                             )
-                        }
-                        if (isChristmasTheme) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(Color(0x337CE8FF))
-                                    .padding(horizontal = 8.dp, vertical = 2.dp),
-                            ) {
-                                Text(
-                                    text = "120fps ❄️",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFFBAE6FD),
-                                )
-                            }
                         }
                     }
                     Text(
@@ -275,30 +218,6 @@ private fun LunaHeaderCard(
                                 color = colorScheme.onSurface,
                             )
                         }
-
-                        if (activeBadge.isNotBlank()) {
-                            Row(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(colorScheme.primaryContainer)
-                                    .padding(horizontal = 9.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Verified,
-                                    contentDescription = null,
-                                    tint = colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.size(13.dp),
-                                )
-                                Text(
-                                    text = activeBadge,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = colorScheme.onPrimaryContainer,
-                                )
-                            }
-                        }
                     }
                 }
             }
@@ -309,7 +228,7 @@ private fun LunaHeaderCard(
             ) {
                 FeatureHighlightPill("$totalWordsTyped words", Modifier.weight(1f))
                 FeatureHighlightPill(
-                    if (isChristmasTheme) "Snowfall • 120fps" else "6 Tap FX • 8 Sounds",
+                    "5 Tap FX • 8 Sounds",
                     Modifier.weight(1f),
                 )
                 Box(

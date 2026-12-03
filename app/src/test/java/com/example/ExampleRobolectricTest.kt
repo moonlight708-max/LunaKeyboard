@@ -14,10 +14,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
-import com.example.data.GiftCodeManager
-import com.example.data.GiftRedemptionOutcome
 import com.example.data.KeyTapEffect
 import com.example.data.KeyboardPreferences
 import com.example.data.LunaSettingsRepository
@@ -25,7 +22,6 @@ import com.example.data.LunaThemeMode
 import com.example.dictionary.EnglishDictionary
 import com.example.dictionary.SuggestionResult
 import com.example.ui.companion.CompanionTab
-import com.example.ui.companion.GiftFeedbackUi
 import com.example.ui.companion.ImeActivationStatus
 import com.example.ui.companion.LunaCompanionScreen
 import com.example.ui.theme.LocalBackdropAnimationsEnabled
@@ -70,15 +66,10 @@ class ExampleRobolectricTest {
     }
 
     @Test
-    fun `companion screen redeems gift code switches tabs and toggles v2 themes`() {
+    fun `companion screen switches tabs and toggles studio themes and effects`() {
         var selectedTheme by mutableStateOf(LunaThemeMode.AUTO)
         var selectedTapEffect by mutableStateOf(KeyTapEffect.GLOW_PULSE)
         var currentTab by mutableStateOf(CompanionTab.HOME)
-        var redeemed by mutableStateOf(emptySet<String>())
-        var unlockedThemes by mutableStateOf(emptySet<LunaThemeMode>())
-        var unlockedEffects by mutableStateOf(emptySet<KeyTapEffect>())
-        var badge by mutableStateOf("")
-        var giftFeedback by mutableStateOf<GiftFeedbackUi?>(null)
         val dict = EnglishDictionary().apply { loadLines(sequenceOf("luna", "keyboard", "hello")) }
 
         composeTestRule.setContent {
@@ -89,10 +80,6 @@ class ExampleRobolectricTest {
                         preferences = KeyboardPreferences(
                             themeMode = selectedTheme,
                             keyTapEffect = selectedTapEffect,
-                            redeemedGiftCodes = redeemed,
-                            unlockedGiftThemes = unlockedThemes,
-                            unlockedGiftEffects = unlockedEffects,
-                            activeGiftBadge = badge,
                         ),
                         imeStatus = ImeActivationStatus(isEnabled = false, isSelectedAsDefault = false),
                         sandboxText = "",
@@ -116,61 +103,29 @@ class ExampleRobolectricTest {
                         onHapticStrengthChange = {},
                         onAddCustomWord = {},
                         onRemoveCustomWord = {},
-                        giftFeedback = giftFeedback,
-                        onRedeemGiftCode = { code ->
-                            when (val outcome = GiftCodeManager.evaluateRedemption(code, redeemed)) {
-                                is GiftRedemptionOutcome.Success -> {
-                                    redeemed = redeemed + outcome.reward.code
-                                    badge = outcome.reward.badgeLabel
-                                    outcome.reward.themeMode?.let { mode ->
-                                        if (mode.isGiftExclusive) unlockedThemes = unlockedThemes + mode
-                                        selectedTheme = mode
-                                    }
-                                    outcome.reward.tapEffect?.let { effect ->
-                                        if (effect.isGiftExclusive) unlockedEffects = unlockedEffects + effect
-                                        selectedTapEffect = effect
-                                    }
-                                    giftFeedback = GiftFeedbackUi(outcome.reward.title, true)
-                                }
-                                is GiftRedemptionOutcome.AlreadyRedeemed -> {
-                                    giftFeedback = GiftFeedbackUi("Already redeemed", false)
-                                }
-                                is GiftRedemptionOutcome.Invalid -> {
-                                    giftFeedback = GiftFeedbackUi(outcome.message, false)
-                                }
-                            }
-                        },
                     )
                 }
             }
         }
 
         composeTestRule.waitForIdle()
-        // Pre-displayed code hints must never appear on screen
-        assertEquals(0, composeTestRule.onAllNodesWithTag("gift_hint_luna200").fetchSemanticsNodes().size)
+        assertEquals(0, composeTestRule.onAllNodesWithTag("gift_code_input").fetchSemanticsNodes().size)
+        assertEquals(0, composeTestRule.onAllNodesWithTag("theme_christmas_eve").fetchSemanticsNodes().size)
 
         composeTestRule.onNodeWithTag("enable_keyboard_button").performScrollTo().assertIsDisplayed()
-        composeTestRule.onNodeWithTag("gift_code_input").performScrollTo().performTextInput("MerryChristmas2026")
-        composeTestRule.onNodeWithTag("redeem_gift_code_button").performScrollTo().performClick()
-        composeTestRule.waitForIdle()
-        assertTrue("MERRYCHRISTMAS2026" in redeemed)
-        assertEquals(LunaThemeMode.CHRISTMAS_EVE, selectedTheme)
-        assertEquals(KeyTapEffect.SNOW_SPARKLE, selectedTapEffect)
-        assertTrue(LunaThemeMode.CHRISTMAS_EVE in unlockedThemes)
 
         composeTestRule.onNodeWithTag("nav_studio").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("strip_gif_button").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("theme_christmas_eve").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("tap_effects_lazy_row").performScrollTo()
-        composeTestRule.onNodeWithTag("tap_effects_lazy_row").performScrollToNode(hasTestTag("effect_snow_sparkle"))
-        composeTestRule.onNodeWithTag("effect_snow_sparkle").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("tap_effects_lazy_row").performScrollToNode(hasTestTag("effect_spark_burst"))
+        composeTestRule.onNodeWithTag("effect_spark_burst").assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(KeyTapEffect.SPARK_BURST, selectedTapEffect)
+
         composeTestRule.onNodeWithTag("theme_midnight_galaxy").performScrollTo().assertIsDisplayed().performClick()
         composeTestRule.waitForIdle()
         assertEquals(LunaThemeMode.MIDNIGHT_GALAXY, selectedTheme)
-        composeTestRule.onNodeWithTag("theme_christmas_eve").performScrollTo().performClick()
-        composeTestRule.waitForIdle()
-        assertEquals(LunaThemeMode.CHRISTMAS_EVE, selectedTheme)
         composeTestRule.onNodeWithTag("theme_aurora").performScrollTo().assertIsDisplayed().performClick()
         composeTestRule.waitForIdle()
         assertEquals(LunaThemeMode.AURORA, selectedTheme)

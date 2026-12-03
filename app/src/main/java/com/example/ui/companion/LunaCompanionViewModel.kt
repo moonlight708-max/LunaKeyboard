@@ -8,7 +8,6 @@ import android.view.inputmethod.InputMethodManager
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.data.GiftRedemptionOutcome
 import com.example.data.KeyShapeStyle
 import com.example.data.KeySoundProfile
 import com.example.data.KeyTapEffect
@@ -65,9 +64,6 @@ class LunaCompanionViewModel(application: Application) : AndroidViewModel(applic
 
     private val _dictionaryLoaded = MutableStateFlow(false)
     val dictionaryLoaded: StateFlow<Boolean> = _dictionaryLoaded.asStateFlow()
-
-    private val _giftFeedback = MutableStateFlow<GiftFeedbackUi?>(null)
-    val giftFeedback: StateFlow<GiftFeedbackUi?> = _giftFeedback.asStateFlow()
 
     init {
         refreshImeStatus()
@@ -273,29 +269,6 @@ class LunaCompanionViewModel(application: Application) : AndroidViewModel(applic
 
     fun toggleClipboardPin(clip: String) = viewModelScope.launch {
         repository.toggleClipboardPin(clip)
-    }
-
-    fun redeemGiftCode(rawCode: String) = viewModelScope.launch {
-        when (val outcome = repository.redeemGiftCode(rawCode)) {
-            is GiftRedemptionOutcome.Success -> {
-                _giftFeedback.value = GiftFeedbackUi(
-                    message = "${outcome.reward.title}: ${outcome.reward.description}",
-                    isSuccess = true,
-                )
-            }
-            is GiftRedemptionOutcome.AlreadyRedeemed -> {
-                _giftFeedback.value = GiftFeedbackUi(
-                    message = "Code ${outcome.code} was already claimed on this device.",
-                    isSuccess = false,
-                )
-            }
-            is GiftRedemptionOutcome.Invalid -> {
-                _giftFeedback.value = GiftFeedbackUi(
-                    message = outcome.message,
-                    isSuccess = false,
-                )
-            }
-        }
     }
 
     fun importBackupJson(rawJson: String, onResult: (Boolean) -> Unit) = viewModelScope.launch {

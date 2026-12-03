@@ -169,8 +169,7 @@ private const val FRAME_INTERVAL_60FPS_NANOS = 15_500_000L
 private const val FRAME_INTERVAL_90FPS_NANOS = 10_600_000L
 private const val FRAME_INTERVAL_120FPS_NANOS = 8_000_000L
 
-fun effectiveThemeTargetFps(themeMode: LunaThemeMode, baseTargetFps: Int): Int =
-    if (themeMode == LunaThemeMode.CHRISTMAS_EVE) 120 else baseTargetFps
+fun effectiveThemeTargetFps(themeMode: LunaThemeMode, baseTargetFps: Int): Int = baseTargetFps
 
 @Composable
 fun rememberFrameClockSeconds(active: Boolean, targetFps: Int = 90): State<Float> {
@@ -230,7 +229,6 @@ fun AnimatedThemeBackdrop(
             LunaThemeMode.GOLDEN_ECLIPSE -> drawGoldenEclipse(t)
             LunaThemeMode.CRIMSON_VELVET -> drawCrimsonVelvet(t, path1, path2)
             LunaThemeMode.EMERALD_MIST -> drawEmeraldMist(t, path1, path2)
-            LunaThemeMode.CHRISTMAS_EVE -> drawChristmasEve(t, path1, path2)
             LunaThemeMode.LIGHT -> {
                 drawRect(color = LightLunaKeyboardColors.deckBackground)
             }
@@ -686,22 +684,6 @@ fun DrawScope.drawRoundedKeyGlow(
         radius = radius * 0.62f,
         center = center,
     )
-}
-
-@Composable
-fun WinterSnowfallOverlay(
-    targetFps: Int = 120,
-    modifier: Modifier = Modifier,
-) {
-    val timeState = rememberFrameClockSeconds(active = true, targetFps = targetFps.coerceAtLeast(120))
-    Canvas(modifier = modifier.clipToBounds()) {
-        drawWinterSnowfall(
-            t = timeState.value,
-            count = 24,
-            crystalCount = 8,
-            alphaScale = 0.68f,
-        )
-    }
 }
 
 fun Size.toCenter(): Offset = Offset(width / 2f, height / 2f)

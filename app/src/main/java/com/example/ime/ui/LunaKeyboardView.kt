@@ -66,7 +66,6 @@ import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.VolumeOff
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -121,7 +120,6 @@ import com.example.data.CustomBackgroundType
 import com.example.data.KeyShapeStyle
 import com.example.data.KeyTapEffect
 import com.example.data.KeyboardPreferences
-import com.example.data.LunaThemeMode
 import com.example.data.OneHandedMode
 import com.example.dictionary.SuggestionItem
 import com.example.ime.KeyboardUiState
@@ -356,24 +354,6 @@ fun LunaKeyboardView(
                         Modifier.weight(0.84f)
                     },
                 ) {
-                if (themeMode == LunaThemeMode.CHRISTMAS_EVE && !hasCustomBg) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(1.5.dp)
-                            .background(
-                                androidx.compose.ui.graphics.Brush.horizontalGradient(
-                                    colors = listOf(
-                                        Color(0x007CE8FF),
-                                        Color(0xCC7CE8FF),
-                                        Color(0xE6FFD875),
-                                        Color(0xCCFB7185),
-                                        Color(0x00FB7185),
-                                    )
-                                )
-                            ),
-                    )
-                }
                 SuggestionAndToolbarStrip(
                     uiState = uiState,
                     isIncognito = preferences.incognitoMode,
@@ -446,8 +426,6 @@ fun LunaKeyboardView(
                     },
                 )
 
-                HorizontalDivider(thickness = 0.5.dp, color = colors.divider)
-
                 if (preferences.quickEmojiBarEnabled && uiState.currentPage == KeyboardPage.QWERTY) {
                     QuickEmojiBarStrip(
                         emojis = uiState.recentEmojis.take(10),
@@ -456,7 +434,8 @@ fun LunaKeyboardView(
                             onEmojiSelected(emoji)
                         },
                     )
-                    HorizontalDivider(thickness = 0.5.dp, color = colors.divider)
+                } else {
+                    Spacer(modifier = Modifier.height(2.dp))
                 }
 
                 AnimatedContent(
@@ -550,7 +529,7 @@ fun LunaKeyboardView(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = metrics.horizontalMargin, vertical = 4.dp),
+                                    .padding(horizontal = metrics.horizontalMargin, vertical = 5.dp),
                                 verticalArrangement = Arrangement.spacedBy(metrics.verticalGap * heightScale),
                             ) {
                                 rows.forEachIndexed { rowIndex, rowKeys ->
@@ -652,18 +631,28 @@ private fun OneHandedSideDock(
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalLunaKeyboardColors.current
+    val dockBorder = colors.keyBorderAccent.takeIf { it != Color.Transparent } ?: colors.divider.copy(alpha = 0.65f)
     Column(
         modifier = modifier.padding(horizontal = 4.dp, vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        IconButton(
-            onClick = onExpandFull,
+        Box(
             modifier = Modifier
                 .size(48.dp)
-                .clip(CircleShape)
-                .background(colors.modifierKeyBackground)
+                .clip(LunaSoftCloverShape)
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(
+                            colors.modifierKeyBackground.copy(alpha = 0.96f),
+                            colors.keyBackground.copy(alpha = 0.88f),
+                        )
+                    )
+                )
+                .border(0.75.dp, dockBorder, LunaSoftCloverShape)
+                .clickable(onClick = onExpandFull)
                 .testTag("one_handed_expand_button"),
+            contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = Icons.Filled.OpenInFull,
@@ -673,13 +662,22 @@ private fun OneHandedSideDock(
             )
         }
 
-        IconButton(
-            onClick = onSwapSide,
+        Box(
             modifier = Modifier
                 .size(48.dp)
-                .clip(CircleShape)
-                .background(colors.modifierKeyBackground)
+                .clip(LunaSoftOctaBadgeShape)
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(
+                            lerp(colors.accentKeyBackground, Color.White, 0.14f),
+                            colors.accentKeyBackground,
+                        )
+                    )
+                )
+                .border(0.75.dp, Color.White.copy(alpha = 0.28f), LunaSoftOctaBadgeShape)
+                .clickable(onClick = onSwapSide)
                 .testTag("one_handed_swap_button"),
+            contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = if (oneHandedMode == OneHandedMode.LEFT) {
@@ -688,7 +686,7 @@ private fun OneHandedSideDock(
                     Icons.AutoMirrored.Filled.KeyboardArrowLeft
                 },
                 contentDescription = "Switch keyboard side",
-                tint = colors.accentKeyBackground,
+                tint = colors.accentKeyText,
                 modifier = Modifier.size(24.dp),
             )
         }
@@ -771,9 +769,9 @@ private fun SuggestionAndToolbarStrip(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(48.dp)
+            .height(50.dp)
             .background(colors.suggestionStripBackground)
-            .padding(horizontal = 8.dp, vertical = 4.dp),
+            .padding(horizontal = 8.dp, vertical = 5.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1067,30 +1065,31 @@ private fun QuickEmojiBarStrip(
     onEmojiSelected: (String) -> Unit,
 ) {
     val colors = LocalLunaKeyboardColors.current
+    val pillBorder = colors.keyBorderAccent.takeIf { it != Color.Transparent } ?: colors.divider.copy(alpha = 0.65f)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(34.dp)
-            .background(colors.suggestionStripBackground.copy(alpha = 0.85f))
+            .height(36.dp)
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 6.dp)
+            .padding(horizontal = 8.dp, vertical = 3.dp)
             .testTag("quick_emoji_bar"),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         emojis.forEachIndexed { idx, emoji ->
             Box(
                 modifier = Modifier
-                    .height(28.dp)
-                    .widthIn(min = 34.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(colors.suggestionPillBackground.copy(alpha = 0.65f))
+                    .height(29.dp)
+                    .widthIn(min = 36.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(colors.suggestionPillBackground.copy(alpha = 0.78f))
+                    .border(0.75.dp, pillBorder, RoundedCornerShape(50))
                     .clickable { onEmojiSelected(emoji) }
-                    .padding(horizontal = 6.dp)
+                    .padding(horizontal = 8.dp)
                     .testTag("quick_emoji_item_$idx"),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(text = emoji, fontSize = 16.sp)
+                Text(text = emoji, fontSize = 15.5.sp)
             }
         }
     }
@@ -1181,12 +1180,20 @@ private fun KeyButton(
     }
 
     val isTranslucentKey = baseBackgroundColor.alpha < 0.95f
+    val isTransparentCustomKey = baseBackgroundColor.alpha <= 0.02f
     val isGlassStyle = keyShapeStyle == KeyShapeStyle.FLOATING_GLASS
-    val keyShape = remember(keyShapeStyle) { RoundedCornerShape(keyShapeStyle.cornerDp.dp) }
-    val cornerRadiusPx = with(density) { keyShapeStyle.cornerDp.dp.toPx() }
+    val isCapsuleKey = isAction && keyShapeStyle != KeyShapeStyle.SHARP
+    val keyShape = remember(keyShapeStyle, isCapsuleKey) {
+        if (isCapsuleKey) RoundedCornerShape(50) else RoundedCornerShape(keyShapeStyle.cornerDp.dp)
+    }
+    val cornerRadiusPx = with(density) {
+        (if (isCapsuleKey) 22.dp else keyShapeStyle.cornerDp.dp).toPx()
+    }
     val borderColor = when {
+        isAccent || isShiftActive -> Color.White.copy(alpha = if (isTranslucentKey) 0.28f else 0.34f)
         colors.keyBorderAccent != Color.Transparent -> colors.keyBorderAccent
-        isGlassStyle -> Color.White.copy(alpha = if (isTranslucentKey) 0.22f else 0.10f)
+        isGlassStyle -> Color.White.copy(alpha = if (isTranslucentKey) 0.22f else 0.11f)
+        isCapsuleKey -> colors.divider.copy(alpha = if (isTranslucentKey) 0.35f else 0.65f)
         isTranslucentKey -> Color.White.copy(alpha = 0.16f)
         else -> Color.Transparent
     }
@@ -1240,18 +1247,41 @@ private fun KeyButton(
                 } else {
                     lerp(baseBackgroundColor, pressedBackgroundColor, p)
                 }
-                drawRect(color = bg)
-                if (isGlassStyle && !isAccent && p < 0.75f) {
+                if (!isTransparentCustomKey || p > 0.005f) {
+                    when {
+                        isAccent || isShiftActive -> {
+                            val topLum = lerp(bg, Color.White, 0.16f * (1f - p)).copy(alpha = bg.alpha)
+                            drawRect(
+                                brush = Brush.linearGradient(
+                                    colors = listOf(topLum, bg),
+                                    start = Offset.Zero,
+                                    end = Offset(size.width, size.height),
+                                )
+                            )
+                        }
+                        isCapsuleKey || isGlassStyle -> {
+                            val highlightRatio = if (isAction) 0.055f else 0.038f
+                            val topTint = lerp(bg, Color.White, highlightRatio * (1f - p)).copy(alpha = bg.alpha)
+                            drawRect(
+                                brush = Brush.verticalGradient(
+                                    colors = listOf(topTint, bg),
+                                )
+                            )
+                        }
+                        else -> drawRect(color = bg)
+                    }
+                }
+                if (isGlassStyle && !isAccent && !isShiftActive && !isTransparentCustomKey && p < 0.75f) {
                     drawRect(
-                        color = Color.White.copy(alpha = 0.12f * (1f - p)),
+                        color = Color.White.copy(alpha = 0.10f * (1f - p)),
                         topLeft = Offset.Zero,
-                        size = androidx.compose.ui.geometry.Size(size.width, 1.25.dp.toPx()),
+                        size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx()),
                     )
                 }
                 if (!isTranslucentKey && p < 0.85f) {
-                    val shadowStripPx = 1.5.dp.toPx()
+                    val shadowStripPx = 1.25.dp.toPx()
                     drawRect(
-                        color = colors.keyShadow,
+                        color = colors.keyShadow.copy(alpha = 0.72f),
                         topLeft = Offset(0f, size.height - shadowStripPx),
                         size = androidx.compose.ui.geometry.Size(size.width, shadowStripPx),
                     )

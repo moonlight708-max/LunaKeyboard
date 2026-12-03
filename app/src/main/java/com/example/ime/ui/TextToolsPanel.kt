@@ -39,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
@@ -70,6 +71,7 @@ fun TextToolsPanel(
     val hintFont = LocalLunaHintFontFamily.current
     val scope = rememberCoroutineScope()
     val scale = heightScale.coerceIn(0.80f, 1.25f)
+    val rimBorder = colors.keyBorderAccent.takeIf { it != Color.Transparent } ?: colors.divider.copy(alpha = 0.65f)
 
     Column(
         modifier = modifier
@@ -141,9 +143,9 @@ fun TextToolsPanel(
                     modifier = Modifier
                         .weight(1f)
                         .height(34.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(50))
                         .background(colors.modifierKeyBackground)
-                        .border(0.75.dp, colors.divider, RoundedCornerShape(10.dp))
+                        .border(0.75.dp, rimBorder, RoundedCornerShape(50))
                         .clickable {
                             onTapFeedback()
                             onTextEditAction(action)
@@ -190,9 +192,9 @@ fun TextToolsPanel(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(16.dp))
                         .background(colors.modifierKeyBackground)
-                        .border(0.75.dp, colors.divider, RoundedCornerShape(12.dp))
+                        .border(0.75.dp, rimBorder, RoundedCornerShape(16.dp))
                         .clickable {
                             onTapFeedback()
                             onDeleteWord()
@@ -294,13 +296,14 @@ fun TextToolsPanel(
             Box(
                 modifier = Modifier
                     .height(44.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(50))
                     .background(colors.modifierKeyBackground)
+                    .border(0.75.dp, rimBorder, RoundedCornerShape(50))
                     .clickable {
                         onTapFeedback()
                         onReturnToAbc()
                     }
-                    .padding(horizontal = 20.dp)
+                    .padding(horizontal = 22.dp)
                     .testTag("text_tools_abc_button"),
                 contentAlignment = Alignment.Center,
             ) {
@@ -320,10 +323,11 @@ fun TextToolsPanel(
             Box(
                 modifier = Modifier
                     .height(44.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(50))
                     .background(
                         if (backspacePressed) colors.modifierKeyPressedBackground else colors.modifierKeyBackground
                     )
+                    .border(0.75.dp, rimBorder, RoundedCornerShape(50))
                     .pointerInput(Unit) {
                         awaitEachGesture {
                             awaitFirstDown(requireUnconsumed = false)
@@ -406,12 +410,13 @@ private fun CompactCursorButton(
 ) {
     val colors = LocalLunaKeyboardColors.current
     val hintFont = LocalLunaHintFontFamily.current
+    val rimBorder = colors.keyBorderAccent.takeIf { it != Color.Transparent } ?: colors.divider.copy(alpha = 0.65f)
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(colors.keyBackground)
-            .border(0.75.dp, colors.divider, RoundedCornerShape(12.dp))
+            .border(0.75.dp, rimBorder, RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
             .testTag(testTag),
         horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
@@ -449,12 +454,13 @@ private fun RepeatingCursorButton(
     val currentStep by rememberUpdatedState(onStep)
     val currentFeedback by rememberUpdatedState(onTapFeedback)
     var pressed by remember { mutableStateOf(false) }
+    val rimBorder = colors.keyBorderAccent.takeIf { it != Color.Transparent } ?: colors.divider.copy(alpha = 0.65f)
 
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(if (pressed) colors.keyPressedBackground else colors.keyBackground)
-            .border(0.75.dp, colors.divider, RoundedCornerShape(12.dp))
+            .border(0.75.dp, rimBorder, RoundedCornerShape(16.dp))
             .pointerInput(Unit) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)

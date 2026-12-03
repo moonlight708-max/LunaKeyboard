@@ -42,6 +42,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -69,6 +72,7 @@ fun EmojiPickerPanel(
     val colors = LocalLunaKeyboardColors.current
     val hintFont = LocalLunaHintFontFamily.current
     val scope = rememberCoroutineScope()
+    val rimBorder = colors.keyBorderAccent.takeIf { it != Color.Transparent } ?: colors.divider.copy(alpha = 0.65f)
     var selectedTabIndex by remember { mutableIntStateOf(1) }
     var activeFilterKeyword by remember { mutableStateOf("") }
 
@@ -116,13 +120,21 @@ fun EmojiPickerPanel(
             if (activeFilterKeyword.isNotEmpty()) {
                 Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(colors.accentKeyBackground)
+                        .clip(RoundedCornerShape(50))
+                        .background(
+                            Brush.linearGradient(
+                                colors = listOf(
+                                    lerp(colors.accentKeyBackground, Color.White, 0.14f),
+                                    colors.accentKeyBackground,
+                                )
+                            )
+                        )
+                        .border(0.75.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(50))
                         .clickable {
                             onTapFeedback()
                             activeFilterKeyword = ""
                         }
-                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
                         .testTag("emoji_filter_clear"),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(3.dp),
@@ -147,14 +159,14 @@ fun EmojiPickerPanel(
                 if (!isSelected) {
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(50))
                             .background(colors.modifierKeyBackground)
-                            .border(0.5.dp, colors.divider, RoundedCornerShape(8.dp))
+                            .border(0.75.dp, rimBorder, RoundedCornerShape(50))
                             .clickable {
                                 onTapFeedback()
                                 activeFilterKeyword = tag
                             }
-                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
                             .testTag("emoji_tag_$tag"),
                     ) {
                         Text(
@@ -172,7 +184,7 @@ fun EmojiPickerPanel(
         LazyRow(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 3.dp),
+                .padding(horizontal = 8.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -181,16 +193,31 @@ fun EmojiPickerPanel(
                 Box(
                     modifier = Modifier
                         .height(34.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(
-                            if (isSelected) colors.accentKeyBackground else colors.modifierKeyBackground
+                        .clip(RoundedCornerShape(50))
+                        .then(
+                            if (isSelected) {
+                                Modifier
+                                    .background(
+                                        Brush.linearGradient(
+                                            colors = listOf(
+                                                lerp(colors.accentKeyBackground, Color.White, 0.14f),
+                                                colors.accentKeyBackground,
+                                            )
+                                        )
+                                    )
+                                    .border(0.75.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(50))
+                            } else {
+                                Modifier
+                                    .background(colors.modifierKeyBackground)
+                                    .border(0.75.dp, rimBorder, RoundedCornerShape(50))
+                            }
                         )
                         .clickable {
                             onTapFeedback()
                             activeFilterKeyword = ""
                             selectedTabIndex = index
                         }
-                        .padding(horizontal = 12.dp)
+                        .padding(horizontal = 13.dp)
                         .testTag("emoji_tab_$index"),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -237,7 +264,7 @@ fun EmojiPickerPanel(
                 Box(
                     modifier = Modifier
                         .height(42.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(14.dp))
                         .clickable {
                             onTapFeedback()
                             onEmojiSelected(emoji)
@@ -270,13 +297,14 @@ fun EmojiPickerPanel(
             Box(
                 modifier = Modifier
                     .height(44.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(50))
                     .background(colors.modifierKeyBackground)
+                    .border(0.75.dp, rimBorder, RoundedCornerShape(50))
                     .clickable {
                         onTapFeedback()
                         onReturnToAbc()
                     }
-                    .padding(horizontal = 20.dp)
+                    .padding(horizontal = 22.dp)
                     .testTag("emoji_abc_button"),
                 contentAlignment = Alignment.Center,
             ) {
@@ -296,10 +324,11 @@ fun EmojiPickerPanel(
             Box(
                 modifier = Modifier
                     .height(44.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(50))
                     .background(
                         if (backspacePressed) colors.modifierKeyPressedBackground else colors.modifierKeyBackground
                     )
+                    .border(0.75.dp, rimBorder, RoundedCornerShape(50))
                     .pointerInput(Unit) {
                         awaitEachGesture {
                             awaitFirstDown(requireUnconsumed = false)

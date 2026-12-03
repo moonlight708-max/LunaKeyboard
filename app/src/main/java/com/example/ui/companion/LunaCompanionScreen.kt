@@ -10,7 +10,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -48,16 +47,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import kotlin.math.PI
-import kotlin.math.sin
 import com.example.R
 import com.example.data.KeyShapeStyle
 import com.example.data.KeySoundProfile
@@ -68,7 +62,6 @@ import com.example.data.LunaThemeMode
 import com.example.data.OneHandedMode
 import com.example.dictionary.EnglishDictionary
 import com.example.dictionary.SuggestionResult
-import com.example.ui.theme.WinterSnowfallOverlay
 
 @Composable
 fun LunaCompanionScreen(
@@ -120,15 +113,11 @@ fun LunaCompanionScreen(
     onKeySoundProfileChange: (KeySoundProfile) -> Unit = {},
     onSwipeBackspaceDeletesWordChange: (Boolean) -> Unit = {},
     onIncognitoModeChange: (Boolean) -> Unit = {},
-    giftFeedback: GiftFeedbackUi? = null,
-    onRedeemGiftCode: (String) -> Unit = {},
     onImportBackupJson: (String, (Boolean) -> Unit) -> Unit = { _, _ -> },
     onResetVisualDefaults: () -> Unit = {},
     onApplyBundledWallpaper: (BundledVideoWallpaper) -> Unit = {},
 ) {
     val colorScheme = MaterialTheme.colorScheme
-
-    val isChristmas = preferences.themeMode == LunaThemeMode.CHRISTMAS_EVE
 
     BoxWithConstraints(
         modifier = Modifier
@@ -140,73 +129,17 @@ fun LunaCompanionScreen(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(if (isChristmas) 290.dp else 220.dp)
+                .height(220.dp)
                 .background(
-                    if (isChristmas) {
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color(0x387CE8FF),
-                                Color(0x28FFD875),
-                                Color(0x1EE11D48),
-                                Color.Transparent,
-                            )
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            colorScheme.primary.copy(alpha = 0.13f),
+                            colorScheme.secondary.copy(alpha = 0.05f),
+                            Color.Transparent,
                         )
-                    } else {
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                colorScheme.primary.copy(alpha = 0.13f),
-                                colorScheme.secondary.copy(alpha = 0.05f),
-                                Color.Transparent,
-                            )
-                        )
-                    }
+                    )
                 ),
         )
-
-        if (isChristmas) {
-            WinterSnowfallOverlay(
-                targetFps = 120,
-                modifier = Modifier.fillMaxSize(),
-            )
-            val garlandPath = androidx.compose.runtime.remember { Path() }
-            Canvas(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(64.dp),
-            ) {
-                val w = size.width
-                val h = size.height
-                if (w > 0f && h > 0f) {
-                    val steps = 20
-                    garlandPath.reset()
-                    garlandPath.moveTo(0f, h * 0.22f)
-                    for (i in 1..steps) {
-                        val frac = i / steps.toFloat()
-                        val dip = kotlin.math.abs(sin(frac * PI.toFloat() * 2f)) * h * 0.34f
-                        garlandPath.lineTo(w * frac, h * 0.22f + dip)
-                    }
-                    drawPath(
-                        path = garlandPath,
-                        color = Color(0x55FFD875),
-                        style = Stroke(width = 1.2.dp.toPx()),
-                    )
-                    val bulbColors = listOf(
-                        Color(0xFFFFD875),
-                        Color(0xFFFB7185),
-                        Color(0xFF7CE8FF),
-                        Color(0xFF34D399),
-                    )
-                    for (i in 1..11) {
-                        val frac = i / 12f
-                        val bx = w * frac
-                        val by = h * 0.22f + kotlin.math.abs(sin(frac * PI.toFloat() * 2f)) * h * 0.34f
-                        val bulb = bulbColors[i % bulbColors.size]
-                        drawCircle(color = bulb.copy(alpha = 0.24f), radius = 7.dp.toPx(), center = Offset(bx, by))
-                        drawCircle(color = bulb.copy(alpha = 0.88f), radius = 2.4.dp.toPx(), center = Offset(bx, by))
-                    }
-                }
-            }
-        }
 
         Scaffold(
             modifier = Modifier.fillMaxSize(),
@@ -215,7 +148,7 @@ fun LunaCompanionScreen(
             bottomBar = {
                 if (!useRail) {
                     NavigationBar(
-                        containerColor = if (isChristmas) Color(0xEA081324) else colorScheme.surface,
+                        containerColor = colorScheme.surface,
                         windowInsets = WindowInsets.navigationBars,
                     ) {
                         CompanionNavItem(
@@ -350,12 +283,10 @@ fun LunaCompanionScreen(
                                     imeStatus = imeStatus,
                                     sandboxText = sandboxText,
                                     preferences = preferences,
-                                    giftFeedback = giftFeedback,
                                     onOpenImeSettings = onOpenImeSettings,
                                     onShowImePicker = onShowImePicker,
                                     onSandboxTextChange = onSandboxTextChange,
                                     onClearSandbox = onClearSandbox,
-                                    onRedeemGiftCode = onRedeemGiftCode,
                                     onOpenStudio = { onSelectTab(CompanionTab.STUDIO) },
                                 )
                                 CompanionTab.STUDIO -> StudioTab(

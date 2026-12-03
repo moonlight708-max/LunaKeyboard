@@ -80,6 +80,7 @@ fun ClipboardPanel(
     val keyFont = LocalLunaKeyFontFamily.current
     val hintFont = LocalLunaHintFontFamily.current
     val scope = rememberCoroutineScope()
+    val rimBorder = colors.keyBorderAccent.takeIf { it != Color.Transparent } ?: colors.divider.copy(alpha = 0.65f)
     var pendingDeletePrompt by remember { mutableStateOf<ClipboardDeletePrompt?>(null) }
     var activeFilter by remember { mutableStateOf("ALL") }
 
@@ -124,13 +125,14 @@ fun ClipboardPanel(
                 if (hasUnpinned) {
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(50))
                             .background(colors.modifierKeyBackground)
+                            .border(0.75.dp, rimBorder, RoundedCornerShape(50))
                             .clickable {
                                 onTapFeedback()
                                 pendingDeletePrompt = ClipboardDeletePrompt.ClearAll
                             }
-                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                            .padding(horizontal = 12.dp, vertical = 5.dp)
                             .testTag("clipboard_clear_all_button"),
                     ) {
                         Text(
@@ -149,7 +151,7 @@ fun ClipboardPanel(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 10.dp, vertical = 2.dp),
+                        .padding(horizontal = 10.dp, vertical = 3.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     listOf(
@@ -161,15 +163,20 @@ fun ClipboardPanel(
                         val selected = activeFilter == id
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(RoundedCornerShape(50))
                                 .background(
                                     if (selected) colors.accentKeyBackground else colors.modifierKeyBackground
+                                )
+                                .border(
+                                    width = 0.75.dp,
+                                    color = if (selected) Color.White.copy(alpha = 0.28f) else rimBorder,
+                                    shape = RoundedCornerShape(50),
                                 )
                                 .clickable {
                                     onTapFeedback()
                                     activeFilter = id
                                 }
-                                .padding(horizontal = 9.dp, vertical = 4.dp)
+                                .padding(horizontal = 11.dp, vertical = 4.dp)
                                 .testTag("clipboard_filter_${id.lowercase()}"),
                         ) {
                             Text(
@@ -246,12 +253,12 @@ fun ClipboardPanel(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(16.dp))
                                 .background(colors.keyBackground)
                                 .border(
-                                    width = if (isPinned) 1.dp else 0.5.dp,
-                                    color = if (isPinned) colors.accentKeyBackground.copy(alpha = 0.65f) else colors.divider,
-                                    shape = RoundedCornerShape(12.dp),
+                                    width = if (isPinned) 1.dp else 0.75.dp,
+                                    color = if (isPinned) colors.accentKeyBackground.copy(alpha = 0.65f) else rimBorder,
+                                    shape = RoundedCornerShape(16.dp),
                                 )
                                 .clickable {
                                     onTapFeedback()
@@ -318,13 +325,14 @@ fun ClipboardPanel(
                 Box(
                     modifier = Modifier
                         .height(44.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(50))
                         .background(colors.modifierKeyBackground)
+                        .border(0.75.dp, rimBorder, RoundedCornerShape(50))
                         .clickable {
                             onTapFeedback()
                             onReturnToAbc()
                         }
-                        .padding(horizontal = 20.dp)
+                        .padding(horizontal = 22.dp)
                         .testTag("clipboard_abc_button"),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -344,10 +352,11 @@ fun ClipboardPanel(
                 Box(
                     modifier = Modifier
                         .height(44.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(50))
                         .background(
                             if (backspacePressed) colors.modifierKeyPressedBackground else colors.modifierKeyBackground
                         )
+                        .border(0.75.dp, rimBorder, RoundedCornerShape(50))
                         .pointerInput(Unit) {
                             awaitEachGesture {
                                 awaitFirstDown(requireUnconsumed = false)
@@ -393,9 +402,9 @@ fun ClipboardPanel(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth(0.86f)
-                        .clip(RoundedCornerShape(18.dp))
+                        .clip(RoundedCornerShape(22.dp))
                         .background(colors.popupBackground)
-                        .border(1.dp, colors.popupBorder, RoundedCornerShape(18.dp))
+                        .border(1.dp, colors.popupBorder, RoundedCornerShape(22.dp))
                         .padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {

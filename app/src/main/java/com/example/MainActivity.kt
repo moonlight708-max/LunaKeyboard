@@ -39,7 +39,6 @@ class MainActivity : ComponentActivity() {
             val imeStatus by viewModel.imeStatus.collectAsStateWithLifecycle()
             val sandboxText by viewModel.sandboxText.collectAsStateWithLifecycle()
             val dictionaryLoaded by viewModel.dictionaryLoaded.collectAsStateWithLifecycle()
-            val giftFeedback by viewModel.giftFeedback.collectAsStateWithLifecycle()
             val systemDark = isSystemInDarkTheme()
             val isDarkContent = isLunaThemeDark(preferences.themeMode, systemDark)
 
@@ -139,8 +138,6 @@ class MainActivity : ComponentActivity() {
                     onRemoveCustomWord = viewModel::removeCustomWord,
                     onAddTextShortcut = viewModel::setTextShortcut,
                     onRemoveTextShortcut = viewModel::removeTextShortcut,
-                    giftFeedback = giftFeedback,
-                    onRedeemGiftCode = viewModel::redeemGiftCode,
                     onImportBackupJson = viewModel::importBackupJson,
                     onResetVisualDefaults = viewModel::resetVisualDefaults,
                     onApplyBundledWallpaper = viewModel::applyBundledWallpaper,

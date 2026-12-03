@@ -73,8 +73,6 @@ fun StudioAppearanceCard(
     selectedKeyShape: KeyShapeStyle = KeyShapeStyle.FLOATING_GLASS,
     selectedTapEffect: KeyTapEffect = KeyTapEffect.GLOW_PULSE,
     targetFps: Int = 90,
-    unlockedGiftThemes: Set<LunaThemeMode> = emptySet(),
-    unlockedGiftEffects: Set<KeyTapEffect> = emptySet(),
     customBackgroundType: CustomBackgroundType = CustomBackgroundType.NONE,
     customBackgroundDim: Float = 0.35f,
     customKeyAlpha: Float = 0.48f,
@@ -401,31 +399,6 @@ fun StudioAppearanceCard(
                         modifier = Modifier.weight(1f),
                     )
                 }
-                if (LunaThemeMode.CHRISTMAS_EVE in unlockedGiftThemes) {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.padding(top = 4.dp),
-                    ) {
-                        Text(
-                            text = "Unlocked Exclusive • 120fps Holiday Edition",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = colorScheme.primary,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        AnimatedThemeSwatchCard(
-                            label = "Winter Christmas ❄️",
-                            themeMode = LunaThemeMode.CHRISTMAS_EVE,
-                            targetFps = 120,
-                            keyColor = Color(0xCC0E223D),
-                            accentColor = Color(0xFFFFD875),
-                            selected = !hasCustomBg && selectedTheme == LunaThemeMode.CHRISTMAS_EVE,
-                            sharedTimeState = null,
-                            onClick = { onThemeModeChange(LunaThemeMode.CHRISTMAS_EVE) },
-                            testTag = "theme_christmas_eve",
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                }
             }
 
             HorizontalDivider(color = colorScheme.outline.copy(alpha = 0.25f))
@@ -603,16 +576,13 @@ fun StudioAppearanceCard(
                         )
                     }
                 }
-                val visibleTapEffects = KeyTapEffect.entries.filter {
-                    !it.isGiftExclusive || it in unlockedGiftEffects
-                }
                 LazyRow(
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("tap_effects_lazy_row"),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    items(visibleTapEffects) { effect ->
+                    items(KeyTapEffect.entries) { effect ->
                         val isSelected = selectedTapEffect == effect
                         Box(
                             modifier = Modifier

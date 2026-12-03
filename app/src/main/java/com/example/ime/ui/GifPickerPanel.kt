@@ -66,6 +66,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -109,6 +110,7 @@ fun GifPickerPanel(
     val keyFont = LocalLunaKeyFontFamily.current
     val hintFont = LocalLunaHintFontFamily.current
     val scope = rememberCoroutineScope()
+    val rimBorder = colors.keyBorderAccent.takeIf { it != Color.Transparent } ?: colors.divider.copy(alpha = 0.65f)
 
     // Tab 0 = Recent, Tab 1..N = AnimeGifCatalog.categories
     var selectedTabIndex by remember { mutableIntStateOf(1) }
@@ -183,16 +185,31 @@ fun GifPickerPanel(
                 Box(
                     modifier = Modifier
                         .height(34.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(
-                            if (isSelected) colors.accentKeyBackground else colors.modifierKeyBackground
+                        .clip(RoundedCornerShape(50))
+                        .then(
+                            if (isSelected) {
+                                Modifier
+                                    .background(
+                                        Brush.linearGradient(
+                                            colors = listOf(
+                                                lerp(colors.accentKeyBackground, Color.White, 0.14f),
+                                                colors.accentKeyBackground,
+                                            )
+                                        )
+                                    )
+                                    .border(0.75.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(50))
+                            } else {
+                                Modifier
+                                    .background(colors.modifierKeyBackground)
+                                    .border(0.75.dp, rimBorder, RoundedCornerShape(50))
+                            }
                         )
                         .clickable {
                             onTapFeedback()
                             selectedTabIndex = index
                             selectedSubTag = null
                         }
-                        .padding(horizontal = 10.dp)
+                        .padding(horizontal = 12.dp)
                         .testTag("gif_tab_$index"),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -314,13 +331,14 @@ fun GifPickerPanel(
                         )
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(50))
                                 .background(colors.accentKeyBackground)
+                                .border(0.75.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(50))
                                 .clickable {
                                     onTapFeedback()
                                     refreshNonce++
                                 }
-                                .padding(horizontal = 14.dp, vertical = 7.dp)
+                                .padding(horizontal = 16.dp, vertical = 7.dp)
                                 .testTag("gif_retry_button"),
                         ) {
                             Text(
@@ -381,9 +399,9 @@ fun GifPickerPanel(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(cellHeight)
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(RoundedCornerShape(16.dp))
                                     .background(colors.keyBackground)
-                                    .border(0.75.dp, colors.divider, RoundedCornerShape(12.dp))
+                                    .border(0.75.dp, rimBorder, RoundedCornerShape(16.dp))
                                     .clickable {
                                         onTapFeedback()
                                         onGifSelected(gifItem)
@@ -433,13 +451,14 @@ fun GifPickerPanel(
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(10.dp))
+                                            .clip(RoundedCornerShape(50))
                                             .background(colors.modifierKeyBackground)
+                                            .border(0.75.dp, rimBorder, RoundedCornerShape(50))
                                             .clickable(enabled = !isLoadingMore) {
                                                 onTapFeedback()
                                                 loadMoreNonce++
                                             }
-                                            .padding(horizontal = 14.dp, vertical = 7.dp)
+                                            .padding(horizontal = 16.dp, vertical = 7.dp)
                                             .testTag("gif_load_more_button"),
                                     ) {
                                         Text(
@@ -469,13 +488,14 @@ fun GifPickerPanel(
             Box(
                 modifier = Modifier
                     .height(42.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(50))
                     .background(colors.modifierKeyBackground)
+                    .border(0.75.dp, rimBorder, RoundedCornerShape(50))
                     .clickable {
                         onTapFeedback()
                         onReturnToAbc()
                     }
-                    .padding(horizontal = 18.dp)
+                    .padding(horizontal = 20.dp)
                     .testTag("gif_abc_button"),
                 contentAlignment = Alignment.Center,
             ) {
@@ -493,9 +513,10 @@ fun GifPickerPanel(
                     modifier = Modifier
                         .weight(1f)
                         .height(36.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(50))
                         .background(colors.suggestionAutoCorrectBackground)
-                        .padding(start = 10.dp, end = if (fallbackLinkItem != null) 4.dp else 10.dp),
+                        .border(0.75.dp, rimBorder, RoundedCornerShape(50))
+                        .padding(start = 12.dp, end = if (fallbackLinkItem != null) 4.dp else 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
@@ -513,13 +534,13 @@ fun GifPickerPanel(
                         Box(
                             modifier = Modifier
                                 .height(28.dp)
-                                .clip(RoundedCornerShape(6.dp))
+                                .clip(RoundedCornerShape(50))
                                 .background(colors.accentKeyBackground)
                                 .clickable {
                                     onTapFeedback()
                                     onSendFallbackLink(fallbackLinkItem)
                                 }
-                                .padding(horizontal = 8.dp)
+                                .padding(horizontal = 10.dp)
                                 .testTag("gif_send_link_button"),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -545,8 +566,9 @@ fun GifPickerPanel(
                     },
                     modifier = Modifier
                         .size(42.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(50))
                         .background(colors.modifierKeyBackground)
+                        .border(0.75.dp, rimBorder, RoundedCornerShape(50))
                         .testTag("gif_refresh_button"),
                 ) {
                     Icon(
@@ -565,10 +587,11 @@ fun GifPickerPanel(
             Box(
                 modifier = Modifier
                     .height(42.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(50))
                     .background(
                         if (backspacePressed) colors.modifierKeyPressedBackground else colors.modifierKeyBackground
                     )
+                    .border(0.75.dp, rimBorder, RoundedCornerShape(50))
                     .pointerInput(Unit) {
                         awaitEachGesture {
                             awaitFirstDown(requireUnconsumed = false)
@@ -609,20 +632,21 @@ private fun GifSubTagChip(
     onClick: () -> Unit,
 ) {
     val colors = LocalLunaKeyboardColors.current
+    val rimBorder = colors.keyBorderAccent.takeIf { it != Color.Transparent } ?: colors.divider.copy(alpha = 0.65f)
     Box(
         modifier = Modifier
-            .height(26.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .height(27.dp)
+            .clip(RoundedCornerShape(50))
             .background(
                 if (selected) colors.suggestionAutoCorrectBackground else colors.suggestionPillBackground
             )
             .border(
                 width = 0.75.dp,
-                color = if (selected) colors.accentKeyBackground else colors.divider,
-                shape = RoundedCornerShape(8.dp),
+                color = if (selected) colors.accentKeyBackground else rimBorder,
+                shape = RoundedCornerShape(50),
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp),
+            .padding(horizontal = 11.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(

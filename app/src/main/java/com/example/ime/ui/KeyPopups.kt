@@ -25,7 +25,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
@@ -92,9 +95,17 @@ fun KeyPreviewPopupOverlay(
             }
             .widthIn(min = 54.dp)
             .height(58.dp)
-            .shadow(12.dp, RoundedCornerShape(14.dp))
-            .background(colors.popupBackground, RoundedCornerShape(14.dp))
-            .border(1.dp, colors.popupBorder, RoundedCornerShape(14.dp)),
+            .shadow(12.dp, RoundedCornerShape(22.dp))
+            .background(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        lerp(colors.popupBackground, Color.White, 0.06f),
+                        colors.popupBackground,
+                    )
+                ),
+                shape = RoundedCornerShape(22.dp),
+            )
+            .border(1.dp, colors.popupBorder, RoundedCornerShape(22.dp)),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -148,9 +159,17 @@ fun LongPressPopupOverlay(
                 transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
             }
             .height(52.dp)
-            .shadow(14.dp, RoundedCornerShape(14.dp))
-            .background(colors.popupBackground, RoundedCornerShape(14.dp))
-            .border(1.dp, colors.popupBorder, RoundedCornerShape(14.dp))
+            .shadow(14.dp, RoundedCornerShape(50))
+            .background(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        lerp(colors.popupBackground, Color.White, 0.05f),
+                        colors.popupBackground,
+                    )
+                ),
+                shape = RoundedCornerShape(50),
+            )
+            .border(1.dp, colors.popupBorder, RoundedCornerShape(50))
             .padding(horizontal = 6.dp, vertical = 5.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -163,7 +182,7 @@ fun LongPressPopupOverlay(
                 label = "lp_item_scale",
             )
             val pillColor by animateColorAsState(
-                targetValue = if (selected) colors.accentKeyBackground else colors.popupBackground,
+                targetValue = if (selected) colors.accentKeyBackground else Color.Transparent,
                 animationSpec = spring(stiffness = Spring.StiffnessHigh),
                 label = "lp_pill_color",
             )
@@ -177,7 +196,7 @@ fun LongPressPopupOverlay(
                     .height(42.dp)
                     .background(
                         color = pillColor,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(50),
                     ),
                 contentAlignment = Alignment.Center,
             ) {
