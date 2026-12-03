@@ -3,10 +3,13 @@ package com.example.ime.ui
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
@@ -44,12 +47,14 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.KeyboardReturn
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.EmojiEmotions
 import androidx.compose.material.icons.filled.GifBox
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.KeyboardCapslock
 import androidx.compose.material.icons.filled.KeyboardTab
 import androidx.compose.material.icons.filled.Language
@@ -82,8 +87,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -97,10 +107,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import com.example.R
 import com.example.data.CustomBackgroundType
 import com.example.data.KeyShapeStyle
@@ -425,6 +440,10 @@ fun LunaKeyboardView(
                         onTapHaptic()
                         onSettingsPressed()
                     },
+                    onReturnToAbc = {
+                        onTapHaptic()
+                        onPageSelected(KeyboardPage.QWERTY)
+                    },
                 )
 
                 HorizontalDivider(thickness = 0.5.dp, color = colors.divider)
@@ -676,6 +695,38 @@ private fun OneHandedSideDock(
     }
 }
 
+// Signature Luna organic 4-lobe rounded squircle badge (distinct from 10-point gear cookies)
+private class LunaPetalBadgeShape(
+    private val lobes: Int = 4,
+    private val depthRatio: Float = 0.085f,
+    private val phaseOffsetRad: Double = PI / 4.0,
+) : Shape {
+    override fun createOutline(
+        size: Size,
+        layoutDirection: LayoutDirection,
+        density: Density,
+    ): Outline {
+        val cx = size.width * 0.5f
+        val cy = size.height * 0.5f
+        val baseRadius = minOf(size.width, size.height) * 0.5f
+        val steps = 64
+        val path = Path()
+        for (i in 0..steps) {
+            val angle = (2.0 * PI * i) / steps
+            val wave = cos(lobes * (angle - phaseOffsetRad)).toFloat()
+            val radius = baseRadius * (1f - depthRatio + depthRatio * wave)
+            val x = cx + radius * cos(angle).toFloat()
+            val y = cy + radius * sin(angle).toFloat()
+            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        path.close()
+        return Outline.Generic(path)
+    }
+}
+
+private val LunaSoftCloverShape = LunaPetalBadgeShape(lobes = 4, depthRatio = 0.09f, phaseOffsetRad = PI / 4.0)
+private val LunaSoftOctaBadgeShape = LunaPetalBadgeShape(lobes = 6, depthRatio = 0.065f, phaseOffsetRad = 0.0)
+
 @Composable
 private fun SuggestionAndToolbarStrip(
     uiState: KeyboardUiState,
@@ -692,257 +743,321 @@ private fun SuggestionAndToolbarStrip(
     onToggleVideoAudio: () -> Unit,
     onToggleIncognito: () -> Unit,
     onOpenSettings: () -> Unit,
+    onReturnToAbc: () -> Unit,
 ) {
     val colors = LocalLunaKeyboardColors.current
     val keyFont = LocalLunaKeyFontFamily.current
     val hintFont = LocalLunaHintFontFamily.current
 
+    val hasInlineOverlay = uiState.isPasswordField ||
+        uiState.suggestions.isNotEmpty() ||
+        uiState.quickPasteClip != null
+    var forceToolsDock by remember { mutableStateOf(false) }
+
+    LaunchedEffect(uiState.suggestions, uiState.quickPasteClip, uiState.isPasswordField) {
+        if (!hasInlineOverlay) {
+            forceToolsDock = false
+        }
+    }
+
+    val showIconDock = !hasInlineOverlay || forceToolsDock || uiState.currentPage != KeyboardPage.QWERTY
+    val isInSubPanel = uiState.currentPage != KeyboardPage.QWERTY
+    val leftIconRotation by animateFloatAsState(
+        targetValue = if (isInSubPanel || forceToolsDock) 180f else 0f,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "toolbar_left_chevron_rotation",
+    )
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(38.dp)
+            .height(48.dp)
             .background(colors.suggestionStripBackground)
-            .padding(horizontal = 4.dp),
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(
-            onClick = onToggleEmoji,
+        // Left Luna Squircle-Clover Badge: Quick Dock / Back / Text Tools toggle
+        Box(
             modifier = Modifier
-                .size(30.dp)
-                .testTag("strip_emoji_button"),
-        ) {
-            Icon(
-                imageVector = Icons.Filled.EmojiEmotions,
-                contentDescription = stringResource(R.string.cd_emoji),
-                tint = if (uiState.currentPage == KeyboardPage.EMOJI) {
-                    colors.accentKeyBackground
-                } else {
-                    colors.modifierKeyText
-                },
-                modifier = Modifier.size(18.dp),
-            )
-        }
-
-        IconButton(
-            onClick = onToggleGif,
-            modifier = Modifier
-                .size(30.dp)
-                .testTag("strip_gif_button"),
-        ) {
-            Icon(
-                imageVector = Icons.Filled.GifBox,
-                contentDescription = stringResource(R.string.cd_gif),
-                tint = if (uiState.currentPage == KeyboardPage.GIF) {
-                    colors.accentKeyBackground
-                } else {
-                    colors.modifierKeyText
-                },
-                modifier = Modifier.size(18.dp),
-            )
-        }
-
-        IconButton(
-            onClick = onToggleClipboard,
-            modifier = Modifier
-                .size(30.dp)
-                .testTag("strip_clipboard_button"),
-        ) {
-            Icon(
-                imageVector = Icons.Filled.ContentPaste,
-                contentDescription = stringResource(R.string.cd_clipboard),
-                tint = if (uiState.currentPage == KeyboardPage.CLIPBOARD) {
-                    colors.accentKeyBackground
-                } else {
-                    colors.modifierKeyText
-                },
-                modifier = Modifier.size(17.dp),
-            )
-        }
-
-        IconButton(
-            onClick = onToggleTextTools,
-            modifier = Modifier
-                .size(30.dp)
-                .testTag("strip_text_tools_button"),
-        ) {
-            Icon(
-                imageVector = Icons.Filled.OpenWith,
-                contentDescription = stringResource(R.string.cd_text_tools),
-                tint = if (uiState.currentPage == KeyboardPage.TEXT_TOOLS) {
-                    colors.accentKeyBackground
-                } else {
-                    colors.modifierKeyText
-                },
-                modifier = Modifier.size(17.dp),
-            )
-        }
-
-        if (uiState.isPasswordField) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 8.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = "Password mode • Suggestions paused",
-                    color = colors.keyHintText,
-                    fontFamily = hintFont,
-                    fontSize = 11.5.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                .size(40.dp)
+                .clip(LunaSoftCloverShape)
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(
+                            colors.modifierKeyBackground.copy(alpha = 0.96f),
+                            colors.keyBackground.copy(alpha = 0.88f),
+                        )
+                    )
                 )
-            }
-        } else if (uiState.suggestions.isNotEmpty()) {
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                uiState.suggestions.take(3).forEachIndexed { index, item ->
-                    val display = when {
-                        item.isShortcut -> "⚡ ${item.text}"
-                        item.isRawKeep -> "\"${item.text}\""
-                        else -> item.text
+                .border(0.75.dp, colors.keyBorderAccent, LunaSoftCloverShape)
+                .clickable {
+                    when {
+                        isInSubPanel -> onReturnToAbc()
+                        hasInlineOverlay -> forceToolsDock = !forceToolsDock
+                        else -> onToggleTextTools()
                     }
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(28.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(
-                                if (item.isAutoCorrect) {
-                                    colors.suggestionAutoCorrectBackground
-                                } else {
-                                    colors.suggestionPillBackground
-                                }
+                }
+                .testTag("strip_dock_toggle_button"),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = when {
+                    hasInlineOverlay && !forceToolsDock && !isInSubPanel -> Icons.Filled.Apps
+                    else -> Icons.Filled.KeyboardArrowUp
+                },
+                contentDescription = if (isInSubPanel) "Back to keyboard" else "Toggle toolbar",
+                tint = colors.modifierKeyText,
+                modifier = Modifier
+                    .size(20.dp)
+                    .graphicsLayer {
+                        if (!(hasInlineOverlay && !forceToolsDock && !isInSubPanel)) {
+                            rotationZ = leftIconRotation
+                        }
+                    },
+            )
+        }
+
+        // Center Floating Frosted Capsule (holds Icons OR Typing Suggestions / Quick Paste)
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(40.dp)
+                .clip(RoundedCornerShape(50))
+                .background(
+                    Brush.horizontalGradient(
+                        colors = listOf(
+                            colors.modifierKeyBackground.copy(alpha = 0.86f),
+                            colors.suggestionPillBackground.copy(alpha = 0.92f),
+                            colors.modifierKeyBackground.copy(alpha = 0.86f),
+                        )
+                    )
+                )
+                .border(0.75.dp, colors.keyBorderAccent, RoundedCornerShape(50))
+                .padding(horizontal = 6.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            AnimatedContent(
+                targetState = showIconDock,
+                transitionSpec = {
+                    (fadeIn(tween(150)) + scaleIn(initialScale = 0.96f, animationSpec = tween(150))) togetherWith
+                        (fadeOut(tween(110)) + scaleOut(targetScale = 0.96f, animationSpec = tween(110)))
+                },
+                label = "toolbar_capsule_content",
+            ) { displayIcons ->
+                if (displayIcons) {
+                    Row(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CapsuleToolbarIcon(
+                            icon = Icons.Filled.EmojiEmotions,
+                            contentDescription = stringResource(R.string.cd_emoji),
+                            active = uiState.currentPage == KeyboardPage.EMOJI,
+                            onClick = onToggleEmoji,
+                            testTag = "strip_emoji_button",
+                        )
+                        CapsuleToolbarIcon(
+                            icon = Icons.Filled.ContentPaste,
+                            contentDescription = stringResource(R.string.cd_clipboard),
+                            active = uiState.currentPage == KeyboardPage.CLIPBOARD,
+                            onClick = onToggleClipboard,
+                            testTag = "strip_clipboard_button",
+                        )
+                        CapsuleToolbarIcon(
+                            icon = Icons.Filled.OpenWith,
+                            contentDescription = stringResource(R.string.cd_text_tools),
+                            active = uiState.currentPage == KeyboardPage.TEXT_TOOLS,
+                            onClick = onToggleTextTools,
+                            testTag = "strip_text_tools_button",
+                        )
+                        if (hasVideoBackground) {
+                            CapsuleToolbarIcon(
+                                icon = if (isVideoAudioEnabled) Icons.Filled.VolumeUp else Icons.Filled.VolumeOff,
+                                contentDescription = stringResource(R.string.cd_video_sound),
+                                active = isVideoAudioEnabled,
+                                onClick = onToggleVideoAudio,
+                                testTag = "strip_video_audio_button",
                             )
-                            .clickable { onSuggestionSelected(item) }
-                            .padding(horizontal = 6.dp)
-                            .testTag("suggestion_pill_$index"),
-                        contentAlignment = Alignment.Center,
+                        }
+                        CapsuleToolbarIcon(
+                            icon = if (isIncognito) Icons.Filled.VisibilityOff else Icons.Outlined.VisibilityOff,
+                            contentDescription = stringResource(R.string.cd_incognito),
+                            active = isIncognito,
+                            onClick = onToggleIncognito,
+                            testTag = "strip_incognito_button",
+                        )
+                        CapsuleToolbarIcon(
+                            icon = Icons.Filled.Settings,
+                            contentDescription = stringResource(R.string.cd_settings),
+                            active = false,
+                            onClick = onOpenSettings,
+                            testTag = "strip_settings_button",
+                        )
+                    }
+                } else if (uiState.isPasswordField) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 10.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = display,
-                            color = colors.suggestionText,
-                            fontFamily = keyFont,
-                            fontWeight = if (item.isAutoCorrect) FontWeight.Bold else FontWeight.Medium,
-                            fontSize = 13.sp,
+                            text = "Password mode • Suggestions paused",
+                            color = colors.keyHintText,
+                            fontFamily = hintFont,
+                            fontSize = 11.5.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
+                } else if (uiState.suggestions.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        uiState.suggestions.take(3).forEachIndexed { index, item ->
+                            val display = when {
+                                item.isShortcut -> "⚡ ${item.text}"
+                                item.isRawKeep -> "\"${item.text}\""
+                                else -> item.text
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(30.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(
+                                        if (item.isAutoCorrect) {
+                                            colors.suggestionAutoCorrectBackground
+                                        } else {
+                                            colors.keyBackground.copy(alpha = 0.55f)
+                                        }
+                                    )
+                                    .clickable { onSuggestionSelected(item) }
+                                    .padding(horizontal = 8.dp)
+                                    .testTag("suggestion_pill_$index"),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = display,
+                                    color = colors.suggestionText,
+                                    fontFamily = keyFont,
+                                    fontWeight = if (item.isAutoCorrect) FontWeight.Bold else FontWeight.Medium,
+                                    fontSize = 13.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                } else if (uiState.quickPasteClip != null) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(RoundedCornerShape(50))
+                            .clickable(onClick = onQuickPastePressed)
+                            .padding(start = 10.dp, end = 4.dp)
+                            .testTag("quick_paste_bar"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.ContentPaste,
+                            contentDescription = null,
+                            tint = colors.accentKeyBackground,
+                            modifier = Modifier.size(15.dp),
+                        )
+                        Text(
+                            text = uiState.quickPasteClip.replace('\n', ' '),
+                            color = colors.suggestionText,
+                            fontFamily = hintFont,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 12.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        IconButton(
+                            onClick = onDismissQuickPaste,
+                            modifier = Modifier
+                                .size(28.dp)
+                                .testTag("dismiss_quick_paste_button"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Close,
+                                contentDescription = "Dismiss paste",
+                                tint = colors.keyHintText,
+                                modifier = Modifier.size(14.dp),
+                            )
+                        }
+                    }
                 }
             }
-        } else if (uiState.quickPasteClip != null) {
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 4.dp)
-                    .height(28.dp)
-                    .clip(RoundedCornerShape(9.dp))
-                    .background(colors.suggestionAutoCorrectBackground)
-                    .clickable(onClick = onQuickPastePressed)
-                    .padding(start = 10.dp, end = 4.dp)
-                    .testTag("quick_paste_bar"),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.ContentPaste,
-                    contentDescription = null,
-                    tint = colors.accentKeyBackground,
-                    modifier = Modifier.size(14.dp),
-                )
-                Text(
-                    text = uiState.quickPasteClip.replace('\n', ' '),
-                    color = colors.suggestionText,
-                    fontFamily = hintFont,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 12.5.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                IconButton(
-                    onClick = onDismissQuickPaste,
-                    modifier = Modifier
-                        .size(24.dp)
-                        .testTag("dismiss_quick_paste_button"),
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Close,
-                        contentDescription = "Dismiss paste",
-                        tint = colors.keyHintText,
-                        modifier = Modifier.size(14.dp),
+        }
+
+        // Right Glowing Luna Accent Badge: Anime GIF Hub
+        val gifActive = uiState.currentPage == KeyboardPage.GIF
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(LunaSoftOctaBadgeShape)
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(
+                            lerp(colors.accentKeyBackground, Color.White, if (gifActive) 0.24f else 0.12f),
+                            colors.accentKeyBackground,
+                        )
                     )
-                }
-            }
-        } else if (isIncognito) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 6.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = "Incognito • Learning & clipboard paused",
-                    color = colors.accentKeyBackground,
-                    fontFamily = hintFont,
-                    fontSize = 11.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
-            }
-        } else {
-            Spacer(modifier = Modifier.weight(1f))
-        }
-
-        if (hasVideoBackground) {
-            IconButton(
-                onClick = onToggleVideoAudio,
-                modifier = Modifier
-                    .size(30.dp)
-                    .testTag("strip_video_audio_button"),
-            ) {
-                Icon(
-                    imageVector = if (isVideoAudioEnabled) Icons.Filled.VolumeUp else Icons.Filled.VolumeOff,
-                    contentDescription = stringResource(R.string.cd_video_sound),
-                    tint = if (isVideoAudioEnabled) colors.accentKeyBackground else colors.keyHintText,
-                    modifier = Modifier.size(17.dp),
+                .border(
+                    width = if (gifActive) 1.5.dp else 0.75.dp,
+                    color = if (gifActive) colors.accentKeyText.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.28f),
+                    shape = LunaSoftOctaBadgeShape,
                 )
-            }
-        }
-
-        IconButton(
-            onClick = onToggleIncognito,
-            modifier = Modifier
-                .size(30.dp)
-                .testTag("strip_incognito_button"),
+                .clickable(onClick = onToggleGif)
+                .testTag("strip_gif_button"),
+            contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = if (isIncognito) Icons.Filled.VisibilityOff else Icons.Outlined.VisibilityOff,
-                contentDescription = stringResource(R.string.cd_incognito),
-                tint = if (isIncognito) colors.accentKeyBackground else colors.modifierKeyText,
-                modifier = Modifier.size(16.dp),
+                imageVector = Icons.Filled.GifBox,
+                contentDescription = stringResource(R.string.cd_gif),
+                tint = colors.accentKeyText,
+                modifier = Modifier.size(20.dp),
             )
         }
+    }
+}
 
-        IconButton(
-            onClick = onOpenSettings,
-            modifier = Modifier
-                .size(30.dp)
-                .testTag("strip_settings_button"),
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Settings,
-                contentDescription = stringResource(R.string.cd_settings),
-                tint = colors.modifierKeyText,
-                modifier = Modifier.size(17.dp),
+@Composable
+private fun CapsuleToolbarIcon(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    active: Boolean,
+    onClick: () -> Unit,
+    testTag: String,
+) {
+    val colors = LocalLunaKeyboardColors.current
+    Box(
+        modifier = Modifier
+            .size(34.dp)
+            .clip(CircleShape)
+            .background(
+                if (active) colors.accentKeyBackground.copy(alpha = 0.22f) else Color.Transparent
             )
-        }
+            .clickable(onClick = onClick)
+            .testTag(testTag),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = if (active) colors.accentKeyBackground else colors.modifierKeyText,
+            modifier = Modifier.size(19.dp),
+        )
     }
 }
 

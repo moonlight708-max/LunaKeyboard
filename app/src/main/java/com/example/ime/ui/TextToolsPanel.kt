@@ -78,29 +78,19 @@ fun TextToolsPanel(
             .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        // Quick Clipboard & Selection Actions
+        // Quick Clipboard & Selection Capsule Pills
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             ToolActionTile(
                 icon = Icons.Filled.SelectAll,
-                label = "Select All",
+                label = "All",
                 onClick = {
                     onTapFeedback()
                     onTextEditAction(TextEditAction.SELECT_ALL)
                 },
                 testTag = "tool_select_all",
-                modifier = Modifier.weight(1f),
-            )
-            ToolActionTile(
-                icon = Icons.Filled.ContentCut,
-                label = "Cut",
-                onClick = {
-                    onTapFeedback()
-                    onTextEditAction(TextEditAction.CUT)
-                },
-                testTag = "tool_cut",
                 modifier = Modifier.weight(1f),
             )
             ToolActionTile(
@@ -121,6 +111,16 @@ fun TextToolsPanel(
                     onTextEditAction(TextEditAction.PASTE)
                 },
                 testTag = "tool_paste",
+                modifier = Modifier.weight(1f),
+            )
+            ToolActionTile(
+                icon = Icons.Filled.ContentCut,
+                label = "Cut",
+                onClick = {
+                    onTapFeedback()
+                    onTextEditAction(TextEditAction.CUT)
+                },
+                testTag = "tool_cut",
                 modifier = Modifier.weight(1f),
             )
         }
@@ -367,29 +367,30 @@ private fun ToolActionTile(
 ) {
     val colors = LocalLunaKeyboardColors.current
     val hintFont = LocalLunaHintFontFamily.current
-    Column(
+    Row(
         modifier = modifier
-            .height(50.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(colors.keyBackground)
-            .border(0.75.dp, colors.divider, RoundedCornerShape(12.dp))
+            .height(40.dp)
+            .clip(RoundedCornerShape(50))
+            .background(colors.modifierKeyBackground)
+            .border(0.75.dp, colors.keyBorderAccent, RoundedCornerShape(50))
             .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp)
             .testTag(testTag),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+        horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = label,
             tint = colors.accentKeyBackground,
-            modifier = Modifier.size(18.dp),
+            modifier = Modifier.size(16.dp),
         )
         Text(
             text = label,
-            color = colors.keyText,
+            color = colors.modifierKeyText,
             fontFamily = hintFont,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Medium,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
             maxLines = 1,
         )
     }
