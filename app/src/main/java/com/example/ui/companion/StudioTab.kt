@@ -382,6 +382,8 @@ fun StudioTab(
             selectedKeyShape = preferences.keyShapeStyle,
             selectedTapEffect = preferences.keyTapEffect,
             targetFps = preferences.animationTargetFps,
+            unlockedGiftThemes = preferences.unlockedGiftThemes,
+            unlockedGiftEffects = preferences.unlockedGiftEffects,
             customBackgroundType = preferences.customBackgroundType,
             customBackgroundDim = preferences.customBackgroundDim,
             customKeyAlpha = preferences.customKeyAlpha,

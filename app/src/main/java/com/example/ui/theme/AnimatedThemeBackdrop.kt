@@ -224,6 +224,7 @@ fun AnimatedThemeBackdrop(
             LunaThemeMode.GOLDEN_ECLIPSE -> drawGoldenEclipse(t)
             LunaThemeMode.CRIMSON_VELVET -> drawCrimsonVelvet(t, path1, path2)
             LunaThemeMode.EMERALD_MIST -> drawEmeraldMist(t, path1, path2)
+            LunaThemeMode.CHRISTMAS_EVE -> drawChristmasEve(t, path1, path2)
             LunaThemeMode.LIGHT -> {
                 drawRect(color = LightLunaKeyboardColors.deckBackground)
             }
@@ -679,6 +680,22 @@ fun DrawScope.drawRoundedKeyGlow(
         radius = radius * 0.62f,
         center = center,
     )
+}
+
+@Composable
+fun WinterSnowfallOverlay(
+    targetFps: Int = 90,
+    modifier: Modifier = Modifier,
+) {
+    val timeState = rememberFrameClockSeconds(active = true, targetFps = targetFps)
+    Canvas(modifier = modifier.clipToBounds()) {
+        drawWinterSnowfall(
+            t = timeState.value,
+            count = 18,
+            crystalCount = 5,
+            alphaScale = 0.55f,
+        )
+    }
 }
 
 fun Size.toCenter(): Offset = Offset(width / 2f, height / 2f)

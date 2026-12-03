@@ -17,10 +17,14 @@ enum class LunaThemeMode {
     CYBER_NEON,
     GOLDEN_ECLIPSE,
     CRIMSON_VELVET,
-    EMERALD_MIST;
+    EMERALD_MIST,
+    CHRISTMAS_EVE;
 
     val isAnimated: Boolean
         get() = this != AUTO && this != DARK && this != LIGHT
+
+    val isGiftExclusive: Boolean
+        get() = this == CHRISTMAS_EVE
 }
 
 enum class LunaFontStyle(val label: String, val previewSample: String) {
@@ -54,12 +58,17 @@ enum class KeySoundProfile(val label: String) {
     RETRO_8BIT("8-Bit Synth"),
 }
 
-enum class KeyTapEffect(val label: String, val subtitle: String) {
+enum class KeyTapEffect(
+    val label: String,
+    val subtitle: String,
+    val isGiftExclusive: Boolean = false,
+) {
     GLOW_PULSE("Glow Pulse", "Soft luminous bloom on tap"),
     RIPPLE_RING("Ripple Ring", "Expanding energy shockwave ring"),
     SPARK_BURST("Spark Burst", "Starlight sparks radiating outward"),
     NEON_BORDER("Neon Rim", "Electric edge highlight sweep"),
     SUBTLE_PRESS("Minimal", "Clean crisp key travel only"),
+    SNOW_SPARKLE("Snow Sparkle", "Crystal snowflakes & warm holiday starlight", isGiftExclusive = true),
 }
 
 enum class KeyShapeStyle(val label: String, val cornerDp: Float) {
@@ -107,6 +116,8 @@ data class KeyboardPreferences(
     val clipboardHistory: List<String> = emptyList(),
     val pinnedClipboardClips: Set<String> = emptySet(),
     val redeemedGiftCodes: Set<String> = emptySet(),
+    val unlockedGiftThemes: Set<LunaThemeMode> = emptySet(),
+    val unlockedGiftEffects: Set<KeyTapEffect> = emptySet(),
     val activeGiftBadge: String = "",
     val totalWordsTyped: Int = 0,
 )

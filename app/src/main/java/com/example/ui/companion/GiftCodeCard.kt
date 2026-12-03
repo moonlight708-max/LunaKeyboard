@@ -4,7 +4,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,7 +17,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -47,7 +45,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.data.GiftCodeManager
 
 @Immutable
 data class GiftFeedbackUi(
@@ -102,7 +99,7 @@ fun GiftCodeCard(
                             color = colorScheme.onSurface,
                         )
                         Text(
-                            text = "Redeem giveaway & event codes for instant themes, FX & badges",
+                            text = "Redeem a creator gift code to permanently unlock exclusive Studio themes & tap effects",
                             style = MaterialTheme.typography.bodySmall,
                             color = colorScheme.onSurfaceVariant,
                         )
@@ -144,7 +141,7 @@ fun GiftCodeCard(
                     onValueChange = { raw ->
                         codeInput = raw.uppercase().take(24)
                     },
-                    placeholder = { Text("Enter code (e.g. LUNA200)") },
+                    placeholder = { Text("Enter gift code") },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -166,51 +163,6 @@ fun GiftCodeCard(
                 ) {
                     Text("Redeem")
                 }
-            }
-
-            // Launch codes & format guide
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    GiftCodeManager.launchCatalog.forEach { bundle ->
-                        val isClaimed = bundle.code in redeemedCodes
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(
-                                    if (isClaimed) colorScheme.primaryContainer else colorScheme.surfaceVariant
-                                )
-                                .border(
-                                    width = 1.dp,
-                                    color = if (isClaimed) colorScheme.primary else colorScheme.outline.copy(alpha = 0.35f),
-                                    shape = RoundedCornerShape(10.dp),
-                                )
-                                .clickable {
-                                    if (!isClaimed) {
-                                        codeInput = bundle.code
-                                    }
-                                }
-                                .padding(horizontal = 10.dp, vertical = 6.dp)
-                                .testTag("gift_hint_${bundle.code.lowercase()}"),
-                        ) {
-                            Text(
-                                text = if (isClaimed) "✓ ${bundle.code}" else bundle.code,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (isClaimed) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-                Text(
-                    text = "Also supports upcoming creator giveaway codes formatted like LUNA-XXXX or GIFT-XXXX.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colorScheme.onSurfaceVariant,
-                )
             }
 
             AnimatedVisibility(visible = feedback != null) {

@@ -62,6 +62,7 @@ import com.example.data.LunaThemeMode
 import com.example.data.OneHandedMode
 import com.example.dictionary.EnglishDictionary
 import com.example.dictionary.SuggestionResult
+import com.example.ui.theme.WinterSnowfallOverlay
 
 @Composable
 fun LunaCompanionScreen(
@@ -142,6 +143,13 @@ fun LunaCompanionScreen(
                     )
                 ),
         )
+
+        if (preferences.themeMode == LunaThemeMode.CHRISTMAS_EVE) {
+            WinterSnowfallOverlay(
+                targetFps = preferences.animationTargetFps,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
 
         Scaffold(
             modifier = Modifier.fillMaxSize(),

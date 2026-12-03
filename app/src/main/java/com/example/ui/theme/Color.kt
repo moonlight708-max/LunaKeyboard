@@ -150,6 +150,16 @@ val GalaxySurface = Color(0xFF0D0B24)
 val GalaxySurfaceVariant = Color(0xFF17133B)
 val GalaxyOutline = Color(0xFF322A6B)
 
+// Winter Christmas Exclusive Theme Tokens
+val ChristmasEvePrimary = Color(0xFFFDE68A)
+val ChristmasEveOnPrimary = Color(0xFF2B1B02)
+val ChristmasEvePrimaryContainer = Color(0xFF471625)
+val ChristmasEveOnPrimaryContainer = Color(0xFFFFE4E6)
+val ChristmasEveBackground = Color(0xFF06101B)
+val ChristmasEveSurface = Color(0xFF0B1C2B)
+val ChristmasEveSurfaceVariant = Color(0xFF132A3E)
+val ChristmasEveOutline = Color(0xFF2B4B66)
+
 @Immutable
 data class LunaKeyboardColors(
     val deckBackground: Color,
@@ -540,4 +550,31 @@ val MidnightGalaxyLunaKeyboardColors = LunaKeyboardColors(
     glowAccent = Color(0xFFA78BFA),
     secondaryGlowAccent = Color(0xFF38BDF8),
     keyBorderAccent = Color(0x4DA78BFA),
+)
+
+val ChristmasEveLunaKeyboardColors = LunaKeyboardColors(
+    deckBackground = Color.Transparent,
+    suggestionStripBackground = Color(0x66061320),
+    keyBackground = Color(0xBF0F2436),
+    keyPressedBackground = Color(0xEB1D425E),
+    modifierKeyBackground = Color(0xBA0B1A29),
+    modifierKeyPressedBackground = Color(0xE016344D),
+    accentKeyBackground = Color(0xFFE11D48),
+    accentKeyPressedBackground = Color(0xFFBE123C),
+    keyText = Color(0xFFF8FAFC),
+    modifierKeyText = Color(0xFFBAE6FD),
+    accentKeyText = Color(0xFFFFFFFF),
+    keyHintText = Color(0xFFFDE68A),
+    keyShadow = Color(0xAA030910),
+    popupBackground = Color(0xFF143147),
+    popupBorder = Color(0xFFFDE68A),
+    popupText = Color(0xFFFFFFFF),
+    suggestionPillBackground = Color(0xBF0E2030),
+    suggestionAutoCorrectBackground = Color(0xD9471625),
+    suggestionText = Color(0xFFF8FAFC),
+    divider = Color(0x557DD3FC),
+    spacebarLabel = Color(0xFFFDE68A),
+    glowAccent = Color(0xFFFDE68A),
+    secondaryGlowAccent = Color(0xFF7DD3FC),
+    keyBorderAccent = Color(0x4DA5F3FC),
 )

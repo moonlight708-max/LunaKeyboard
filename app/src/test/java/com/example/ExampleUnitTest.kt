@@ -51,10 +51,13 @@ class ExampleUnitTest {
     assertTrue(LunaThemeMode.GOLDEN_ECLIPSE.isAnimated)
     assertTrue(LunaThemeMode.CRIMSON_VELVET.isAnimated)
     assertTrue(LunaThemeMode.EMERALD_MIST.isAnimated)
-    assertEquals(15, LunaThemeMode.entries.size)
+    assertTrue(LunaThemeMode.CHRISTMAS_EVE.isAnimated)
+    assertTrue(LunaThemeMode.CHRISTMAS_EVE.isGiftExclusive)
+    assertEquals(16, LunaThemeMode.entries.size)
 
     assertEquals(KeyTapEffect.GLOW_PULSE, prefs.keyTapEffect)
-    assertEquals(5, KeyTapEffect.entries.size)
+    assertEquals(6, KeyTapEffect.entries.size)
+    assertTrue(KeyTapEffect.SNOW_SPARKLE.isGiftExclusive)
     assertEquals(KeyShapeStyle.FLOATING_GLASS, prefs.keyShapeStyle)
     assertEquals(4, KeyShapeStyle.entries.size)
     assertEquals(KeySoundProfile.SOFT_POP, prefs.keySoundProfile)
@@ -69,6 +72,21 @@ class ExampleUnitTest {
 
     val duplicate = GiftCodeManager.evaluateRedemption("LUNA200", setOf("LUNA200"))
     assertTrue(duplicate is GiftRedemptionOutcome.AlreadyRedeemed)
+
+    val xmas = GiftCodeManager.evaluateRedemption("MerryChristmas2026", emptySet())
+    assertTrue(xmas is GiftRedemptionOutcome.Success)
+    val xmasReward = (xmas as GiftRedemptionOutcome.Success).reward
+    assertEquals(LunaThemeMode.CHRISTMAS_EVE, xmasReward.themeMode)
+    assertEquals(KeyTapEffect.SNOW_SPARKLE, xmasReward.tapEffect)
+    assertEquals("Holiday 2026", xmasReward.badgeLabel)
+
+    val xmasDuplicate = GiftCodeManager.evaluateRedemption("merrychristmas2026", setOf("MERRYCHRISTMAS2026"))
+    assertTrue(xmasDuplicate is GiftRedemptionOutcome.AlreadyRedeemed)
+
+    val unlockedThemes = GiftCodeManager.unlockedThemesForCodes(setOf("MERRYCHRISTMAS2026"))
+    val unlockedEffects = GiftCodeManager.unlockedEffectsForCodes(setOf("MERRYCHRISTMAS2026"))
+    assertTrue(LunaThemeMode.CHRISTMAS_EVE in unlockedThemes)
+    assertTrue(KeyTapEffect.SNOW_SPARKLE in unlockedEffects)
 
     val moonlight = GiftCodeManager.evaluateRedemption("MOONLIGHT", emptySet())
     assertTrue(moonlight is GiftRedemptionOutcome.Success)

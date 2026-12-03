@@ -121,6 +121,26 @@ private object ExtraBackdropBrushes {
         center = Offset.Zero,
         radius = 200f,
     )
+
+    val ChristmasSky = Brush.verticalGradient(
+        colors = listOf(Color(0xFF040B16), Color(0xFF0B1E30), Color(0xFF061321))
+    )
+    val ChristmasGoldOrb = Brush.radialGradient(
+        colors = listOf(Color(0x66FBBF24), Color(0x22F59E0B), Color.Transparent),
+        center = Offset.Zero,
+        radius = 200f,
+    )
+    val ChristmasMoonOrb = Brush.radialGradient(
+        colors = listOf(Color(0x557DD3FC), Color(0x1C38BDF8), Color.Transparent),
+        center = Offset.Zero,
+        radius = 200f,
+    )
+    val ChristmasPineAurora = Brush.verticalGradient(
+        colors = listOf(Color(0x3610B981), Color(0x16059669), Color.Transparent)
+    )
+    val ChristmasSnowHill = Brush.verticalGradient(
+        colors = listOf(Color(0x3BE0F2FE), Color(0x1E93C5FD), Color(0x0D071320))
+    )
 }
 
 internal fun DrawScope.drawStarlightPrism(t: Float, path1: Path, path2: Path) {
@@ -607,5 +627,210 @@ fun DrawScope.drawKeyTapVisualEffect(
             )
         }
         KeyTapEffect.SUBTLE_PRESS -> Unit
+        KeyTapEffect.SNOW_SPARKLE -> {
+            drawRoundedKeyGlow(
+                center = center,
+                radius = size.maxDimension * 0.68f,
+                color = primaryGlow,
+                alpha = 0.42f * p,
+            )
+            val dist = size.minDimension * (0.20f + 0.36f * p)
+            val flakeRadius = (2.7f * density).coerceAtLeast(2.2f)
+            for (i in 0..5) {
+                val angle = i * (PI.toFloat() / 3f) + 0.32f
+                val sx = center.x + cos(angle) * dist
+                val sy = center.y + sin(angle) * dist
+                val tint = if (i % 2 == 0) Color(0xFFFDE68A) else Color(0xFFE0F2FE)
+                drawSnowflakeGlyph(
+                    cx = sx,
+                    cy = sy,
+                    radius = flakeRadius * (0.75f + 0.35f * p),
+                    color = tint.copy(alpha = (0.92f * p).coerceIn(0f, 1f)),
+                    strokeWidth = (1.05f * density).coerceAtLeast(1f),
+                )
+            }
+        }
+    }
+}
+
+internal fun DrawScope.drawChristmasEve(t: Float, path1: Path, path2: Path) {
+    val w = size.width
+    val h = size.height
+    if (w <= 0f || h <= 0f) return
+
+    drawRect(brush = ExtraBackdropBrushes.ChristmasSky)
+
+    // Soft winter moon glow & warm holiday starlight aura
+    drawScaledOrb(
+        brush = ExtraBackdropBrushes.ChristmasMoonOrb,
+        cx = w * (0.22f + 0.08f * cos(t * 0.35f)),
+        cy = h * 0.28f,
+        radius = w * 0.48f,
+    )
+    drawScaledOrb(
+        brush = ExtraBackdropBrushes.ChristmasGoldOrb,
+        cx = w * (0.78f + 0.06f * sin(t * 0.42f)),
+        cy = h * 0.30f,
+        radius = w * 0.44f,
+    )
+
+    // Soft northern pine-emerald aurora ribbon
+    val steps = 16
+    path1.reset()
+    path1.moveTo(0f, h)
+    for (i in 0..steps) {
+        val frac = i / steps.toFloat()
+        val y = h * 0.42f +
+            sin(frac * PI.toFloat() * 2.0f + t * 0.75f) * h * 0.10f +
+            cos(frac * PI.toFloat() * 3.1f - t * 0.45f) * h * 0.04f
+        path1.lineTo(w * frac, y)
+    }
+    path1.lineTo(w, h)
+    path1.close()
+    drawPath(path1, brush = ExtraBackdropBrushes.ChristmasPineAurora)
+
+    // Rolling snowy drift near the bottom edge
+    path2.reset()
+    path2.moveTo(0f, h)
+    for (i in 0..steps) {
+        val frac = i / steps.toFloat()
+        val y = h * 0.78f + sin(frac * PI.toFloat() * 1.6f + 0.5f) * h * 0.08f
+        path2.lineTo(w * frac, y)
+    }
+    path2.lineTo(w, h)
+    path2.close()
+    drawPath(path2, brush = ExtraBackdropBrushes.ChristmasSnowHill)
+
+    // Subtle silhouette pine trees along left & right corners
+    drawWinterPineSilhouette(path1, cx = w * 0.09f, baseY = h * 0.88f, width = minOf(w, h) * 0.14f, height = h * 0.28f)
+    drawWinterPineSilhouette(path1, cx = w * 0.91f, baseY = h * 0.90f, width = minOf(w, h) * 0.16f, height = h * 0.32f)
+
+    // Luminous top holiday starlight
+    val starCx = w * 0.78f
+    val starCy = h * 0.24f
+    val starPulse = 0.72f + 0.28f * ((sin(t * 2.0f) + 1f) * 0.5f)
+    val starR = (7.5f * density) * starPulse
+    path1.reset()
+    val inner = starR * 0.24f
+    path1.moveTo(starCx, starCy - starR)
+    path1.lineTo(starCx + inner, starCy - inner)
+    path1.lineTo(starCx + starR, starCy)
+    path1.lineTo(starCx + inner, starCy + inner)
+    path1.lineTo(starCx, starCy + starR)
+    path1.lineTo(starCx - inner, starCy + inner)
+    path1.lineTo(starCx - starR, starCy)
+    path1.lineTo(starCx - inner, starCy - inner)
+    path1.close()
+    drawPath(path1, color = Color(0xFFFDE68A).copy(alpha = 0.86f))
+
+    // Distant warm fairy lights along the snowy horizon
+    val lightColors = listOf(Color(0xFFFDE68A), Color(0xFFFB7185), Color(0xFF7DD3FC), Color(0xFF6EE7B7))
+    for (i in 0..7) {
+        val lx = w * (0.08f + i * 0.12f)
+        val ly = h * (0.80f + 0.04f * sin(i * 1.4f))
+        val twinkle = 0.32f + 0.50f * ((sin(t * 2.4f + i * 1.1f) + 1f) * 0.5f)
+        drawCircle(
+            color = lightColors[i % lightColors.size].copy(alpha = twinkle),
+            radius = 2.0f * density,
+            center = Offset(lx, ly),
+        )
+    }
+
+    drawStars(t, alphaScale = 0.75f, tint = Color(0xFFE0F2FE))
+    drawWinterSnowfall(t, count = 20, crystalCount = 6, alphaScale = 1.0f)
+}
+
+private fun DrawScope.drawWinterPineSilhouette(
+    path: Path,
+    cx: Float,
+    baseY: Float,
+    width: Float,
+    height: Float,
+) {
+    val color = Color(0x6606241F)
+    val snowTip = Color(0x3CE0F2FE)
+    for (tier in 0..2) {
+        val tierTop = baseY - height * (0.45f + tier * 0.27f)
+        val tierBottom = baseY - height * (tier * 0.25f)
+        val halfW = width * (0.58f - tier * 0.13f)
+        path.reset()
+        path.moveTo(cx, tierTop)
+        path.lineTo(cx + halfW, tierBottom)
+        path.lineTo(cx - halfW, tierBottom)
+        path.close()
+        drawPath(path, color = color)
+        drawLine(
+            color = snowTip,
+            start = Offset(cx, tierTop),
+            end = Offset(cx + halfW * 0.65f, tierTop + (tierBottom - tierTop) * 0.45f),
+            strokeWidth = 1.1.dp.toPx(),
+        )
+    }
+}
+
+internal fun DrawScope.drawWinterSnowfall(
+    t: Float,
+    count: Int = 18,
+    crystalCount: Int = 5,
+    alphaScale: Float = 1.0f,
+) {
+    val w = size.width
+    val h = size.height
+    if (w <= 0f || h <= 0f) return
+    val px = density
+
+    for (i in 0 until count) {
+        val seed = (i + 0.37f) / count.toFloat()
+        val speed = 0.08f + (i % 5) * 0.025f
+        val yFrac = ((seed * 1.73f + t * speed) % 1.12f) - 0.06f
+        val xDrift = 0.032f * sin(t * (0.9f + (i % 3) * 0.25f) + i * 1.9f)
+        val xFrac = ((seed * 1.19f + 0.07f * (i % 4) + xDrift) % 1f + 1f) % 1f
+        val cx = w * xFrac
+        val cy = h * yFrac
+        val edgeFade = when {
+            yFrac < 0.05f -> (yFrac + 0.06f) / 0.11f
+            yFrac > 0.90f -> (1.06f - yFrac) / 0.16f
+            else -> 1f
+        }.coerceIn(0f, 1f)
+        val baseAlpha = (0.42f + (i % 3) * 0.18f) * edgeFade * alphaScale
+        if (i < crystalCount) {
+            val r = (3.8f + (i % 2) * 1.6f) * px
+            rotate(degrees = t * (16f + i * 5f), pivot = Offset(cx, cy)) {
+                drawSnowflakeGlyph(
+                    cx = cx,
+                    cy = cy,
+                    radius = r,
+                    color = Color(0xFFE0F2FE).copy(alpha = (baseAlpha * 1.1f).coerceIn(0f, 1f)),
+                    strokeWidth = (1.0f * px).coerceAtLeast(1f),
+                )
+            }
+        } else {
+            val r = (1.4f + (i % 3) * 0.7f) * px
+            drawCircle(
+                color = Color(0xFFF8FAFC).copy(alpha = baseAlpha.coerceIn(0f, 1f)),
+                radius = r,
+                center = Offset(cx, cy),
+            )
+        }
+    }
+}
+
+private fun DrawScope.drawSnowflakeGlyph(
+    cx: Float,
+    cy: Float,
+    radius: Float,
+    color: Color,
+    strokeWidth: Float,
+) {
+    for (arm in 0..2) {
+        val angle = arm * (PI.toFloat() / 3f)
+        val dx = cos(angle) * radius
+        val dy = sin(angle) * radius
+        drawLine(
+            color = color,
+            start = Offset(cx - dx, cy - dy),
+            end = Offset(cx + dx, cy + dy),
+            strokeWidth = strokeWidth,
+        )
     }
 }

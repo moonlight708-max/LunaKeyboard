@@ -24,7 +24,18 @@ sealed interface GiftRedemptionOutcome {
 
 object GiftCodeManager {
 
-    val launchCatalog: List<GiftRewardBundle> = listOf(
+    private val privateRewards: Map<String, GiftRewardBundle> = listOf(
+        GiftRewardBundle(
+            code = "MERRYCHRISTMAS2026",
+            title = "Winter Christmas Edition",
+            description = "Permanently unlocked the Winter Christmas snowfall theme & Snow Sparkle key effect in Studio!",
+            badgeLabel = "Holiday 2026",
+            themeMode = LunaThemeMode.CHRISTMAS_EVE,
+            tapEffect = KeyTapEffect.SNOW_SPARKLE,
+            keyShapeStyle = KeyShapeStyle.FLOATING_GLASS,
+            soundProfile = KeySoundProfile.CRYSTAL,
+            enableKeySound = true,
+        ),
         GiftRewardBundle(
             code = "LUNA200",
             title = "Luna v2.0 Launch Bundle",
@@ -65,9 +76,9 @@ object GiftCodeManager {
             soundProfile = KeySoundProfile.RETRO_8BIT,
             enableKeySound = true,
         ),
-    )
+    ).associateBy { it.code }
 
-    private val creatorEventCodeRegex = Regex("^(LUNA|MOON|GIFT)-[A-Z0-9]{4,10}(-[A-Z0-9]{2,8})?$")
+    private val creatorEventCodeRegex = Regex("^(LUNA|MOON|GIFT)-[A-Z0-9]{4,12}(-[A-Z0-9]{2,8})?$")
 
     fun normalizeCode(raw: String): String =
         raw.trim().uppercase(Locale.US).replace(" ", "")
@@ -84,7 +95,7 @@ object GiftCodeManager {
             return GiftRedemptionOutcome.AlreadyRedeemed(code)
         }
 
-        val known = launchCatalog.firstOrNull { it.code == code }
+        val known = privateRewards[code]
         if (known != null) {
             return GiftRedemptionOutcome.Success(known)
         }
@@ -122,8 +133,16 @@ object GiftCodeManager {
             )
         }
 
-        return GiftRedemptionOutcome.Invalid(
-            "Code \"$code\" was not recognized. Check spelling or try a LUNA-XXXX event code."
-        )
+        return GiftRedemptionOutcome.Invalid("Invalid gift code. Please check the code and try again.")
     }
+
+    fun unlockedThemesForCodes(redeemedCodes: Set<String>): Set<LunaThemeMode> =
+        redeemedCodes.mapNotNull { privateRewards[it]?.themeMode }
+            .filter { it.isGiftExclusive }
+            .toSet()
+
+    fun unlockedEffectsForCodes(redeemedCodes: Set<String>): Set<KeyTapEffect> =
+        redeemedCodes.mapNotNull { privateRewards[it]?.tapEffect }
+            .filter { it.isGiftExclusive }
+            .toSet()
 }

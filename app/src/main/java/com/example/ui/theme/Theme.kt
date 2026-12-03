@@ -234,6 +234,22 @@ private val MidnightGalaxyColorScheme = darkColorScheme(
     outline = GalaxyOutline,
 )
 
+private val ChristmasEveColorScheme = darkColorScheme(
+    primary = ChristmasEvePrimary,
+    onPrimary = ChristmasEveOnPrimary,
+    primaryContainer = ChristmasEvePrimaryContainer,
+    onPrimaryContainer = ChristmasEveOnPrimaryContainer,
+    secondary = ColorTokens.ChristmasEveSecondary,
+    onSecondary = ChristmasEveOnPrimary,
+    background = ChristmasEveBackground,
+    onBackground = LunaOnSurfaceDark,
+    surface = ChristmasEveSurface,
+    onSurface = LunaOnSurfaceDark,
+    surfaceVariant = ChristmasEveSurfaceVariant,
+    onSurfaceVariant = LunaOnSurfaceVariantDark,
+    outline = ChristmasEveOutline,
+)
+
 private object ColorTokens {
     val AuroraSecondary = androidx.compose.ui.graphics.Color(0xFF7DD3FC)
     val NebulaSecondary = androidx.compose.ui.graphics.Color(0xFFF472B6)
@@ -247,6 +263,7 @@ private object ColorTokens {
     val FrostSecondary = androidx.compose.ui.graphics.Color(0xFF93C5FD)
     val SunsetSecondary = androidx.compose.ui.graphics.Color(0xFFF472B6)
     val GalaxySecondary = androidx.compose.ui.graphics.Color(0xFF38BDF8)
+    val ChristmasEveSecondary = androidx.compose.ui.graphics.Color(0xFF7DD3FC)
 }
 
 val LocalLunaKeyboardColors = staticCompositionLocalOf { DarkLunaKeyboardColors }
@@ -269,7 +286,8 @@ fun isLunaThemeDark(themeMode: LunaThemeMode, systemDark: Boolean): Boolean = wh
     LunaThemeMode.CYBER_NEON,
     LunaThemeMode.GOLDEN_ECLIPSE,
     LunaThemeMode.CRIMSON_VELVET,
-    LunaThemeMode.EMERALD_MIST -> true
+    LunaThemeMode.EMERALD_MIST,
+    LunaThemeMode.CHRISTMAS_EVE -> true
 }
 
 @Composable
@@ -299,6 +317,7 @@ fun LunaTheme(
         LunaThemeMode.GOLDEN_ECLIPSE -> GoldenColorScheme
         LunaThemeMode.CRIMSON_VELVET -> CrimsonColorScheme
         LunaThemeMode.EMERALD_MIST -> EmeraldColorScheme
+        LunaThemeMode.CHRISTMAS_EVE -> ChristmasEveColorScheme
     }
 
     val keyboardColors = when (effectiveMode) {
@@ -316,6 +335,7 @@ fun LunaTheme(
         LunaThemeMode.GOLDEN_ECLIPSE -> GoldenEclipseLunaKeyboardColors
         LunaThemeMode.CRIMSON_VELVET -> CrimsonVelvetLunaKeyboardColors
         LunaThemeMode.EMERALD_MIST -> EmeraldMistLunaKeyboardColors
+        LunaThemeMode.CHRISTMAS_EVE -> ChristmasEveLunaKeyboardColors
     }
 
     val keyFont = fontFamilyForStyle(fontStyle)

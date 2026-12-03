@@ -60,6 +60,8 @@ class LunaSettingsRepository(private val context: Context) {
         val CLIPBOARD_HISTORY = stringPreferencesKey("clipboard_history_json")
         val PINNED_CLIPBOARD_CLIPS = stringSetPreferencesKey("pinned_clipboard_clips")
         val REDEEMED_GIFT_CODES = stringSetPreferencesKey("redeemed_gift_codes")
+        val UNLOCKED_GIFT_THEMES = stringSetPreferencesKey("unlocked_gift_themes")
+        val UNLOCKED_GIFT_EFFECTS = stringSetPreferencesKey("unlocked_gift_effects")
         val ACTIVE_GIFT_BADGE = stringPreferencesKey("active_gift_badge")
         val TOTAL_WORDS_TYPED = intPreferencesKey("total_words_typed")
     }
@@ -86,11 +88,30 @@ class LunaSettingsRepository(private val context: Context) {
         val soundProfileName = prefs[Keys.KEY_SOUND_PROFILE] ?: KeySoundProfile.SOFT_POP.name
         val soundProfile = runCatching { KeySoundProfile.valueOf(soundProfileName) }
             .getOrDefault(KeySoundProfile.SOFT_POP)
+        val redeemedCodes = prefs[Keys.REDEEMED_GIFT_CODES] ?: emptySet()
+        val storedUnlockedThemes = (prefs[Keys.UNLOCKED_GIFT_THEMES] ?: emptySet())
+            .mapNotNull { runCatching { LunaThemeMode.valueOf(it) }.getOrNull() }
+            .toSet()
+        val unlockedThemes = storedUnlockedThemes + GiftCodeManager.unlockedThemesForCodes(redeemedCodes)
+        val storedUnlockedEffects = (prefs[Keys.UNLOCKED_GIFT_EFFECTS] ?: emptySet())
+            .mapNotNull { runCatching { KeyTapEffect.valueOf(it) }.getOrNull() }
+            .toSet()
+        val unlockedEffects = storedUnlockedEffects + GiftCodeManager.unlockedEffectsForCodes(redeemedCodes)
+        val safeThemeMode = if (themeMode.isGiftExclusive && themeMode !in unlockedThemes) {
+            LunaThemeMode.STARLIGHT_PRISM
+        } else {
+            themeMode
+        }
+        val safeTapEffect = if (tapEffect.isGiftExclusive && tapEffect !in unlockedEffects) {
+            KeyTapEffect.GLOW_PULSE
+        } else {
+            tapEffect
+        }
         val targetFps = if ((prefs[Keys.ANIMATION_TARGET_FPS] ?: 90) >= 90) 90 else 60
         KeyboardPreferences(
-            themeMode = themeMode,
+            themeMode = safeThemeMode,
             fontStyle = fontStyle,
-            keyTapEffect = tapEffect,
+            keyTapEffect = safeTapEffect,
             keyShapeStyle = keyShapeStyle,
             animationTargetFps = targetFps,
             customBackgroundPath = prefs[Keys.CUSTOM_BG_PATH].orEmpty(),
@@ -123,14 +144,25 @@ class LunaSettingsRepository(private val context: Context) {
             customWords = prefs[Keys.CUSTOM_WORDS] ?: emptySet(),
             clipboardHistory = decodeClipboardHistory(prefs[Keys.CLIPBOARD_HISTORY]),
             pinnedClipboardClips = prefs[Keys.PINNED_CLIPBOARD_CLIPS] ?: emptySet(),
-            redeemedGiftCodes = prefs[Keys.REDEEMED_GIFT_CODES] ?: emptySet(),
+            redeemedGiftCodes = redeemedCodes,
+            unlockedGiftThemes = unlockedThemes,
+            unlockedGiftEffects = unlockedEffects,
             activeGiftBadge = prefs[Keys.ACTIVE_GIFT_BADGE].orEmpty(),
             totalWordsTyped = (prefs[Keys.TOTAL_WORDS_TYPED] ?: 0).coerceAtLeast(0),
         )
     }
 
     suspend fun setThemeMode(mode: LunaThemeMode) {
-        context.lunaDataStore.edit { it[Keys.THEME_MODE] = mode.name }
+        context.lunaDataStore.edit { prefs ->
+            if (mode.isGiftExclusive) {
+                val redeemed = prefs[Keys.REDEEMED_GIFT_CODES] ?: emptySet()
+                val unlocked = (prefs[Keys.UNLOCKED_GIFT_THEMES] ?: emptySet())
+                    .mapNotNull { runCatching { LunaThemeMode.valueOf(it) }.getOrNull() }
+                    .toSet() + GiftCodeManager.unlockedThemesForCodes(redeemed)
+                if (mode !in unlocked) return@edit
+            }
+            prefs[Keys.THEME_MODE] = mode.name
+        }
     }
 
     suspend fun setFontStyle(style: LunaFontStyle) {
@@ -138,7 +170,16 @@ class LunaSettingsRepository(private val context: Context) {
     }
 
     suspend fun setKeyTapEffect(effect: KeyTapEffect) {
-        context.lunaDataStore.edit { it[Keys.KEY_TAP_EFFECT] = effect.name }
+        context.lunaDataStore.edit { prefs ->
+            if (effect.isGiftExclusive) {
+                val redeemed = prefs[Keys.REDEEMED_GIFT_CODES] ?: emptySet()
+                val unlocked = (prefs[Keys.UNLOCKED_GIFT_EFFECTS] ?: emptySet())
+                    .mapNotNull { runCatching { KeyTapEffect.valueOf(it) }.getOrNull() }
+                    .toSet() + GiftCodeManager.unlockedEffectsForCodes(redeemed)
+                if (effect !in unlocked) return@edit
+            }
+            prefs[Keys.KEY_TAP_EFFECT] = effect.name
+        }
     }
 
     suspend fun setKeyShapeStyle(shape: KeyShapeStyle) {
@@ -278,11 +319,19 @@ class LunaSettingsRepository(private val context: Context) {
                 prefs[Keys.REDEEMED_GIFT_CODES] = redeemed + reward.code
                 prefs[Keys.ACTIVE_GIFT_BADGE] = reward.badgeLabel
                 reward.themeMode?.let { mode ->
+                    if (mode.isGiftExclusive) {
+                        val existingThemes = prefs[Keys.UNLOCKED_GIFT_THEMES] ?: emptySet()
+                        prefs[Keys.UNLOCKED_GIFT_THEMES] = existingThemes + mode.name
+                    }
                     prefs[Keys.THEME_MODE] = mode.name
                     prefs[Keys.CUSTOM_BG_PATH] = ""
                     prefs[Keys.CUSTOM_BG_TYPE] = CustomBackgroundType.NONE.name
                 }
                 reward.tapEffect?.let { effect ->
+                    if (effect.isGiftExclusive) {
+                        val existingEffects = prefs[Keys.UNLOCKED_GIFT_EFFECTS] ?: emptySet()
+                        prefs[Keys.UNLOCKED_GIFT_EFFECTS] = existingEffects + effect.name
+                    }
                     prefs[Keys.KEY_TAP_EFFECT] = effect.name
                 }
                 reward.keyShapeStyle?.let { shape ->
