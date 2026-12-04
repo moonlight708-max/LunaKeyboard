@@ -1,6 +1,7 @@
 package com.example.data
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import androidx.compose.runtime.Immutable
 import kotlinx.coroutines.Dispatchers
@@ -155,6 +156,7 @@ object WallpaperVaultCatalog {
 
 object WallpaperVaultRepository {
     private const val VAULT_DIR = "wallpaper_vault"
+    private const val THUMB_DIR = "wallpaper_vault_thumbs"
     private const val MAX_VAULT_VIDEO_BYTES = 120L * 1024L * 1024L
 
     fun vaultFileFor(context: Context, id: String): File {
@@ -163,12 +165,32 @@ object WallpaperVaultRepository {
         return File(dir, "$safeId.mp4")
     }
 
+    fun thumbFileFor(context: Context, id: String): File {
+        val dir = File(context.filesDir, THUMB_DIR).apply { mkdirs() }
+        val safeId = id.replace(Regex("[^a-zA-Z0-9_-]"), "_")
+        return File(dir, "$safeId.jpg")
+    }
+
     fun findVaultIdForPath(context: Context, path: String): String? {
         if (path.isBlank()) return null
         val vaultDirPath = File(context.filesDir, VAULT_DIR).absolutePath
         if (!path.startsWith(vaultDirPath)) return null
         val name = File(path).name
         return if (name.endsWith(".mp4")) name.removeSuffix(".mp4") else null
+    }
+
+    suspend fun loadCachedThumbnails(
+        context: Context,
+        items: List<VaultVideoItem>,
+    ): Map<String, String> = withContext(Dispatchers.IO) {
+        buildMap {
+            items.forEach { item ->
+                val thumb = thumbFileFor(context, item.id)
+                if (thumb.exists() && thumb.length() > 256L) {
+                    put(item.id, thumb.absolutePath)
+                }
+            }
+        }
     }
 
     suspend fun loadCachedMetadata(
@@ -183,6 +205,83 @@ object WallpaperVaultRepository {
                 }
             }
         }
+    }
+
+    suspend fun probeAndExtractThumbnail(
+        context: Context,
+        item: VaultVideoItem,
+    ): Pair<VaultVideoMetadata?, String?> = withContext(Dispatchers.IO) {
+        val localFile = vaultFileFor(context, item.id)
+        val thumbFile = thumbFileFor(context, item.id)
+        val hasThumb = thumbFile.exists() && thumbFile.length() > 256L
+        val retriever = MediaMetadataRetriever()
+        var meta: VaultVideoMetadata? = null
+        var thumbPath: String? = if (hasThumb) thumbFile.absolutePath else null
+
+        runCatching {
+            if (localFile.exists() && localFile.length() > 1024L) {
+                retriever.setDataSource(localFile.absolutePath)
+            } else {
+                retriever.setDataSource(item.url, emptyMap())
+            }
+            val rawW = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
+            val rawH = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
+            val rot = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+            val (w, h) = if (rot == 90 || rot == 270) rawH to rawW else rawW to rawH
+            val duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+            val orientation = WallpaperVaultCatalog.classifyOrientation(w, h)
+
+            meta = VaultVideoMetadata(
+                width = w,
+                height = h,
+                durationMs = duration,
+                fileSizeBytes = if (localFile.exists()) localFile.length() else 0L,
+                orientation = orientation,
+                localPath = if (localFile.exists() && localFile.length() > 1024L) localFile.absolutePath else null,
+            )
+
+            if (!hasThumb) {
+                val targetTimeUs = when {
+                    duration > 1500L -> 800_000L
+                    duration > 400L -> (duration * 350L)
+                    else -> 0L
+                }
+                val rawFrame = runCatching {
+                    retriever.getFrameAtTime(targetTimeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                }.getOrNull() ?: runCatching { retriever.frameAtTime }.getOrNull()
+
+                if (rawFrame != null && saveScaledThumb(rawFrame, thumbFile)) {
+                    thumbPath = thumbFile.absolutePath
+                }
+            }
+        }
+        runCatching { retriever.release() }
+        meta to thumbPath
+    }
+
+    private fun saveScaledThumb(bitmap: Bitmap, dest: File): Boolean {
+        return runCatching {
+            val maxDim = 640
+            val w = bitmap.width.coerceAtLeast(1)
+            val h = bitmap.height.coerceAtLeast(1)
+            val scaled = if (w > maxDim || h > maxDim) {
+                val ratio = minOf(maxDim.toFloat() / w.toFloat(), maxDim.toFloat() / h.toFloat())
+                Bitmap.createScaledBitmap(
+                    bitmap,
+                    (w * ratio).toInt().coerceAtLeast(1),
+                    (h * ratio).toInt().coerceAtLeast(1),
+                    true,
+                )
+            } else {
+                bitmap
+            }
+            FileOutputStream(dest).use { out ->
+                scaled.compress(Bitmap.CompressFormat.JPEG, 82, out)
+            }
+            if (scaled !== bitmap) scaled.recycle()
+            bitmap.recycle()
+            dest.exists() && dest.length() > 256L
+        }.getOrDefault(false)
     }
 
     suspend fun probeRemoteOrientation(url: String): VideoOrientation = withContext(Dispatchers.IO) {
@@ -281,6 +380,17 @@ object WallpaperVaultRepository {
                     tempFile.delete()
                 }
                 onProgress(100)
+                val thumbFile = thumbFileFor(context, item.id)
+                if (!thumbFile.exists() || thumbFile.length() <= 256L) {
+                    val r = MediaMetadataRetriever()
+                    runCatching {
+                        r.setDataSource(target.absolutePath)
+                        val frame = r.getFrameAtTime(600_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                            ?: r.frameAtTime
+                        if (frame != null) saveScaledThumb(frame, thumbFile)
+                    }
+                    runCatching { r.release() }
+                }
                 probeLocalFile(target)
             } finally {
                 runCatching { connection?.disconnect() }

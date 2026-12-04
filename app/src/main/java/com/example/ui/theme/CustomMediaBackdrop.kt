@@ -5,15 +5,19 @@ import android.graphics.Matrix
 import android.graphics.SurfaceTexture
 import android.media.AudioAttributes
 import android.media.MediaPlayer
+import android.net.Uri
 import android.util.LruCache
 import android.view.Surface
 import android.view.TextureView
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -267,6 +271,7 @@ private fun LoopingVideoBackdrop(
     modifier: Modifier = Modifier,
 ) {
     var activePlayer by remember(videoPath) { mutableStateOf<MediaPlayer?>(null) }
+    var isBuffering by remember(videoPath) { mutableStateOf(true) }
     val framingController = remember(videoPath) { VideoFramingController() }
     val latestVolume by rememberUpdatedState(volume.coerceIn(0f, 1f))
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -311,65 +316,79 @@ private fun LoopingVideoBackdrop(
         }
     }
 
-    AndroidView(
-        factory = { context ->
-            TextureView(context).apply {
-                isOpaque = false
-                tag = videoPath
+    Box(modifier = modifier) {
+        AndroidView(
+            factory = { context ->
+                TextureView(context).apply {
+                    isOpaque = false
+                    tag = videoPath
+                    framingController.zoomScale = zoomScale
+                    framingController.offsetX = offsetX
+                    framingController.offsetY = offsetY
+                    framingController.fitMode = fitMode
+                    attachVideoListener(
+                        textureView = this,
+                        videoPath = videoPath,
+                        framingController = framingController,
+                        volumeProvider = { latestVolume },
+                        onPlayerCreated = { player ->
+                            runCatching { activePlayer?.release() }
+                            activePlayer = player
+                        },
+                        onReadyStateChanged = { ready -> isBuffering = !ready },
+                    )
+                }
+            },
+            update = { textureView ->
                 framingController.zoomScale = zoomScale
                 framingController.offsetX = offsetX
                 framingController.offsetY = offsetY
                 framingController.fitMode = fitMode
-                attachVideoListener(
-                    textureView = this,
-                    videoPath = videoPath,
-                    framingController = framingController,
-                    volumeProvider = { latestVolume },
-                    onPlayerCreated = { player ->
-                        runCatching { activePlayer?.release() }
-                        activePlayer = player
-                    },
-                )
-            }
-        },
-        update = { textureView ->
-            framingController.zoomScale = zoomScale
-            framingController.offsetX = offsetX
-            framingController.offsetY = offsetY
-            framingController.fitMode = fitMode
 
-            if (textureView.tag != videoPath) {
-                textureView.tag = videoPath
+                if (textureView.tag != videoPath) {
+                    textureView.tag = videoPath
+                    isBuffering = true
+                    runCatching {
+                        activePlayer?.stop()
+                        activePlayer?.release()
+                    }
+                    activePlayer = null
+                    framingController.videoWidth = 0
+                    framingController.videoHeight = 0
+                    attachVideoListener(
+                        textureView = textureView,
+                        videoPath = videoPath,
+                        framingController = framingController,
+                        volumeProvider = { latestVolume },
+                        onPlayerCreated = { player ->
+                            runCatching { activePlayer?.release() }
+                            activePlayer = player
+                        },
+                        onReadyStateChanged = { ready -> isBuffering = !ready },
+                    )
+                } else {
+                    framingController.applyMatrix(textureView)
+                }
+            },
+            onRelease = {
                 runCatching {
                     activePlayer?.stop()
                     activePlayer?.release()
                 }
                 activePlayer = null
-                framingController.videoWidth = 0
-                framingController.videoHeight = 0
-                attachVideoListener(
-                    textureView = textureView,
-                    videoPath = videoPath,
-                    framingController = framingController,
-                    volumeProvider = { latestVolume },
-                    onPlayerCreated = { player ->
-                        runCatching { activePlayer?.release() }
-                        activePlayer = player
-                    },
-                )
-            } else {
-                framingController.applyMatrix(textureView)
-            }
-        },
-        onRelease = {
-            runCatching {
-                activePlayer?.stop()
-                activePlayer?.release()
-            }
-            activePlayer = null
-        },
-        modifier = modifier,
-    )
+            },
+            modifier = Modifier.matchParentSize(),
+        )
+
+        if (isBuffering) {
+            CircularProgressIndicator(
+                color = Color.White.copy(alpha = 0.72f),
+                strokeWidth = 2.dp,
+                modifier = Modifier
+                    .align(Alignment.Center),
+            )
+        }
+    }
 }
 
 private fun attachVideoListener(
@@ -378,13 +397,22 @@ private fun attachVideoListener(
     framingController: VideoFramingController,
     volumeProvider: () -> Float,
     onPlayerCreated: (MediaPlayer?) -> Unit,
+    onReadyStateChanged: (Boolean) -> Unit,
 ) {
     var mediaPlayer: MediaPlayer? = null
     var activeSurface: Surface? = null
 
     fun startPlayback(surfaceTexture: SurfaceTexture, width: Int, height: Int) {
-        val file = File(videoPath)
-        if (!file.exists()) return
+        val isRemote = videoPath.startsWith("http://", ignoreCase = true) ||
+            videoPath.startsWith("https://", ignoreCase = true)
+        if (!isRemote) {
+            val file = File(videoPath)
+            if (!file.exists()) {
+                onReadyStateChanged(true)
+                return
+            }
+        }
+        onReadyStateChanged(false)
         runCatching {
             val surface = Surface(surfaceTexture)
             activeSurface = surface
@@ -395,7 +423,11 @@ private fun attachVideoListener(
                         .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
                         .build()
                 )
-                setDataSource(file.absolutePath)
+                if (isRemote) {
+                    setDataSource(textureView.context, Uri.parse(videoPath))
+                } else {
+                    setDataSource(videoPath)
+                }
                 setSurface(surface)
                 isLooping = true
                 val initialVol = volumeProvider().coerceIn(0f, 1f)
@@ -419,13 +451,19 @@ private fun attachVideoListener(
                     )
                     val currentVol = volumeProvider().coerceIn(0f, 1f)
                     prepared.setVolume(currentVol, currentVol)
+                    onReadyStateChanged(true)
                     prepared.start()
                 }
-                setOnErrorListener { _, _, _ -> true }
+                setOnErrorListener { _, _, _ ->
+                    onReadyStateChanged(true)
+                    true
+                }
                 prepareAsync()
             }
             mediaPlayer = player
             onPlayerCreated(player)
+        }.onFailure {
+            onReadyStateChanged(true)
         }
     }
 

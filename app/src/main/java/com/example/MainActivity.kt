@@ -41,6 +41,8 @@ class MainActivity : ComponentActivity() {
             val dictionaryLoaded by viewModel.dictionaryLoaded.collectAsStateWithLifecycle()
             val vaultVideos by viewModel.vaultVideos.collectAsStateWithLifecycle()
             val vaultMetadata by viewModel.vaultMetadata.collectAsStateWithLifecycle()
+            val vaultThumbnails by viewModel.vaultThumbnails.collectAsStateWithLifecycle()
+            val previewingVaultVideo by viewModel.previewingVaultVideo.collectAsStateWithLifecycle()
             val vaultDownloadProgress by viewModel.vaultDownloadProgress.collectAsStateWithLifecycle()
             val vaultErrors by viewModel.vaultErrors.collectAsStateWithLifecycle()
             val isProbingVaultOrientations by viewModel.isProbingVaultOrientations.collectAsStateWithLifecycle()
@@ -158,14 +160,16 @@ class MainActivity : ComponentActivity() {
                     onResetWordsTyped = viewModel::resetWordsTyped,
                     vaultVideos = vaultVideos,
                     vaultMetadata = vaultMetadata,
+                    vaultThumbnails = vaultThumbnails,
+                    previewingVaultVideo = previewingVaultVideo,
                     vaultDownloadProgress = vaultDownloadProgress,
                     vaultErrors = vaultErrors,
                     isProbingVaultOrientations = isProbingVaultOrientations,
+                    onPreviewVaultVideo = viewModel::previewVaultVideoOnKeyboard,
                     onApplyVaultVideo = viewModel::downloadAndApplyVaultVideo,
                     onDownloadAllVaultVideos = viewModel::downloadAllVaultVideos,
                     onProbeVaultOrientations = { viewModel.probeRemoteOrientationsIfNeeded(force = true) },
                     onDeleteCachedVaultVideo = viewModel::deleteCachedVaultVideo,
-                    onAddCustomVaultUrl = viewModel::addCustomVaultVideoUrl,
                 )
             }
         }

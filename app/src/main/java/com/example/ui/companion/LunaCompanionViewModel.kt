@@ -29,11 +29,13 @@ import com.example.dictionary.EnglishDictionary
 import com.example.dictionary.SuggestionResult
 import com.example.ime.HapticHelper
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -63,18 +65,17 @@ class LunaCompanionViewModel(application: Application) : AndroidViewModel(applic
         initialValue = KeyboardPreferences(),
     )
 
-    val vaultVideos: StateFlow<List<VaultVideoItem>> = repository.userVaultVideosFlow
-        .combine(MutableStateFlow(WallpaperVaultCatalog.builtInVideos)) { userAdded, builtIns ->
-            builtIns + userAdded
-        }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = WallpaperVaultCatalog.builtInVideos,
-        )
+    private val _vaultVideos = MutableStateFlow(WallpaperVaultCatalog.builtInVideos)
+    val vaultVideos: StateFlow<List<VaultVideoItem>> = _vaultVideos.asStateFlow()
 
     private val _vaultMetadata = MutableStateFlow<Map<String, VaultVideoMetadata>>(emptyMap())
     val vaultMetadata: StateFlow<Map<String, VaultVideoMetadata>> = _vaultMetadata.asStateFlow()
+
+    private val _vaultThumbnails = MutableStateFlow<Map<String, String>>(emptyMap())
+    val vaultThumbnails: StateFlow<Map<String, String>> = _vaultThumbnails.asStateFlow()
+
+    private val _previewingVaultVideo = MutableStateFlow<VaultVideoItem?>(null)
+    val previewingVaultVideo: StateFlow<VaultVideoItem?> = _previewingVaultVideo.asStateFlow()
 
     private val _vaultDownloadProgress = MutableStateFlow<Map<String, Int>>(emptyMap())
     val vaultDownloadProgress: StateFlow<Map<String, Int>> = _vaultDownloadProgress.asStateFlow()
@@ -109,17 +110,17 @@ class LunaCompanionViewModel(application: Application) : AndroidViewModel(applic
             }
         }
         viewModelScope.launch {
-            vaultVideos.collect { items ->
-                val cached = WallpaperVaultRepository.loadCachedMetadata(
-                    context = application.applicationContext,
-                    items = items,
-                )
-                _vaultMetadata.update { existing ->
-                    val merged = existing.toMutableMap()
-                    cached.forEach { (id, meta) -> merged[id] = meta }
-                    merged
-                }
-            }
+            val items = WallpaperVaultCatalog.builtInVideos
+            val cached = WallpaperVaultRepository.loadCachedMetadata(
+                context = application.applicationContext,
+                items = items,
+            )
+            val cachedThumbs = WallpaperVaultRepository.loadCachedThumbnails(
+                context = application.applicationContext,
+                items = items,
+            )
+            _vaultMetadata.update { existing -> existing + cached }
+            _vaultThumbnails.update { existing -> existing + cachedThumbs }
         }
     }
 
@@ -130,28 +131,64 @@ class LunaCompanionViewModel(application: Application) : AndroidViewModel(applic
         }
     }
 
+    fun previewVaultVideoOnKeyboard(item: VaultVideoItem?) {
+        _previewingVaultVideo.value = item
+        if (item != null) {
+            val meta = _vaultMetadata.value[item.id]
+            val orientation = meta?.orientation ?: VideoOrientation.UNKNOWN
+            if (orientation != VideoOrientation.UNKNOWN) {
+                val framing = WallpaperVaultCatalog.recommendedFraming(orientation)
+                viewModelScope.launch {
+                    repository.applyBackgroundFraming(
+                        scale = framing.scale,
+                        offsetX = framing.offsetX,
+                        offsetY = framing.offsetY,
+                        fitMode = framing.fitMode,
+                    )
+                }
+            }
+        }
+    }
+
     fun probeRemoteOrientationsIfNeeded(force: Boolean = false) {
         if (_isProbingVaultOrientations.value) return
         val items = vaultVideos.value
         val needsProbe = items.filter { item ->
             val current = _vaultMetadata.value[item.id]
-            force || current == null || (!current.isCached && current.orientation == VideoOrientation.UNKNOWN)
+            val hasThumb = _vaultThumbnails.value.containsKey(item.id)
+            force || current == null || !hasThumb || current.orientation == VideoOrientation.UNKNOWN
         }
         if (needsProbe.isEmpty()) return
 
+        val context = getApplication<Application>().applicationContext
         viewModelScope.launch {
             _isProbingVaultOrientations.value = true
             try {
-                needsProbe.forEach { item ->
-                    val existing = _vaultMetadata.value[item.id]
-                    if (existing?.isCached == true) return@forEach
-                    val detected = WallpaperVaultRepository.probeRemoteOrientation(item.url)
-                    if (detected != VideoOrientation.UNKNOWN) {
-                        _vaultMetadata.update { map ->
-                            val prev = map[item.id] ?: VaultVideoMetadata()
-                            map + (item.id to prev.copy(orientation = detected))
+                coroutineScope {
+                    needsProbe.map { item ->
+                        async {
+                            val (meta, thumbPath) = WallpaperVaultRepository.probeAndExtractThumbnail(context, item)
+                            if (meta != null) {
+                                _vaultMetadata.update { map ->
+                                    val prev = map[item.id]
+                                    val merged = if (prev?.isCached == true && !meta.isCached) {
+                                        prev.copy(
+                                            width = meta.width.takeIf { it > 0 } ?: prev.width,
+                                            height = meta.height.takeIf { it > 0 } ?: prev.height,
+                                            durationMs = meta.durationMs.takeIf { it > 0L } ?: prev.durationMs,
+                                            orientation = if (meta.orientation != VideoOrientation.UNKNOWN) meta.orientation else prev.orientation,
+                                        )
+                                    } else {
+                                        meta
+                                    }
+                                    map + (item.id to merged)
+                                }
+                            }
+                            if (!thumbPath.isNullOrBlank()) {
+                                _vaultThumbnails.update { it + (item.id to thumbPath) }
+                            }
                         }
-                    }
+                    }.awaitAll()
                 }
             } finally {
                 _isProbingVaultOrientations.value = false
@@ -187,8 +224,13 @@ class LunaCompanionViewModel(application: Application) : AndroidViewModel(applic
             _vaultDownloadProgress.update { it - item.id }
             result.onSuccess { meta ->
                 _vaultMetadata.update { it + (item.id to meta) }
+                val thumbFile = WallpaperVaultRepository.thumbFileFor(context, item.id)
+                if (thumbFile.exists()) {
+                    _vaultThumbnails.update { it + (item.id to thumbFile.absolutePath) }
+                }
                 val path = meta.localPath
                 if (!path.isNullOrBlank()) {
+                    _previewingVaultVideo.value = null
                     applyVaultFileWithRecommendedFraming(path, meta.orientation)
                 }
             }.onFailure { err ->
@@ -218,6 +260,10 @@ class LunaCompanionViewModel(application: Application) : AndroidViewModel(applic
                     _vaultDownloadProgress.update { it - item.id }
                     res.onSuccess { downloadedMeta ->
                         _vaultMetadata.update { it + (item.id to downloadedMeta) }
+                        val thumbFile = WallpaperVaultRepository.thumbFileFor(context, item.id)
+                        if (thumbFile.exists()) {
+                            _vaultThumbnails.update { it + (item.id to thumbFile.absolutePath) }
+                        }
                     }.onFailure { err ->
                         _vaultErrors.update {
                             it + (item.id to (err.localizedMessage ?: "Download failed"))
@@ -228,32 +274,6 @@ class LunaCompanionViewModel(application: Application) : AndroidViewModel(applic
         }
     }
 
-    fun addCustomVaultVideoUrl(
-        rawTitle: String,
-        rawUrl: String,
-        onError: (String) -> Unit = {},
-    ) {
-        val validUrl = WallpaperVaultCatalog.validateCustomVideoUrl(rawUrl)
-        if (validUrl == null) {
-            onError("Enter a valid http:// or https:// MP4 video URL")
-            return
-        }
-        val title = rawTitle.trim().ifBlank {
-            validUrl.substringAfterLast('/').substringBefore('?').ifBlank { "Custom Video" }
-        }
-        val item = VaultVideoItem(
-            id = WallpaperVaultCatalog.stableIdForUrl(validUrl),
-            title = title,
-            subtitle = "Custom link • ${validUrl.removePrefix("https://").removePrefix("http://").take(34)}",
-            url = validUrl,
-            isUserAdded = true,
-        )
-        viewModelScope.launch {
-            repository.addUserVaultVideo(item)
-            downloadAndApplyVaultVideo(item)
-        }
-    }
-
     fun deleteCachedVaultVideo(item: VaultVideoItem) {
         val context = getApplication<Application>().applicationContext
         val targetPath = WallpaperVaultRepository.vaultFileFor(context, item.id).absolutePath
@@ -261,18 +281,16 @@ class LunaCompanionViewModel(application: Application) : AndroidViewModel(applic
             if (preferences.value.customBackgroundPath == targetPath) {
                 repository.clearCustomBackground()
             }
+            if (_previewingVaultVideo.value?.id == item.id) {
+                _previewingVaultVideo.value = null
+            }
             WallpaperVaultRepository.deleteCachedVideo(context, item.id)
-            if (item.isUserAdded) {
-                repository.removeUserVaultVideo(item.id)
-                _vaultMetadata.update { it - item.id }
-            } else {
-                _vaultMetadata.update { map ->
-                    val prev = map[item.id]
-                    if (prev != null) {
-                        map + (item.id to prev.copy(localPath = null, fileSizeBytes = 0L))
-                    } else {
-                        map
-                    }
+            _vaultMetadata.update { map ->
+                val prev = map[item.id]
+                if (prev != null) {
+                    map + (item.id to prev.copy(localPath = null, fileSizeBytes = 0L))
+                } else {
+                    map
                 }
             }
         }
@@ -375,6 +393,7 @@ class LunaCompanionViewModel(application: Application) : AndroidViewModel(applic
 
     fun clearCustomBackground() = viewModelScope.launch {
         val context = getApplication<Application>().applicationContext
+        _previewingVaultVideo.value = null
         repository.clearCustomBackground()
         KeyboardMediaStorage.clearAllMedia(context)
     }
