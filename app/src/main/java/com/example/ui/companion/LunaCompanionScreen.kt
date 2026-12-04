@@ -53,6 +53,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.AutoCorrectSensitivity
 import com.example.data.CustomVideoFitMode
 import com.example.data.HapticProfile
 import com.example.data.KeyShapeStyle
@@ -144,6 +145,18 @@ fun LunaCompanionScreen(
     onProbeVaultOrientations: () -> Unit = {},
     onDeleteCachedVaultVideo: (VaultVideoItem) -> Unit = {},
     onReplayWelcome: () -> Unit = {},
+    learnedWords: List<String> = emptyList(),
+    onClearLearnedWords: () -> Unit = {},
+    onCleanTempCache: ((Long) -> Unit) -> Unit = { it(0L) },
+    onUltraLowLagModeChange: (Boolean) -> Unit = {},
+    onToolbarQuickUndoChange: (Boolean) -> Unit = {},
+    onSpacebarShowWpmChange: (Boolean) -> Unit = {},
+    onCustomVideoPlaybackSpeedChange: (Float) -> Unit = {},
+    onCustomVideoVignetteChange: (Float) -> Unit = {},
+    onAutoCorrectSensitivityChange: (AutoCorrectSensitivity) -> Unit = {},
+    onCustomSignatureChange: (String) -> Unit = {},
+    onToggleFavoriteEmoji: (String) -> Unit = {},
+    onToggleFavoriteGif: (String) -> Unit = {},
 ) {
     val colorScheme = MaterialTheme.colorScheme
 
@@ -311,6 +324,7 @@ fun LunaCompanionScreen(
                                     imeStatus = imeStatus,
                                     sandboxText = sandboxText,
                                     preferences = preferences,
+                                    learnedWordsCount = learnedWords.size,
                                     onOpenImeSettings = onOpenImeSettings,
                                     onShowImePicker = onShowImePicker,
                                     onSandboxTextChange = onSandboxTextChange,
@@ -320,6 +334,8 @@ fun LunaCompanionScreen(
                                     onToggleHaptic = onHapticEnabledChange,
                                     onToggleKeySound = onKeySoundEnabledChange,
                                     onToggleIncognito = { onIncognitoModeChange(!preferences.incognitoMode) },
+                                    onUltraLowLagModeChange = onUltraLowLagModeChange,
+                                    onCleanTempCache = onCleanTempCache,
                                     onReplayWelcome = onReplayWelcome,
                                 )
                                 CompanionTab.STUDIO -> StudioTab(
@@ -355,6 +371,11 @@ fun LunaCompanionScreen(
                                     onHapticStrengthChange = onHapticStrengthChange,
                                     onHapticProfileChange = onHapticProfileChange,
                                     onAutoFullscreenChange = onAutoFullscreenChange,
+                                    onUltraLowLagModeChange = onUltraLowLagModeChange,
+                                    onToolbarQuickUndoChange = onToolbarQuickUndoChange,
+                                    onSpacebarShowWpmChange = onSpacebarShowWpmChange,
+                                    onToggleFavoriteEmoji = onToggleFavoriteEmoji,
+                                    onToggleFavoriteGif = onToggleFavoriteGif,
                                     onToggleIncognito = { onIncognitoModeChange(!preferences.incognitoMode) },
                                     onTestHaptic = onTestHaptic,
                                 )
@@ -384,6 +405,8 @@ fun LunaCompanionScreen(
                                     onKeyBorderGlowChange = onKeyBorderGlowChange,
                                     onCustomVideoAudioEnabledChange = onCustomVideoAudioEnabledChange,
                                     onCustomVideoVolumeChange = onCustomVideoVolumeChange,
+                                    onCustomVideoPlaybackSpeedChange = onCustomVideoPlaybackSpeedChange,
+                                    onCustomVideoVignetteChange = onCustomVideoVignetteChange,
                                     onKeyboardHeightScaleChange = onKeyboardHeightScaleChange,
                                     onKeyboardBottomPaddingChange = onKeyboardBottomPaddingChange,
                                     onOneHandedModeChange = onOneHandedModeChange,
@@ -393,8 +416,10 @@ fun LunaCompanionScreen(
                                 CompanionTab.TYPING -> TypingTab(
                                     preferences = preferences,
                                     dictionaryLoaded = dictionaryLoaded,
+                                    learnedWords = learnedWords,
                                     onInspectWord = onInspectWord,
                                     onAutoCorrectChange = onAutoCorrectChange,
+                                    onAutoCorrectSensitivityChange = onAutoCorrectSensitivityChange,
                                     onAutoCapChange = onAutoCapChange,
                                     onDoubleSpacePeriodChange = onDoubleSpacePeriodChange,
                                     onAutoSpaceAfterPunctuationChange = onAutoSpaceAfterPunctuationChange,
@@ -402,6 +427,8 @@ fun LunaCompanionScreen(
                                     onIncognitoModeChange = onIncognitoModeChange,
                                     onAddCustomWord = onAddCustomWord,
                                     onRemoveCustomWord = onRemoveCustomWord,
+                                    onClearLearnedWords = onClearLearnedWords,
+                                    onCustomSignatureChange = onCustomSignatureChange,
                                     onAddTextShortcut = onAddTextShortcut,
                                     onRemoveTextShortcut = onRemoveTextShortcut,
                                     onImportBackupJson = onImportBackupJson,

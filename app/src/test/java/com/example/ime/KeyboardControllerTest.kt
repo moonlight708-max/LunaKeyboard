@@ -319,4 +319,52 @@ class KeyboardControllerTest {
         controller.onClipboardCleared()
         assertEquals(listOf("Pinned Note"), controller.uiState.value.clipboardHistory)
     }
+
+    @Test
+    fun `undo and redo restore committed words and track session wpm`() {
+        currentTime = 1000L
+        "hello".forEach { controller.onCharTyped(it.toString()) }
+        currentTime = 2500L
+        controller.onSpacePressed()
+        assertEquals("hello ", connection.buffer.toString())
+        assertTrue(controller.uiState.value.canUndo)
+        assertTrue(controller.uiState.value.sessionWpm > 0)
+
+        controller.onUndoPressed()
+        assertEquals("", connection.buffer.toString())
+        assertTrue(controller.uiState.value.canRedo)
+
+        controller.onRedoPressed()
+        assertEquals("hello ", connection.buffer.toString())
+    }
+
+    @Test
+    fun `case cycle and insert signature edit actions modify text cleanly`() {
+        controller.updatePreferences(
+            KeyboardPreferences(
+                autoCapEnabled = false,
+                customSignature = "-- Sent via Luna",
+            ),
+        )
+        "hello".forEach { controller.onCharTyped(it.toString()) }
+        controller.onTextEditAction(TextEditAction.CASE_CYCLE)
+        assertEquals("Hello", connection.buffer.toString())
+
+        controller.onTextEditAction(TextEditAction.CASE_CYCLE)
+        assertEquals("HELLO", connection.buffer.toString())
+
+        controller.onTextEditAction(TextEditAction.INSERT_SIGNATURE)
+        assertEquals("HELLO-- Sent via Luna", connection.buffer.toString())
+    }
+
+    @Test
+    fun `inline math expression produces suggestion and replaces expression on tap`() {
+        "12+8=".forEach { controller.onCharTyped(it.toString()) }
+        val mathSuggestion = controller.uiState.value.suggestions.firstOrNull()
+        assertTrue(mathSuggestion != null && mathSuggestion.isMathResult)
+        assertEquals("= 20", mathSuggestion?.text)
+
+        controller.onSuggestionSelected(mathSuggestion!!)
+        assertEquals("12+8=20", connection.buffer.toString())
+    }
 }

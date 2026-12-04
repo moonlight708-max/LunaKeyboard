@@ -70,6 +70,15 @@ class LunaSettingsRepository(private val context: Context) {
         val CLIPBOARD_HISTORY = stringPreferencesKey("clipboard_history_json")
         val PINNED_CLIPBOARD_CLIPS = stringSetPreferencesKey("pinned_clipboard_clips")
         val TOTAL_WORDS_TYPED = intPreferencesKey("total_words_typed")
+        val ULTRA_LOW_LAG_MODE = booleanPreferencesKey("ultra_low_lag_mode")
+        val TOOLBAR_QUICK_UNDO_ENABLED = booleanPreferencesKey("toolbar_quick_undo_enabled")
+        val SPACEBAR_SHOW_WPM = booleanPreferencesKey("spacebar_show_wpm")
+        val CUSTOM_VIDEO_PLAYBACK_SPEED = floatPreferencesKey("custom_video_playback_speed")
+        val CUSTOM_VIDEO_VIGNETTE = floatPreferencesKey("custom_video_vignette")
+        val AUTO_CORRECT_SENSITIVITY = stringPreferencesKey("auto_correct_sensitivity")
+        val CUSTOM_SIGNATURE = stringPreferencesKey("custom_signature")
+        val EMOJI_PINNED_FAVORITES = stringSetPreferencesKey("emoji_pinned_favorites")
+        val FAVORITE_GIF_URLS = stringSetPreferencesKey("favorite_gif_urls")
     }
 
     val preferencesFlow: Flow<KeyboardPreferences> = context.lunaDataStore.data.map { prefs ->
@@ -106,6 +115,9 @@ class LunaSettingsRepository(private val context: Context) {
             rawFps >= 90 -> 90
             else -> 60
         }
+        val sensitivityName = prefs[Keys.AUTO_CORRECT_SENSITIVITY] ?: AutoCorrectSensitivity.BALANCED.name
+        val sensitivity = runCatching { AutoCorrectSensitivity.valueOf(sensitivityName) }
+            .getOrDefault(AutoCorrectSensitivity.BALANCED)
         KeyboardPreferences(
             themeMode = themeMode,
             fontStyle = fontStyle,
@@ -113,6 +125,9 @@ class LunaSettingsRepository(private val context: Context) {
             keyShapeStyle = keyShapeStyle,
             keyBorderGlowEnabled = prefs[Keys.KEY_BORDER_GLOW_ENABLED] ?: false,
             animationTargetFps = targetFps,
+            ultraLowLagMode = prefs[Keys.ULTRA_LOW_LAG_MODE] ?: false,
+            toolbarQuickUndoEnabled = prefs[Keys.TOOLBAR_QUICK_UNDO_ENABLED] ?: true,
+            spacebarShowWpm = prefs[Keys.SPACEBAR_SHOW_WPM] ?: false,
             customBackgroundPath = prefs[Keys.CUSTOM_BG_PATH].orEmpty(),
             customBackgroundType = bgType,
             customBackgroundDim = (prefs[Keys.CUSTOM_BG_DIM] ?: 0.35f).coerceIn(0.0f, 0.85f),
@@ -124,6 +139,8 @@ class LunaSettingsRepository(private val context: Context) {
             customVideoFitMode = fitMode,
             customVideoAudioEnabled = prefs[Keys.CUSTOM_VIDEO_AUDIO_ENABLED] ?: true,
             customVideoVolume = (prefs[Keys.CUSTOM_VIDEO_VOLUME] ?: 0.70f).coerceIn(0.0f, 1.0f),
+            customVideoPlaybackSpeed = (prefs[Keys.CUSTOM_VIDEO_PLAYBACK_SPEED] ?: 1.0f).coerceIn(0.5f, 1.5f),
+            customVideoVignette = (prefs[Keys.CUSTOM_VIDEO_VIGNETTE] ?: 0.22f).coerceIn(0.0f, 0.75f),
             keySoundEnabled = prefs[Keys.KEY_SOUND_ENABLED] ?: false,
             keySoundVolume = (prefs[Keys.KEY_SOUND_VOLUME] ?: 0.55f).coerceIn(0.0f, 1.0f),
             keySoundProfile = soundProfile,
@@ -137,6 +154,7 @@ class LunaSettingsRepository(private val context: Context) {
             hapticProfile = hapticProfile,
             keyPopupEnabled = prefs[Keys.KEY_POPUP_ENABLED] ?: true,
             autoCorrectEnabled = prefs[Keys.AUTO_CORRECT_ENABLED] ?: true,
+            autoCorrectSensitivity = sensitivity,
             autoCapEnabled = prefs[Keys.AUTO_CAP_ENABLED] ?: true,
             doubleSpacePeriod = prefs[Keys.DOUBLE_SPACE_PERIOD] ?: true,
             autoSpaceAfterPunctuation = prefs[Keys.AUTO_SPACE_AFTER_PUNCT] ?: false,
@@ -147,6 +165,9 @@ class LunaSettingsRepository(private val context: Context) {
             keyboardHeightScale = (prefs[Keys.KEYBOARD_HEIGHT_SCALE] ?: 1.0f).coerceIn(0.80f, 1.25f),
             keyboardBottomPaddingDp = (prefs[Keys.KEYBOARD_BOTTOM_PADDING_DP] ?: 0).coerceIn(0, 36),
             oneHandedMode = oneHandedMode,
+            customSignature = prefs[Keys.CUSTOM_SIGNATURE] ?: "— Sent with Luna Keyboard",
+            emojiPinnedFavorites = prefs[Keys.EMOJI_PINNED_FAVORITES] ?: emptySet(),
+            favoriteGifUrls = prefs[Keys.FAVORITE_GIF_URLS] ?: emptySet(),
             textShortcuts = decodeTextShortcuts(prefs[Keys.TEXT_SHORTCUTS]),
             customWords = prefs[Keys.CUSTOM_WORDS] ?: emptySet(),
             clipboardHistory = decodeClipboardHistory(prefs[Keys.CLIPBOARD_HISTORY]),
@@ -201,6 +222,18 @@ class LunaSettingsRepository(private val context: Context) {
             else -> 60
         }
         context.lunaDataStore.edit { it[Keys.ANIMATION_TARGET_FPS] = normalized }
+    }
+
+    suspend fun setUltraLowLagMode(enabled: Boolean) {
+        context.lunaDataStore.edit { it[Keys.ULTRA_LOW_LAG_MODE] = enabled }
+    }
+
+    suspend fun setToolbarQuickUndoEnabled(enabled: Boolean) {
+        context.lunaDataStore.edit { it[Keys.TOOLBAR_QUICK_UNDO_ENABLED] = enabled }
+    }
+
+    suspend fun setSpacebarShowWpm(enabled: Boolean) {
+        context.lunaDataStore.edit { it[Keys.SPACEBAR_SHOW_WPM] = enabled }
     }
 
     suspend fun setCustomBackground(filePath: String, type: CustomBackgroundType) {
@@ -267,6 +300,14 @@ class LunaSettingsRepository(private val context: Context) {
         context.lunaDataStore.edit { it[Keys.CUSTOM_VIDEO_VOLUME] = volume.coerceIn(0.0f, 1.0f) }
     }
 
+    suspend fun setCustomVideoPlaybackSpeed(speed: Float) {
+        context.lunaDataStore.edit { it[Keys.CUSTOM_VIDEO_PLAYBACK_SPEED] = speed.coerceIn(0.5f, 1.5f) }
+    }
+
+    suspend fun setCustomVideoVignette(vignette: Float) {
+        context.lunaDataStore.edit { it[Keys.CUSTOM_VIDEO_VIGNETTE] = vignette.coerceIn(0.0f, 0.75f) }
+    }
+
     suspend fun setKeySoundEnabled(enabled: Boolean) {
         context.lunaDataStore.edit { it[Keys.KEY_SOUND_ENABLED] = enabled }
     }
@@ -319,6 +360,10 @@ class LunaSettingsRepository(private val context: Context) {
         context.lunaDataStore.edit { it[Keys.AUTO_CORRECT_ENABLED] = enabled }
     }
 
+    suspend fun setAutoCorrectSensitivity(sensitivity: AutoCorrectSensitivity) {
+        context.lunaDataStore.edit { it[Keys.AUTO_CORRECT_SENSITIVITY] = sensitivity.name }
+    }
+
     suspend fun setAutoCapEnabled(enabled: Boolean) {
         context.lunaDataStore.edit { it[Keys.AUTO_CAP_ENABLED] = enabled }
     }
@@ -357,6 +402,42 @@ class LunaSettingsRepository(private val context: Context) {
 
     suspend fun setOneHandedMode(mode: OneHandedMode) {
         context.lunaDataStore.edit { it[Keys.ONE_HANDED_MODE] = mode.name }
+    }
+
+    suspend fun setCustomSignature(signature: String) {
+        context.lunaDataStore.edit { it[Keys.CUSTOM_SIGNATURE] = signature.trim().take(120) }
+    }
+
+    suspend fun toggleEmojiFavorite(emoji: String) {
+        if (emoji.isBlank()) return
+        context.lunaDataStore.edit { prefs ->
+            val current = (prefs[Keys.EMOJI_PINNED_FAVORITES] ?: emptySet()).toMutableSet()
+            if (emoji in current) {
+                current.remove(emoji)
+            } else {
+                if (current.size >= 24) {
+                    current.remove(current.first())
+                }
+                current.add(emoji)
+            }
+            prefs[Keys.EMOJI_PINNED_FAVORITES] = current
+        }
+    }
+
+    suspend fun toggleFavoriteGif(url: String) {
+        if (url.isBlank()) return
+        context.lunaDataStore.edit { prefs ->
+            val current = (prefs[Keys.FAVORITE_GIF_URLS] ?: emptySet()).toMutableSet()
+            if (url in current) {
+                current.remove(url)
+            } else {
+                if (current.size >= 40) {
+                    current.remove(current.first())
+                }
+                current.add(url)
+            }
+            prefs[Keys.FAVORITE_GIF_URLS] = current
+        }
     }
 
     suspend fun incrementWordsTyped(delta: Int = 1) {
@@ -456,6 +537,45 @@ class LunaSettingsRepository(private val context: Context) {
             if (obj.has("customBackgroundOffsetY")) {
                 prefs[Keys.CUSTOM_BG_OFFSET_Y] = obj.optDouble("customBackgroundOffsetY", 0.0).toFloat().coerceIn(-1f, 1f)
             }
+            if (obj.has("ultraLowLagMode")) prefs[Keys.ULTRA_LOW_LAG_MODE] = obj.optBoolean("ultraLowLagMode")
+            if (obj.has("toolbarQuickUndoEnabled")) {
+                prefs[Keys.TOOLBAR_QUICK_UNDO_ENABLED] = obj.optBoolean("toolbarQuickUndoEnabled")
+            }
+            if (obj.has("spacebarShowWpm")) prefs[Keys.SPACEBAR_SHOW_WPM] = obj.optBoolean("spacebarShowWpm")
+            if (obj.has("customVideoPlaybackSpeed")) {
+                prefs[Keys.CUSTOM_VIDEO_PLAYBACK_SPEED] = obj.optDouble("customVideoPlaybackSpeed", 1.0)
+                    .toFloat().coerceIn(0.5f, 1.5f)
+            }
+            if (obj.has("customVideoVignette")) {
+                prefs[Keys.CUSTOM_VIDEO_VIGNETTE] = obj.optDouble("customVideoVignette", 0.22)
+                    .toFloat().coerceIn(0.0f, 0.75f)
+            }
+            obj.optString("autoCorrectSensitivity").takeIf { it.isNotBlank() }?.let { raw ->
+                runCatching { AutoCorrectSensitivity.valueOf(raw) }.getOrNull()?.let {
+                    prefs[Keys.AUTO_CORRECT_SENSITIVITY] = it.name
+                }
+            }
+            if (obj.has("customSignature")) {
+                prefs[Keys.CUSTOM_SIGNATURE] = obj.optString("customSignature").trim().take(120)
+            }
+            obj.optJSONArray("emojiPinnedFavorites")?.let { favArr ->
+                val set = buildSet {
+                    for (i in 0 until favArr.length()) {
+                        val item = favArr.optString(i)
+                        if (item.isNotBlank()) add(item)
+                    }
+                }
+                prefs[Keys.EMOJI_PINNED_FAVORITES] = set
+            }
+            obj.optJSONArray("favoriteGifUrls")?.let { gifArr ->
+                val set = buildSet {
+                    for (i in 0 until gifArr.length()) {
+                        val item = gifArr.optString(i)
+                        if (item.isNotBlank()) add(item)
+                    }
+                }
+                prefs[Keys.FAVORITE_GIF_URLS] = set
+            }
             obj.optJSONObject("textShortcuts")?.let { shortcutsObj ->
                 val map = mutableMapOf<String, String>()
                 val keys = shortcutsObj.keys()
@@ -505,6 +625,11 @@ class LunaSettingsRepository(private val context: Context) {
             prefs[Keys.KEYBOARD_HEIGHT_SCALE] = defaults.keyboardHeightScale
             prefs[Keys.KEYBOARD_BOTTOM_PADDING_DP] = defaults.keyboardBottomPaddingDp
             prefs[Keys.ONE_HANDED_MODE] = defaults.oneHandedMode.name
+            prefs[Keys.ULTRA_LOW_LAG_MODE] = defaults.ultraLowLagMode
+            prefs[Keys.TOOLBAR_QUICK_UNDO_ENABLED] = defaults.toolbarQuickUndoEnabled
+            prefs[Keys.SPACEBAR_SHOW_WPM] = defaults.spacebarShowWpm
+            prefs[Keys.CUSTOM_VIDEO_PLAYBACK_SPEED] = defaults.customVideoPlaybackSpeed
+            prefs[Keys.CUSTOM_VIDEO_VIGNETTE] = defaults.customVideoVignette
         }
     }
 
@@ -601,13 +726,16 @@ class LunaSettingsRepository(private val context: Context) {
     companion object {
         fun encodeBackupJson(prefs: KeyboardPreferences): String {
             val obj = JSONObject().apply {
-                put("version", 3)
+                put("version", 4)
                 put("themeMode", prefs.themeMode.name)
                 put("fontStyle", prefs.fontStyle.name)
                 put("keyTapEffect", prefs.keyTapEffect.name)
                 put("keyShapeStyle", prefs.keyShapeStyle.name)
                 put("keyBorderGlowEnabled", prefs.keyBorderGlowEnabled)
                 put("animationTargetFps", prefs.animationTargetFps)
+                put("ultraLowLagMode", prefs.ultraLowLagMode)
+                put("toolbarQuickUndoEnabled", prefs.toolbarQuickUndoEnabled)
+                put("spacebarShowWpm", prefs.spacebarShowWpm)
                 put("keySoundProfile", prefs.keySoundProfile.name)
                 put("keySoundEnabled", prefs.keySoundEnabled)
                 put("hapticProfile", prefs.hapticProfile.name)
@@ -616,6 +744,7 @@ class LunaSettingsRepository(private val context: Context) {
                 put("swipeUpForHintEnabled", prefs.swipeUpForHintEnabled)
                 put("quickEmojiBarEnabled", prefs.quickEmojiBarEnabled)
                 put("autoCorrectEnabled", prefs.autoCorrectEnabled)
+                put("autoCorrectSensitivity", prefs.autoCorrectSensitivity.name)
                 put("autoSpaceAfterPunctuation", prefs.autoSpaceAfterPunctuation)
                 put("spacebarCursorSensitivity", prefs.spacebarCursorSensitivity.toDouble())
                 put("keyboardHeightScale", prefs.keyboardHeightScale.toDouble())
@@ -624,12 +753,21 @@ class LunaSettingsRepository(private val context: Context) {
                 put("customBackgroundOffsetX", prefs.customBackgroundOffsetX.toDouble())
                 put("customBackgroundOffsetY", prefs.customBackgroundOffsetY.toDouble())
                 put("customVideoFitMode", prefs.customVideoFitMode.name)
+                put("customVideoPlaybackSpeed", prefs.customVideoPlaybackSpeed.toDouble())
+                put("customVideoVignette", prefs.customVideoVignette.toDouble())
+                put("customSignature", prefs.customSignature)
                 val shortcuts = JSONObject()
                 prefs.textShortcuts.forEach { (k, v) -> shortcuts.put(k, v) }
                 put("textShortcuts", shortcuts)
                 val words = JSONArray()
                 prefs.customWords.sorted().forEach { words.put(it) }
                 put("customWords", words)
+                val favEmojis = JSONArray()
+                prefs.emojiPinnedFavorites.sorted().forEach { favEmojis.put(it) }
+                put("emojiPinnedFavorites", favEmojis)
+                val favGifs = JSONArray()
+                prefs.favoriteGifUrls.sorted().forEach { favGifs.put(it) }
+                put("favoriteGifUrls", favGifs)
             }
             return obj.toString()
         }

@@ -147,6 +147,8 @@ fun WallpaperTab(
     onKeyBorderGlowChange: (Boolean) -> Unit = {},
     onCustomVideoAudioEnabledChange: (Boolean) -> Unit = {},
     onCustomVideoVolumeChange: (Float) -> Unit = {},
+    onCustomVideoPlaybackSpeedChange: (Float) -> Unit = {},
+    onCustomVideoVignetteChange: (Float) -> Unit = {},
     onKeyboardHeightScaleChange: (Float) -> Unit = {},
     onKeyboardBottomPaddingChange: (Int) -> Unit = {},
     onOneHandedModeChange: (OneHandedMode) -> Unit = {},
@@ -347,6 +349,8 @@ fun WallpaperTab(
                             mediaType = activeMediaType,
                             dimAlpha = preferences.customBackgroundDim,
                             videoVolume = if (preferences.customVideoAudioEnabled) preferences.customVideoVolume else 0f,
+                            playbackSpeed = preferences.customVideoPlaybackSpeed,
+                            vignetteAlpha = preferences.customVideoVignette,
                             scale = latestScale,
                             offsetX = latestOffsetX,
                             offsetY = latestOffsetY,
@@ -570,7 +574,21 @@ fun WallpaperTab(
                                 .horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
+                            val autoOrientation = previewingMeta?.orientation
+                                ?: vaultMetadata.entries.firstOrNull {
+                                    it.value.localPath == preferences.customBackgroundPath
+                                }?.value?.orientation
+                                ?: VideoOrientation.PORTRAIT
+                            val autoFraming = WallpaperVaultCatalog.recommendedFraming(autoOrientation)
                             listOf(
+                                "Auto-Frame" to {
+                                    onApplyFramingPreset(
+                                        autoFraming.scale,
+                                        autoFraming.offsetX,
+                                        autoFraming.offsetY,
+                                        autoFraming.fitMode,
+                                    )
+                                },
                                 "Top" to { onCustomBackgroundOffsetYChange(-0.85f) },
                                 "Upper (Portrait)" to { onCustomBackgroundOffsetYChange(-0.30f) },
                                 "Center" to { onApplyFramingPreset(1.0f, 0f, 0f, preferences.customVideoFitMode) },
@@ -579,19 +597,27 @@ fun WallpaperTab(
                                 "Left" to { onCustomBackgroundOffsetXChange(-0.70f) },
                                 "Right" to { onCustomBackgroundOffsetXChange(0.70f) },
                             ).forEach { (label, action) ->
+                                val isAutoChip = label == "Auto-Frame"
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(10.dp))
-                                        .background(colorScheme.surfaceVariant)
-                                        .border(1.dp, colorScheme.outline.copy(alpha = 0.3f), RoundedCornerShape(10.dp))
+                                        .background(if (isAutoChip) colorScheme.primaryContainer else colorScheme.surfaceVariant)
+                                        .border(
+                                            1.dp,
+                                            if (isAutoChip) colorScheme.primary.copy(alpha = 0.55f) else colorScheme.outline.copy(alpha = 0.3f),
+                                            RoundedCornerShape(10.dp),
+                                        )
                                         .clickable(onClick = action)
                                         .padding(horizontal = 11.dp, vertical = 7.dp)
-                                        .testTag("framing_preset_${label.lowercase().replace(" ", "_").replace("(", "").replace(")", "")}"),
+                                        .testTag("framing_preset_${label.lowercase().replace(" ", "_").replace("-", "_").replace("(", "").replace(")", "")}"),
                                 ) {
                                     Text(
                                         text = label,
                                         style = MaterialTheme.typography.labelMedium,
-                                        color = colorScheme.onSurfaceVariant,
+                                        fontWeight = if (isAutoChip) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isAutoChip) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        softWrap = false,
                                     )
                                 }
                             }
@@ -627,6 +653,30 @@ fun WallpaperTab(
                     }
 
                     EditorControlTab.LOOK -> {
+                        val contrastScore = preferences.customBackgroundDim + preferences.customKeyAlpha * 0.7f
+                        val (contrastLabel, contrastBg, contrastFg) = when {
+                            contrastScore >= 0.65f -> Triple("Contrast Guard: High Legibility", Color(0x2222C55E), Color(0xFF22C55E))
+                            contrastScore >= 0.40f -> Triple("Contrast Guard: Balanced", colorScheme.primaryContainer, colorScheme.onPrimaryContainer)
+                            else -> Triple("Contrast Guard: Subtle (Raise Dim for Readability)", Color(0x22F59E0B), Color(0xFFF59E0B))
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(contrastBg)
+                                .padding(horizontal = 12.dp, vertical = 7.dp)
+                                .testTag("wallpaper_contrast_guard_pill"),
+                        ) {
+                            Text(
+                                text = contrastLabel,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = contrastFg,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+
                         FramingSliderRow(
                             label = "Backdrop Dim",
                             valueText = "${(preferences.customBackgroundDim * 100f).roundToInt()}%",
@@ -635,6 +685,15 @@ fun WallpaperTab(
                             defaultValue = 0.35f,
                             onValueChange = onCustomBackgroundDimChange,
                             testTag = "slider_wallpaper_dim",
+                        )
+                        FramingSliderRow(
+                            label = "Edge Vignette Shadow",
+                            valueText = "${(preferences.customVideoVignette * 100f).roundToInt()}%",
+                            value = preferences.customVideoVignette,
+                            valueRange = 0.0f..0.75f,
+                            defaultValue = 0.25f,
+                            onValueChange = onCustomVideoVignetteChange,
+                            testTag = "slider_wallpaper_vignette",
                         )
                         FramingSliderRow(
                             label = "Key Box Opacity",
@@ -689,6 +748,20 @@ fun WallpaperTab(
                         }
 
                         if (activeMediaType == CustomBackgroundType.VIDEO) {
+                            val speedRounded = ((preferences.customVideoPlaybackSpeed * 100f).roundToInt() / 100f)
+                            FramingSliderRow(
+                                label = "Video Playback Speed",
+                                valueText = "${speedRounded}×",
+                                value = preferences.customVideoPlaybackSpeed,
+                                valueRange = 0.5f..1.5f,
+                                defaultValue = 1.0f,
+                                onValueChange = { raw ->
+                                    val snapped = ((raw * 4f).roundToInt() / 4f).coerceIn(0.5f, 1.5f)
+                                    onCustomVideoPlaybackSpeedChange(snapped)
+                                },
+                                testTag = "slider_wallpaper_video_speed",
+                            )
+
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()

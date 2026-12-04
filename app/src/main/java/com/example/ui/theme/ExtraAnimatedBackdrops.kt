@@ -121,6 +121,36 @@ private object ExtraBackdropBrushes {
         center = Offset.Zero,
         radius = 200f,
     )
+
+    // v2.2.0 Ultra Theme Brushes
+    val ObsidianSky = Brush.verticalGradient(
+        colors = listOf(Color(0xFF050507), Color(0xFF121017), Color(0xFF070709))
+    )
+    val ObsidianGoldOrb = Brush.radialGradient(
+        colors = listOf(Color(0x72F5C451), Color(0x2BD97706), Color.Transparent),
+        center = Offset.Zero,
+        radius = 200f,
+    )
+    val ObsidianChampagneSilk = Brush.verticalGradient(
+        colors = listOf(Color(0x40F5C451), Color(0x16B45309), Color.Transparent)
+    )
+
+    val QuantumSky = Brush.verticalGradient(
+        colors = listOf(Color(0xFF040614), Color(0xFF111438), Color(0xFF07091C))
+    )
+    val QuantumMintOrb = Brush.radialGradient(
+        colors = listOf(Color(0x6638F8D4), Color(0x220EA5E9), Color.Transparent),
+        center = Offset.Zero,
+        radius = 200f,
+    )
+    val QuantumMagentaOrb = Brush.radialGradient(
+        colors = listOf(Color(0x60E879F9), Color(0x228B5CF6), Color.Transparent),
+        center = Offset.Zero,
+        radius = 200f,
+    )
+    val QuantumWave = Brush.verticalGradient(
+        colors = listOf(Color(0x4A38F8D4), Color(0x24E879F9), Color.Transparent)
+    )
 }
 
 internal fun DrawScope.drawStarlightPrism(t: Float, path1: Path, path2: Path) {
@@ -539,6 +569,119 @@ internal fun DrawScope.drawEmeraldMist(t: Float, path1: Path, path2: Path) {
     }
 }
 
+internal fun DrawScope.drawObsidianGold(t: Float, path1: Path) {
+    val w = size.width
+    val h = size.height
+    if (w <= 0f || h <= 0f) return
+
+    drawRect(brush = ExtraBackdropBrushes.ObsidianSky)
+
+    drawScaledOrb(
+        brush = ExtraBackdropBrushes.ObsidianGoldOrb,
+        cx = w * (0.76f + 0.08f * cos(t * 0.4f)),
+        cy = h * (0.28f + 0.06f * sin(t * 0.5f)),
+        radius = w * 0.46f,
+    )
+
+    // Molten champagne wave
+    val steps = 16
+    path1.reset()
+    path1.moveTo(0f, h)
+    for (i in 0..steps) {
+        val frac = i / steps.toFloat()
+        val y = h * 0.54f +
+            sin(frac * PI.toFloat() * 2.0f + t * 0.7f) * h * 0.11f +
+            cos(frac * PI.toFloat() * 3.0f - t * 0.45f) * h * 0.04f
+        path1.lineTo(w * frac, y)
+    }
+    path1.lineTo(w, h)
+    path1.close()
+    drawPath(path1, brush = ExtraBackdropBrushes.ObsidianChampagneSilk)
+
+    // Precision metallic sweep line
+    val sweepFrac = (t * 0.22f) % 1f
+    val beamX = w * (-0.15f + sweepFrac * 1.3f)
+    drawLine(
+        color = Color(0x26F5C451),
+        start = Offset(beamX, 0f),
+        end = Offset(beamX - w * 0.22f, h),
+        strokeWidth = 2.dp.toPx(),
+    )
+
+    // Rising gold embers
+    val px = density
+    for (i in 0..6) {
+        val seed = i / 7f
+        val x = w * ((0.12f + i * 0.13f + 0.03f * sin(t * 0.8f + i)) % 1f)
+        val y = h * (1f - ((t * 0.08f + seed * 1.1f) % 0.9f))
+        val alpha = 0.35f + 0.45f * ((sin(t * 2.2f + i) + 1f) * 0.5f)
+        drawCircle(
+            color = Color(0xFFFDE68A).copy(alpha = alpha),
+            radius = (1.8f + (i % 2) * 0.7f) * px,
+            center = Offset(x, y),
+        )
+    }
+}
+
+internal fun DrawScope.drawQuantumPrism(t: Float, path1: Path, path2: Path) {
+    val w = size.width
+    val h = size.height
+    if (w <= 0f || h <= 0f) return
+
+    drawRect(brush = ExtraBackdropBrushes.QuantumSky)
+
+    drawScaledOrb(
+        brush = ExtraBackdropBrushes.QuantumMintOrb,
+        cx = w * (0.24f + 0.14f * sin(t * 0.52f)),
+        cy = h * (0.34f + 0.09f * cos(t * 0.42f)),
+        radius = w * 0.48f,
+    )
+    drawScaledOrb(
+        brush = ExtraBackdropBrushes.QuantumMagentaOrb,
+        cx = w * (0.76f + 0.12f * cos(t * 0.48f)),
+        cy = h * (0.66f + 0.09f * sin(t * 0.55f)),
+        radius = w * 0.46f,
+    )
+
+    val steps = 16
+    path1.reset()
+    path1.moveTo(0f, h)
+    for (i in 0..steps) {
+        val frac = i / steps.toFloat()
+        val y = h * 0.48f +
+            sin(frac * PI.toFloat() * 2.4f + t * 1.05f) * h * 0.11f
+        path1.lineTo(w * frac, y)
+    }
+    path1.lineTo(w, h)
+    path1.close()
+    drawPath(path1, brush = ExtraBackdropBrushes.QuantumWave)
+
+    // Holographic spinning hex nodes
+    val px = density
+    for (i in 0..3) {
+        val cx = w * (0.18f + i * 0.21f)
+        val cy = h * (0.30f + 0.32f * ((sin(t * 0.65f + i * 1.5f) + 1f) * 0.5f))
+        val r = (9f + (i % 2) * 4f) * px
+        rotate(degrees = t * (16f + i * 5f), pivot = Offset(cx, cy)) {
+            path2.reset()
+            for (v in 0..5) {
+                val a = v * (PI.toFloat() / 3f)
+                val vx = cx + cos(a) * r
+                val vy = cy + sin(a) * r
+                if (v == 0) path2.moveTo(vx, vy) else path2.lineTo(vx, vy)
+            }
+            path2.close()
+            drawPath(
+                path = path2,
+                color = (if (i % 2 == 0) Color(0xFF38F8D4) else Color(0xFFE879F9)).copy(alpha = 0.28f),
+                style = Stroke(width = 1.1.dp.toPx()),
+            )
+        }
+    }
+
+    drawStars(t, alphaScale = 0.85f, tint = Color(0xFFD2FFF6))
+}
+
 fun DrawScope.drawKeyTapVisualEffect(
     effect: KeyTapEffect,
     progress: Float,
@@ -603,6 +746,42 @@ fun DrawScope.drawKeyTapVisualEffect(
             )
             drawRoundRect(
                 color = secondaryGlow.copy(alpha = (0.20f * p).coerceIn(0f, 1f)),
+                cornerRadius = CornerRadius(cornerRadiusPx, cornerRadiusPx),
+            )
+        }
+        KeyTapEffect.SHOCKWAVE_HEX -> {
+            val inv = 1f - p * 0.35f
+            val r = size.minDimension * (0.28f + 0.38f * (1f - p * 0.5f))
+            val hex = Path()
+            for (i in 0..5) {
+                val a = i * (PI.toFloat() / 3f) - PI.toFloat() / 6f
+                val hx = center.x + cos(a) * r * inv
+                val hy = center.y + sin(a) * r * inv
+                if (i == 0) hex.moveTo(hx, hy) else hex.lineTo(hx, hy)
+            }
+            hex.close()
+            drawPath(
+                path = hex,
+                color = primaryGlow.copy(alpha = (0.82f * p).coerceIn(0f, 1f)),
+                style = Stroke(width = (1.9f * density).coerceAtLeast(1.6f)),
+            )
+            drawCircle(
+                color = secondaryGlow.copy(alpha = (0.26f * p).coerceIn(0f, 1f)),
+                radius = r * 0.52f,
+                center = center,
+            )
+        }
+        KeyTapEffect.AURORA_RIBBON -> {
+            val sweepW = size.width * (0.45f + 0.50f * (1f - p * 0.4f))
+            val startX = center.x - sweepW * 0.5f
+            drawLine(
+                color = primaryGlow.copy(alpha = (0.85f * p).coerceIn(0f, 1f)),
+                start = Offset(startX, size.height - 2.dp.toPx()),
+                end = Offset(startX + sweepW, size.height - 2.dp.toPx()),
+                strokeWidth = (2.8f * density).coerceAtLeast(2.2f),
+            )
+            drawRoundRect(
+                color = secondaryGlow.copy(alpha = (0.24f * p).coerceIn(0f, 1f)),
                 cornerRadius = CornerRadius(cornerRadiusPx, cornerRadiusPx),
             )
         }

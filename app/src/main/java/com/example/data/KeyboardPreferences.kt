@@ -17,7 +17,9 @@ enum class LunaThemeMode {
     CYBER_NEON,
     GOLDEN_ECLIPSE,
     CRIMSON_VELVET,
-    EMERALD_MIST;
+    EMERALD_MIST,
+    OBSIDIAN_GOLD,
+    QUANTUM_PRISM;
 
     val isAnimated: Boolean
         get() = this != AUTO && this != DARK && this != LIGHT
@@ -76,6 +78,8 @@ enum class KeyTapEffect(
     RIPPLE_RING("Ripple Ring", "Expanding energy shockwave ring"),
     SPARK_BURST("Spark Burst", "Starlight sparks radiating outward"),
     NEON_BORDER("Neon Rim", "Electric edge highlight sweep"),
+    SHOCKWAVE_HEX("Shockwave Hex", "Crisp hexagonal energy pulse"),
+    AURORA_RIBBON("Aurora Ribbon", "Sweeping prismatic ribbon arc"),
     SUBTLE_PRESS("Minimal", "Clean crisp key travel only"),
 }
 
@@ -86,6 +90,12 @@ enum class KeyShapeStyle(val label: String, val cornerDp: Float) {
     FLOATING_GLASS("Frosted Glass", 14f),
 }
 
+enum class AutoCorrectSensitivity(val label: String, val desc: String) {
+    STRICT("Strict", "Only crisp 1-letter typo fixes"),
+    BALANCED("Balanced", "Natural everyday typo correction"),
+    ULTRA_FORGIVING("Ultra Forgiving", "Deeper 2-edit typo recovery"),
+}
+
 @Immutable
 data class KeyboardPreferences(
     val themeMode: LunaThemeMode = LunaThemeMode.STARLIGHT_PRISM,
@@ -94,6 +104,9 @@ data class KeyboardPreferences(
     val keyShapeStyle: KeyShapeStyle = KeyShapeStyle.FLOATING_GLASS,
     val keyBorderGlowEnabled: Boolean = false,
     val animationTargetFps: Int = 90,
+    val ultraLowLagMode: Boolean = false,
+    val toolbarQuickUndoEnabled: Boolean = true,
+    val spacebarShowWpm: Boolean = false,
     val customBackgroundPath: String = "",
     val customBackgroundType: CustomBackgroundType = CustomBackgroundType.NONE,
     val customBackgroundDim: Float = 0.35f,
@@ -105,6 +118,8 @@ data class KeyboardPreferences(
     val customVideoFitMode: CustomVideoFitMode = CustomVideoFitMode.SMART_CROP,
     val customVideoAudioEnabled: Boolean = true,
     val customVideoVolume: Float = 0.70f,
+    val customVideoPlaybackSpeed: Float = 1.0f,
+    val customVideoVignette: Float = 0.22f,
     val keySoundEnabled: Boolean = false,
     val keySoundVolume: Float = 0.55f,
     val keySoundProfile: KeySoundProfile = KeySoundProfile.SOFT_POP,
@@ -118,6 +133,7 @@ data class KeyboardPreferences(
     val hapticProfile: HapticProfile = HapticProfile.CRISP_TAP,
     val keyPopupEnabled: Boolean = true,
     val autoCorrectEnabled: Boolean = true,
+    val autoCorrectSensitivity: AutoCorrectSensitivity = AutoCorrectSensitivity.BALANCED,
     val autoCapEnabled: Boolean = true,
     val doubleSpacePeriod: Boolean = true,
     val autoSpaceAfterPunctuation: Boolean = false,
@@ -128,6 +144,9 @@ data class KeyboardPreferences(
     val keyboardHeightScale: Float = 1.0f,
     val keyboardBottomPaddingDp: Int = 0,
     val oneHandedMode: OneHandedMode = OneHandedMode.OFF,
+    val customSignature: String = "— Sent with Luna Keyboard",
+    val emojiPinnedFavorites: Set<String> = emptySet(),
+    val favoriteGifUrls: Set<String> = emptySet(),
     val textShortcuts: Map<String, String> = emptyMap(),
     val customWords: Set<String> = emptySet(),
     val clipboardHistory: List<String> = emptyList(),

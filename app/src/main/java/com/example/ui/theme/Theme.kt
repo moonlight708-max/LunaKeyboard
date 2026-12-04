@@ -234,6 +234,38 @@ private val MidnightGalaxyColorScheme = darkColorScheme(
     outline = GalaxyOutline,
 )
 
+private val ObsidianGoldColorScheme = darkColorScheme(
+    primary = ObsidianGoldPrimary,
+    onPrimary = ObsidianGoldOnPrimary,
+    primaryContainer = ObsidianGoldPrimaryContainer,
+    onPrimaryContainer = ObsidianGoldOnPrimaryContainer,
+    secondary = ColorTokens.ObsidianGoldSecondary,
+    onSecondary = ObsidianGoldOnPrimary,
+    background = ObsidianGoldBackground,
+    onBackground = LunaOnSurfaceDark,
+    surface = ObsidianGoldSurface,
+    onSurface = LunaOnSurfaceDark,
+    surfaceVariant = ObsidianGoldSurfaceVariant,
+    onSurfaceVariant = LunaOnSurfaceVariantDark,
+    outline = ObsidianGoldOutline,
+)
+
+private val QuantumPrismColorScheme = darkColorScheme(
+    primary = QuantumPrimary,
+    onPrimary = QuantumOnPrimary,
+    primaryContainer = QuantumPrimaryContainer,
+    onPrimaryContainer = QuantumOnPrimaryContainer,
+    secondary = ColorTokens.QuantumSecondary,
+    onSecondary = QuantumOnPrimary,
+    background = QuantumBackground,
+    onBackground = LunaOnSurfaceDark,
+    surface = QuantumSurface,
+    onSurface = LunaOnSurfaceDark,
+    surfaceVariant = QuantumSurfaceVariant,
+    onSurfaceVariant = LunaOnSurfaceVariantDark,
+    outline = QuantumOutline,
+)
+
 private object ColorTokens {
     val AuroraSecondary = androidx.compose.ui.graphics.Color(0xFF7DD3FC)
     val NebulaSecondary = androidx.compose.ui.graphics.Color(0xFFF472B6)
@@ -247,6 +279,8 @@ private object ColorTokens {
     val FrostSecondary = androidx.compose.ui.graphics.Color(0xFF93C5FD)
     val SunsetSecondary = androidx.compose.ui.graphics.Color(0xFFF472B6)
     val GalaxySecondary = androidx.compose.ui.graphics.Color(0xFF38BDF8)
+    val ObsidianGoldSecondary = androidx.compose.ui.graphics.Color(0xFFFDE68A)
+    val QuantumSecondary = androidx.compose.ui.graphics.Color(0xFFE879F9)
 }
 
 val LocalLunaKeyboardColors = staticCompositionLocalOf { DarkLunaKeyboardColors }
@@ -269,7 +303,9 @@ fun isLunaThemeDark(themeMode: LunaThemeMode, systemDark: Boolean): Boolean = wh
     LunaThemeMode.CYBER_NEON,
     LunaThemeMode.GOLDEN_ECLIPSE,
     LunaThemeMode.CRIMSON_VELVET,
-    LunaThemeMode.EMERALD_MIST -> true
+    LunaThemeMode.EMERALD_MIST,
+    LunaThemeMode.OBSIDIAN_GOLD,
+    LunaThemeMode.QUANTUM_PRISM -> true
 }
 
 @Composable
@@ -299,6 +335,8 @@ fun LunaTheme(
         LunaThemeMode.GOLDEN_ECLIPSE -> GoldenColorScheme
         LunaThemeMode.CRIMSON_VELVET -> CrimsonColorScheme
         LunaThemeMode.EMERALD_MIST -> EmeraldColorScheme
+        LunaThemeMode.OBSIDIAN_GOLD -> ObsidianGoldColorScheme
+        LunaThemeMode.QUANTUM_PRISM -> QuantumPrismColorScheme
     }
 
     val keyboardColors = when (effectiveMode) {
@@ -316,6 +354,8 @@ fun LunaTheme(
         LunaThemeMode.GOLDEN_ECLIPSE -> GoldenEclipseLunaKeyboardColors
         LunaThemeMode.CRIMSON_VELVET -> CrimsonVelvetLunaKeyboardColors
         LunaThemeMode.EMERALD_MIST -> EmeraldMistLunaKeyboardColors
+        LunaThemeMode.OBSIDIAN_GOLD -> ObsidianGoldLunaKeyboardColors
+        LunaThemeMode.QUANTUM_PRISM -> QuantumPrismLunaKeyboardColors
     }
 
     val keyFont = fontFamilyForStyle(fontStyle)

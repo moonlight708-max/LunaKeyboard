@@ -204,10 +204,11 @@ fun AnimatedThemeBackdrop(
     modifier: Modifier = Modifier,
     ambientStatic: Boolean = false,
     targetFps: Int = 90,
+    ultraLowLagMode: Boolean = false,
     externalTimeState: State<Float>? = null,
 ) {
     val resolvedFps = effectiveThemeTargetFps(themeMode, targetFps)
-    val shouldAnimate = externalTimeState == null && (themeMode.isAnimated || ambientStatic)
+    val shouldAnimate = externalTimeState == null && !ultraLowLagMode && (themeMode.isAnimated || ambientStatic)
     val internalTimeState = rememberFrameClockSeconds(active = shouldAnimate, targetFps = resolvedFps)
     val timeState = externalTimeState ?: internalTimeState
     val path1 = remember { Path() }
@@ -229,6 +230,8 @@ fun AnimatedThemeBackdrop(
             LunaThemeMode.GOLDEN_ECLIPSE -> drawGoldenEclipse(t)
             LunaThemeMode.CRIMSON_VELVET -> drawCrimsonVelvet(t, path1, path2)
             LunaThemeMode.EMERALD_MIST -> drawEmeraldMist(t, path1, path2)
+            LunaThemeMode.OBSIDIAN_GOLD -> drawObsidianGold(t, path1)
+            LunaThemeMode.QUANTUM_PRISM -> drawQuantumPrism(t, path1, path2)
             LunaThemeMode.LIGHT -> {
                 drawRect(color = LightLunaKeyboardColors.deckBackground)
             }

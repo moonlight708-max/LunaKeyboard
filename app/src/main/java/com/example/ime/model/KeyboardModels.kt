@@ -29,6 +29,10 @@ enum class TextEditAction {
     WRAP_QUOTES,
     WRAP_PARENS,
     DUPLICATE_LINE,
+    UNDO,
+    REDO,
+    CASE_CYCLE,
+    INSERT_SIGNATURE,
 }
 
 enum class ShiftState {

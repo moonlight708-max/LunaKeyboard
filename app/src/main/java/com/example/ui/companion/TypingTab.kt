@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -21,14 +22,18 @@ import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Analytics
 import androidx.compose.material.icons.filled.AutoFixHigh
+import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Book
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.SpaceBar
 import androidx.compose.material.icons.filled.Spellcheck
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -57,7 +62,10 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.data.AutoCorrectSensitivity
 import com.example.data.KeyboardPreferences
 import com.example.data.LunaSettingsRepository
 import com.example.dictionary.SuggestionResult
@@ -67,8 +75,10 @@ import com.example.dictionary.SuggestionResult
 fun TypingTab(
     preferences: KeyboardPreferences,
     dictionaryLoaded: Boolean,
+    learnedWords: List<String> = emptyList(),
     onInspectWord: (String) -> SuggestionResult,
     onAutoCorrectChange: (Boolean) -> Unit,
+    onAutoCorrectSensitivityChange: (AutoCorrectSensitivity) -> Unit = {},
     onAutoCapChange: (Boolean) -> Unit,
     onDoubleSpacePeriodChange: (Boolean) -> Unit,
     onAutoSpaceAfterPunctuationChange: (Boolean) -> Unit = {},
@@ -76,6 +86,8 @@ fun TypingTab(
     onIncognitoModeChange: (Boolean) -> Unit = {},
     onAddCustomWord: (String) -> Unit,
     onRemoveCustomWord: (String) -> Unit,
+    onClearLearnedWords: () -> Unit = {},
+    onCustomSignatureChange: (String) -> Unit = {},
     onAddTextShortcut: (String, String) -> Unit = { _, _ -> },
     onRemoveTextShortcut: (String) -> Unit = {},
     onImportBackupJson: (String, (Boolean) -> Unit) -> Unit = { _, _ -> },
@@ -85,10 +97,16 @@ fun TypingTab(
     val colorScheme = MaterialTheme.colorScheme
     var inspectorQuery by remember { mutableStateOf("helo") }
     var newCustomWord by remember { mutableStateOf("") }
+    var signatureDraft by remember(preferences.customSignature) { mutableStateOf(preferences.customSignature) }
     var shortcutTrigger by remember { mutableStateOf("") }
     var shortcutPhrase by remember { mutableStateOf("") }
 
-    val inspectionResult = remember(inspectorQuery, dictionaryLoaded, preferences.customWords) {
+    val inspectionResult = remember(
+        inspectorQuery,
+        dictionaryLoaded,
+        preferences.customWords,
+        preferences.autoCorrectSensitivity,
+    ) {
         onInspectWord(inspectorQuery)
     }
 
@@ -134,6 +152,71 @@ fun TypingTab(
                     onCheckedChange = onAutoCorrectChange,
                     testTag = "switch_autocorrect",
                 )
+
+                // Auto-Correct Sensitivity Selector
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 34.dp, bottom = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Tune,
+                            contentDescription = null,
+                            tint = colorScheme.primary,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            text = "Correction Sensitivity",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = colorScheme.onSurface,
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        listOf(
+                            Triple(AutoCorrectSensitivity.STRICT, "Strict", "sensitivity_strict"),
+                            Triple(AutoCorrectSensitivity.BALANCED, "Balanced", "sensitivity_balanced"),
+                            Triple(AutoCorrectSensitivity.ULTRA_FORGIVING, "Ultra Forgiving", "sensitivity_ultra_forgiving"),
+                        ).forEach { (mode, label, tag) ->
+                            val selected = preferences.autoCorrectSensitivity == mode
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 42.dp)
+                                    .clip(RoundedCornerShape(11.dp))
+                                    .background(
+                                        if (selected) colorScheme.primaryContainer else colorScheme.surfaceVariant
+                                    )
+                                    .border(
+                                        width = if (selected) 1.5.dp else 1.dp,
+                                        color = if (selected) colorScheme.primary else colorScheme.outline.copy(alpha = 0.35f),
+                                        shape = RoundedCornerShape(11.dp),
+                                    )
+                                    .clickable { onAutoCorrectSensitivityChange(mode) }
+                                    .padding(horizontal = 6.dp, vertical = 6.dp)
+                                    .testTag(tag),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = label,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (selected) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
 
                 HorizontalDivider(color = colorScheme.outline.copy(alpha = 0.25f))
 
@@ -577,6 +660,131 @@ fun TypingTab(
                         }
                     }
                 }
+
+                HorizontalDivider(color = colorScheme.outline.copy(alpha = 0.25f))
+
+                // Auto-Learned Words Manager
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Auto-Learned Words (${learnedWords.size})",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = colorScheme.onSurface,
+                        )
+                        Text(
+                            text = "Learned automatically when keeping un-autocorrected words",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (learnedWords.isNotEmpty()) {
+                        TextButton(
+                            onClick = onClearLearnedWords,
+                            modifier = Modifier.testTag("clear_learned_words_button"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.DeleteSweep,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Text(" Clear", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                }
+
+                if (learnedWords.isNotEmpty()) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        learnedWords.take(18).forEach { word ->
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(colorScheme.primaryContainer.copy(alpha = 0.45f))
+                                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                            ) {
+                                Text(
+                                    text = word,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = colorScheme.onPrimaryContainer,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Custom Signature & Quick Bio Card
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, colorScheme.outline.copy(alpha = 0.45f), RoundedCornerShape(22.dp))
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Badge,
+                        contentDescription = null,
+                        tint = colorScheme.primary,
+                    )
+                    Column {
+                        Text(
+                            text = "Custom Signature",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = colorScheme.onSurface,
+                        )
+                        Text(
+                            text = "Insert with 1 tap using \"Sign\" inside Text Tools",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedTextField(
+                        value = signatureDraft,
+                        onValueChange = { signatureDraft = it.take(120) },
+                        placeholder = { Text("e.g. Sent from Luna Keyboard ✨") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("signature_input"),
+                    )
+                    Button(
+                        onClick = { onCustomSignatureChange(signatureDraft) },
+                        modifier = Modifier
+                            .height(52.dp)
+                            .testTag("save_signature_button"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Check,
+                            contentDescription = "Save signature",
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
             }
         }
 
@@ -699,7 +907,7 @@ private fun TypingInsightsAndBackupCard(
                         color = colorScheme.onSurface,
                     )
                     Text(
-                        text = "Backup v3 includes themes, framing, haptics, shortcuts & custom words",
+                        text = "Backup v4 includes themes, v2.2 Ultra tuning, favorites, signature & shortcuts",
                         style = MaterialTheme.typography.bodySmall,
                         color = colorScheme.onSurfaceVariant,
                     )

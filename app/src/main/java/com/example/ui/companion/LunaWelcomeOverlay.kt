@@ -401,7 +401,7 @@ fun LunaWelcomeOverlay(
                     )
 
                     Text(
-                        text = "v2.1 • Live Motion Wallpaper, Smart Framing & 120fps Studio",
+                        text = "v2.2 Ultra • Zero-Lag Engine, 2D Trackpad, Calculator & Studio",
                         style = MaterialTheme.typography.bodyMedium,
                         color = Color.White.copy(alpha = 0.78f),
                         textAlign = TextAlign.Center,
@@ -486,7 +486,7 @@ fun LunaWelcomeOverlay(
         }
 
         Text(
-            text = "Crafted for smooth 120fps typing",
+            text = "Crafted for zero-lag 120fps typing",
             style = MaterialTheme.typography.labelSmall,
             color = Color.White.copy(alpha = 0.55f),
             modifier = Modifier

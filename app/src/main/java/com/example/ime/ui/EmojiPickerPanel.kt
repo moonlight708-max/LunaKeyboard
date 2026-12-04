@@ -1,8 +1,10 @@
 package com.example.ime.ui
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -23,12 +25,14 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -59,11 +63,14 @@ import com.example.ui.theme.LocalLunaKeyboardColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun EmojiPickerPanel(
     recentEmojis: List<String>,
+    pinnedFavorites: Set<String> = emptySet(),
     heightScale: Float = 1.0f,
     onEmojiSelected: (String) -> Unit,
+    onToggleFavoriteEmoji: (String) -> Unit = {},
     onBackspace: (Boolean) -> Unit,
     onReturnToAbc: () -> Unit,
     onTapFeedback: () -> Unit,
@@ -76,24 +83,42 @@ fun EmojiPickerPanel(
     var selectedTabIndex by remember { mutableIntStateOf(1) }
     var activeFilterKeyword by remember { mutableStateOf("") }
 
+    val selectedChipBrush = remember(colors.accentKeyBackground) {
+        Brush.linearGradient(
+            colors = listOf(
+                lerp(colors.accentKeyBackground, Color.White, 0.14f),
+                colors.accentKeyBackground,
+            )
+        )
+    }
+
     val categoriesList = EmojiCatalog.categories
 
     val tabs = remember(categoriesList) {
-        listOf("Recent" to "🕒") + categoriesList.map { it.label to it.icon }
+        listOf("Recent" to "🕒") + categoriesList.map { it.label to it.icon } + ("Favorites" to "⭐")
     }
+    val favTabIndex = tabs.lastIndex
 
-    val activeEmojis = remember(selectedTabIndex, activeFilterKeyword, recentEmojis, categoriesList) {
-        if (activeFilterKeyword.isNotEmpty()) {
-            EmojiCatalog.searchEmojis(activeFilterKeyword)
-        } else if (selectedTabIndex == 0) {
-            recentEmojis
-        } else {
-            categoriesList.getOrNull(selectedTabIndex - 1)?.emojis.orEmpty()
+    val activeEmojis = remember(
+        selectedTabIndex,
+        activeFilterKeyword,
+        recentEmojis,
+        pinnedFavorites,
+        categoriesList,
+    ) {
+        when {
+            activeFilterKeyword.isNotEmpty() -> EmojiCatalog.searchEmojis(activeFilterKeyword)
+            selectedTabIndex == 0 -> recentEmojis
+            selectedTabIndex == favTabIndex -> pinnedFavorites.toList()
+            else -> categoriesList.getOrNull(selectedTabIndex - 1)?.emojis.orEmpty()
         }
     }
 
     val quickKeywordTags = remember {
         listOf("love", "laugh", "fire", "moon", "star", "party", "cool", "music", "coffee", "ok")
+    }
+    val comboReactions = remember {
+        listOf("🔥💯", "❤️✨", "😂👏", "🥳🎉", "😭🙏", "🌙✨", "⚡🚀")
     }
 
     Column(
@@ -102,7 +127,7 @@ fun EmojiPickerPanel(
             .background(colors.deckBackground)
             .padding(top = 4.dp),
     ) {
-        // Quick Mood / Keyword Filter Chips (Emoji Search without stealing host focus!)
+        // Quick Mood Filter Chips + Instant Combo Reactions
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -121,14 +146,7 @@ fun EmojiPickerPanel(
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
-                        .background(
-                            Brush.linearGradient(
-                                colors = listOf(
-                                    lerp(colors.accentKeyBackground, Color.White, 0.14f),
-                                    colors.accentKeyBackground,
-                                )
-                            )
-                        )
+                        .background(selectedChipBrush)
                         .border(0.75.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(50))
                         .clickable {
                             onTapFeedback()
@@ -151,6 +169,26 @@ fun EmojiPickerPanel(
                         contentDescription = "Clear filter",
                         tint = colors.accentKeyText,
                         modifier = Modifier.size(12.dp),
+                    )
+                }
+            }
+            comboReactions.forEachIndexed { idx, combo ->
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(colors.suggestionPillBackground)
+                        .border(0.75.dp, colors.accentKeyBackground.copy(alpha = 0.35f), RoundedCornerShape(50))
+                        .clickable {
+                            onTapFeedback()
+                            onEmojiSelected(combo)
+                        }
+                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                        .testTag("emoji_combo_$idx"),
+                ) {
+                    Text(
+                        text = combo,
+                        fontSize = 12.sp,
+                        maxLines = 1,
                     )
                 }
             }
@@ -180,6 +218,48 @@ fun EmojiPickerPanel(
             }
         }
 
+        // Pinned Favorites Quick Bar (when starred emojis exist)
+        if (pinnedFavorites.isNotEmpty() && selectedTabIndex != favTabIndex && activeFilterKeyword.isEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                    .testTag("emoji_pinned_favorites_strip"),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Star,
+                    contentDescription = "Pinned favorites",
+                    tint = Color(0xFFF5B041),
+                    modifier = Modifier.size(13.dp),
+                )
+                pinnedFavorites.forEach { fav ->
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(colors.accentKeyBackground.copy(alpha = 0.16f))
+                            .border(0.75.dp, Color(0xFFF5B041).copy(alpha = 0.45f), RoundedCornerShape(50))
+                            .combinedClickable(
+                                onClick = {
+                                    onTapFeedback()
+                                    onEmojiSelected(fav)
+                                },
+                                onLongClick = {
+                                    onTapFeedback()
+                                    onToggleFavoriteEmoji(fav)
+                                },
+                            )
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(text = fav, fontSize = 15.sp, maxLines = 1)
+                    }
+                }
+            }
+        }
+
         // Category Tab Strip
         LazyRow(
             modifier = Modifier
@@ -197,14 +277,7 @@ fun EmojiPickerPanel(
                         .then(
                             if (isSelected) {
                                 Modifier
-                                    .background(
-                                        Brush.linearGradient(
-                                            colors = listOf(
-                                                lerp(colors.accentKeyBackground, Color.White, 0.14f),
-                                                colors.accentKeyBackground,
-                                            )
-                                        )
-                                    )
+                                    .background(selectedChipBrush)
                                     .border(0.75.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(50))
                             } else {
                                 Modifier
@@ -228,6 +301,13 @@ fun EmojiPickerPanel(
                             tint = if (isSelected) colors.accentKeyText else colors.modifierKeyText,
                             modifier = Modifier.size(18.dp),
                         )
+                    } else if (index == favTabIndex) {
+                        Icon(
+                            imageVector = Icons.Filled.Star,
+                            contentDescription = label,
+                            tint = if (isSelected) colors.accentKeyText else Color(0xFFF5B041),
+                            modifier = Modifier.size(18.dp),
+                        )
                     } else {
                         Text(
                             text = iconGlyph,
@@ -238,50 +318,94 @@ fun EmojiPickerPanel(
             }
         }
 
-        // Scrollable Emoji Grid
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = 46.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(166.dp * heightScale.coerceIn(0.80f, 1.25f))
-                .padding(horizontal = 6.dp),
-            contentPadding = PaddingValues(vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            items(
-                items = activeEmojis,
-                span = { emoji ->
-                    GridItemSpan(
-                        when {
-                            emoji.length >= 8 -> 3
-                            emoji.length > 3 -> 2
-                            else -> 1
+        // Scrollable Emoji Grid (Long-press any emoji to star/unstar)
+        val gridHeight = if (pinnedFavorites.isNotEmpty() && selectedTabIndex != favTabIndex && activeFilterKeyword.isEmpty()) {
+            142.dp * heightScale.coerceIn(0.80f, 1.25f)
+        } else {
+            166.dp * heightScale.coerceIn(0.80f, 1.25f)
+        }
+
+        if (activeEmojis.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(gridHeight)
+                    .padding(horizontal = 24.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = if (selectedTabIndex == favTabIndex) {
+                        "Long-press any emoji to star it into Favorites."
+                    } else {
+                        "No emojis found."
+                    },
+                    color = colors.keyHintText,
+                    fontFamily = hintFont,
+                    fontSize = 12.5.sp,
+                )
+            }
+        } else {
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 46.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(gridHeight)
+                    .padding(horizontal = 6.dp),
+                contentPadding = PaddingValues(vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                items(
+                    items = activeEmojis,
+                    span = { emoji ->
+                        GridItemSpan(
+                            when {
+                                emoji.length >= 8 -> 3
+                                emoji.length > 3 -> 2
+                                else -> 1
+                            }
+                        )
+                    },
+                ) { emoji ->
+                    val isFav = emoji in pinnedFavorites
+                    Box(
+                        modifier = Modifier
+                            .height(42.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .combinedClickable(
+                                onClick = {
+                                    onTapFeedback()
+                                    onEmojiSelected(emoji)
+                                },
+                                onLongClick = {
+                                    onTapFeedback()
+                                    onToggleFavoriteEmoji(emoji)
+                                },
+                            )
+                            .testTag("emoji_item_$emoji"),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = emoji,
+                            color = colors.keyText,
+                            fontSize = when {
+                                emoji.length >= 8 -> 12.sp
+                                emoji.length > 3 -> 14.sp
+                                else -> 23.sp
+                            },
+                            maxLines = 1,
+                        )
+                        if (isFav) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(3.dp)
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFFF5B041)),
+                            )
                         }
-                    )
-                },
-            ) { emoji ->
-                Box(
-                    modifier = Modifier
-                        .height(42.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .clickable {
-                            onTapFeedback()
-                            onEmojiSelected(emoji)
-                        }
-                        .testTag("emoji_item_$emoji"),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = emoji,
-                        color = colors.keyText,
-                        fontSize = when {
-                            emoji.length >= 8 -> 12.sp
-                            emoji.length > 3 -> 14.sp
-                            else -> 23.sp
-                        },
-                        maxLines = 1,
-                    )
+                    }
                 }
             }
         }

@@ -47,8 +47,11 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.KeyboardReturn
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentPaste
@@ -177,6 +180,12 @@ fun LunaKeyboardView(
     onMoveCursor: (Int) -> Unit = {},
     onTextEditAction: (TextEditAction) -> Unit = {},
     onDeleteWord: () -> Unit = {},
+    onUndoPressed: () -> Unit = {},
+    onRedoPressed: () -> Unit = {},
+    onCommitCalculatedResult: ((String) -> Unit)? = null,
+    onToggleFavoriteEmoji: (String) -> Unit = {},
+    onToggleFavoriteGif: (AnimeGifItem) -> Unit = {},
+    onToggleUltraLowLag: () -> Unit = {},
     onToggleVideoAudio: () -> Unit = {},
     onToggleIncognito: () -> Unit = {},
     onGlobePressed: () -> Unit,
@@ -240,7 +249,7 @@ fun LunaKeyboardView(
         }
     }
 
-    var rootCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val rootCoordsHolder = remember { arrayOfNulls<LayoutCoordinates>(1) }
     var rootWidthPx by remember { mutableIntStateOf(0) }
     var activeKeyPopup by remember { mutableStateOf<ActiveKeyPopup?>(null) }
     var longPressPopup by remember { mutableStateOf<LongPressPopupState?>(null) }
@@ -254,7 +263,7 @@ fun LunaKeyboardView(
         BoxWithConstraints(
             modifier = modifier
                 .fillMaxWidth()
-                .onGloballyPositioned { rootCoordinates = it }
+                .onGloballyPositioned { rootCoordsHolder[0] = it }
                 .onSizeChanged { rootWidthPx = it.width },
         ) {
             val deckMaxWidth = if (maxWidth > 720.dp) 720.dp else maxWidth
@@ -308,6 +317,8 @@ fun LunaKeyboardView(
                     mediaType = preferences.customBackgroundType,
                     dimAlpha = preferences.customBackgroundDim,
                     videoVolume = videoVolume,
+                    playbackSpeed = preferences.customVideoPlaybackSpeed,
+                    vignetteAlpha = preferences.customVideoVignette,
                     scale = preferences.customBackgroundScale,
                     offsetX = preferences.customBackgroundOffsetX,
                     offsetY = preferences.customBackgroundOffsetY,
@@ -318,6 +329,7 @@ fun LunaKeyboardView(
                 AnimatedThemeBackdrop(
                     themeMode = themeMode,
                     targetFps = effectiveThemeTargetFps(themeMode, preferences.animationTargetFps),
+                    ultraLowLagMode = preferences.ultraLowLagMode,
                     modifier = Modifier.matchParentSize(),
                 )
             }
@@ -362,12 +374,14 @@ fun LunaKeyboardView(
                 SuggestionAndToolbarStrip(
                     uiState = uiState,
                     isIncognito = preferences.incognitoMode,
+                    ultraLowLagMode = preferences.ultraLowLagMode,
+                    quickUndoEnabled = preferences.toolbarQuickUndoEnabled,
                     hasVideoBackground = preferences.customBackgroundType == CustomBackgroundType.VIDEO &&
                         preferences.customBackgroundPath.isNotBlank(),
                     isVideoAudioEnabled = preferences.customVideoAudioEnabled,
-                    onSuggestionSelected = {
+                    onSuggestionSelected = { item ->
                         onTapHaptic()
-                        onSuggestionSelected(it)
+                        onSuggestionSelected(item)
                     },
                     onQuickPastePressed = {
                         onTapHaptic()
@@ -413,6 +427,14 @@ fun LunaKeyboardView(
                         }
                         onPageSelected(nextPage)
                     },
+                    onUndoPressed = {
+                        onTapHaptic()
+                        onUndoPressed()
+                    },
+                    onToggleUltraLowLag = {
+                        onTapHaptic()
+                        onToggleUltraLowLag()
+                    },
                     onToggleVideoAudio = {
                         onTapHaptic()
                         onToggleVideoAudio()
@@ -443,30 +465,15 @@ fun LunaKeyboardView(
                     Spacer(modifier = Modifier.height(2.dp))
                 }
 
-                AnimatedContent(
-                    targetState = uiState.currentPage,
-                    transitionSpec = {
-                        (fadeIn(animationSpec = tween(140)) +
-                            slideInVertically(
-                                animationSpec = spring(
-                                    dampingRatio = Spring.DampingRatioNoBouncy,
-                                    stiffness = Spring.StiffnessMedium,
-                                ),
-                                initialOffsetY = { it / 14 },
-                            )) togetherWith (fadeOut(animationSpec = tween(110)) +
-                            slideOutVertically(
-                                animationSpec = tween(110),
-                                targetOffsetY = { -it / 18 },
-                            ))
-                    },
-                    label = "keyboard_page_transition",
-                ) { page ->
+                val renderPageContent: @Composable (KeyboardPage) -> Unit = { page ->
                     when (page) {
                         KeyboardPage.EMOJI -> {
                             EmojiPickerPanel(
                                 recentEmojis = uiState.recentEmojis,
+                                pinnedFavorites = preferences.emojiPinnedFavorites,
                                 heightScale = heightScale,
                                 onEmojiSelected = onEmojiSelected,
+                                onToggleFavoriteEmoji = onToggleFavoriteEmoji,
                                 onBackspace = onBackspacePressed,
                                 onReturnToAbc = { onPageSelected(KeyboardPage.QWERTY) },
                                 onTapFeedback = onTapHaptic,
@@ -475,11 +482,13 @@ fun LunaKeyboardView(
                         KeyboardPage.GIF -> {
                             GifPickerPanel(
                                 recentGifs = uiState.recentGifs,
+                                favoriteGifUrls = preferences.favoriteGifUrls,
                                 statusMessage = uiState.gifStatusMessage,
                                 fallbackLinkItem = uiState.gifFallbackLinkItem,
                                 heightScale = heightScale,
                                 targetFps = preferences.animationTargetFps,
                                 onGifSelected = onGifSelected,
+                                onToggleFavoriteGif = onToggleFavoriteGif,
                                 onSendFallbackLink = onSendGifFallbackLink,
                                 onBackspace = onBackspacePressed,
                                 onReturnToAbc = { onPageSelected(KeyboardPage.QWERTY) },
@@ -504,9 +513,15 @@ fun LunaKeyboardView(
                             TextToolsPanel(
                                 heightScale = heightScale,
                                 textShortcuts = preferences.textShortcuts,
+                                canUndo = uiState.canUndo,
+                                canRedo = uiState.canRedo,
+                                sessionWpm = uiState.sessionWpm,
+                                hasSignature = preferences.customSignature.isNotBlank(),
                                 onMoveCursor = onMoveCursor,
                                 onTextEditAction = onTextEditAction,
-                                onInsertSnippet = onCharTyped,
+                                onUndoPressed = onUndoPressed,
+                                onRedoPressed = onRedoPressed,
+                                onInsertSnippet = onCommitCalculatedResult ?: onCharTyped,
                                 onDeleteWord = onDeleteWord,
                                 onBackspace = onBackspacePressed,
                                 onReturnToAbc = { onPageSelected(KeyboardPage.QWERTY) },
@@ -565,6 +580,9 @@ fun LunaKeyboardView(
                                                         keySpec = keySpec,
                                                         shiftState = uiState.shiftState,
                                                         imeAction = uiState.imeAction,
+                                                        sessionWpm = uiState.sessionWpm,
+                                                        spacebarShowWpm = preferences.spacebarShowWpm,
+                                                        ultraLowLagMode = preferences.ultraLowLagMode,
                                                         isNumberRow = isNumberRow,
                                                         heightScale = heightScale,
                                                         metrics = metrics,
@@ -577,7 +595,7 @@ fun LunaKeyboardView(
                                                         keyPopupEnabled = preferences.keyPopupEnabled,
                                                         swipeBackspaceDeletesWord = preferences.swipeBackspaceDeletesWord,
                                                         spacebarCursorSensitivity = preferences.spacebarCursorSensitivity,
-                                                        rootCoordinatesProvider = { rootCoordinates },
+                                                        rootCoordinatesProvider = { rootCoordsHolder[0] },
                                                         onShowPreview = { activeKeyPopup = it },
                                                         onShowLongPress = { longPressPopup = it },
                                                         onTapHaptic = onTapHaptic,
@@ -600,6 +618,31 @@ fun LunaKeyboardView(
                                 }
                             }
                         }
+                    }
+                }
+
+                if (preferences.ultraLowLagMode) {
+                    renderPageContent(uiState.currentPage)
+                } else {
+                    AnimatedContent(
+                        targetState = uiState.currentPage,
+                        transitionSpec = {
+                            (fadeIn(animationSpec = tween(140)) +
+                                slideInVertically(
+                                    animationSpec = spring(
+                                        dampingRatio = Spring.DampingRatioNoBouncy,
+                                        stiffness = Spring.StiffnessMedium,
+                                    ),
+                                    initialOffsetY = { it / 14 },
+                                )) togetherWith (fadeOut(animationSpec = tween(110)) +
+                                slideOutVertically(
+                                    animationSpec = tween(110),
+                                    targetOffsetY = { -it / 18 },
+                                ))
+                        },
+                        label = "keyboard_page_transition",
+                    ) { page ->
+                        renderPageContent(page)
                     }
                 }
             }
@@ -642,6 +685,22 @@ private fun OneHandedSideDock(
 ) {
     val colors = LocalLunaKeyboardColors.current
     val dockBorder = colors.keyBorderAccent.takeIf { it != Color.Transparent } ?: colors.divider.copy(alpha = 0.65f)
+    val cloverBrush = remember(colors.modifierKeyBackground, colors.keyBackground) {
+        Brush.linearGradient(
+            colors = listOf(
+                colors.modifierKeyBackground.copy(alpha = 0.96f),
+                colors.keyBackground.copy(alpha = 0.88f),
+            )
+        )
+    }
+    val octaBrush = remember(colors.accentKeyBackground) {
+        Brush.linearGradient(
+            colors = listOf(
+                lerp(colors.accentKeyBackground, Color.White, 0.14f),
+                colors.accentKeyBackground,
+            )
+        )
+    }
     Column(
         modifier = modifier.padding(horizontal = 4.dp, vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -651,14 +710,7 @@ private fun OneHandedSideDock(
             modifier = Modifier
                 .size(48.dp)
                 .clip(LunaSoftCloverShape)
-                .background(
-                    Brush.linearGradient(
-                        colors = listOf(
-                            colors.modifierKeyBackground.copy(alpha = 0.96f),
-                            colors.keyBackground.copy(alpha = 0.88f),
-                        )
-                    )
-                )
+                .background(cloverBrush)
                 .border(0.75.dp, dockBorder, LunaSoftCloverShape)
                 .clickable(onClick = onExpandFull)
                 .testTag("one_handed_expand_button"),
@@ -676,14 +728,7 @@ private fun OneHandedSideDock(
             modifier = Modifier
                 .size(48.dp)
                 .clip(LunaSoftOctaBadgeShape)
-                .background(
-                    Brush.linearGradient(
-                        colors = listOf(
-                            lerp(colors.accentKeyBackground, Color.White, 0.14f),
-                            colors.accentKeyBackground,
-                        )
-                    )
-                )
+                .background(octaBrush)
                 .border(0.75.dp, Color.White.copy(alpha = 0.28f), LunaSoftOctaBadgeShape)
                 .clickable(onClick = onSwapSide)
                 .testTag("one_handed_swap_button"),
@@ -739,6 +784,8 @@ private val LunaSoftOctaBadgeShape = LunaPetalBadgeShape(lobes = 6, depthRatio =
 private fun SuggestionAndToolbarStrip(
     uiState: KeyboardUiState,
     isIncognito: Boolean,
+    ultraLowLagMode: Boolean,
+    quickUndoEnabled: Boolean,
     hasVideoBackground: Boolean,
     isVideoAudioEnabled: Boolean,
     onSuggestionSelected: (SuggestionItem) -> Unit,
@@ -748,6 +795,8 @@ private fun SuggestionAndToolbarStrip(
     onToggleGif: () -> Unit,
     onToggleClipboard: () -> Unit,
     onToggleTextTools: () -> Unit,
+    onUndoPressed: () -> Unit,
+    onToggleUltraLowLag: () -> Unit,
     onToggleVideoAudio: () -> Unit,
     onToggleIncognito: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -772,9 +821,27 @@ private fun SuggestionAndToolbarStrip(
     val isInSubPanel = uiState.currentPage != KeyboardPage.QWERTY
     val leftIconRotation by animateFloatAsState(
         targetValue = if (isInSubPanel || forceToolsDock) 180f else 0f,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        animationSpec = if (ultraLowLagMode) tween(0) else spring(stiffness = Spring.StiffnessMediumLow),
         label = "toolbar_left_chevron_rotation",
     )
+
+    val leftBadgeBrush = remember(colors.modifierKeyBackground, colors.keyBackground) {
+        Brush.linearGradient(
+            colors = listOf(
+                colors.modifierKeyBackground.copy(alpha = 0.96f),
+                colors.keyBackground.copy(alpha = 0.88f),
+            )
+        )
+    }
+    val centerCapsuleBrush = remember(colors.modifierKeyBackground, colors.suggestionPillBackground) {
+        Brush.horizontalGradient(
+            colors = listOf(
+                colors.modifierKeyBackground.copy(alpha = 0.86f),
+                colors.suggestionPillBackground.copy(alpha = 0.92f),
+                colors.modifierKeyBackground.copy(alpha = 0.86f),
+            )
+        )
+    }
 
     Row(
         modifier = Modifier
@@ -790,14 +857,7 @@ private fun SuggestionAndToolbarStrip(
             modifier = Modifier
                 .size(40.dp)
                 .clip(LunaSoftCloverShape)
-                .background(
-                    Brush.linearGradient(
-                        colors = listOf(
-                            colors.modifierKeyBackground.copy(alpha = 0.96f),
-                            colors.keyBackground.copy(alpha = 0.88f),
-                        )
-                    )
-                )
+                .background(leftBadgeBrush)
                 .border(0.75.dp, colors.keyBorderAccent, LunaSoftCloverShape)
                 .clickable {
                     when {
@@ -832,27 +892,12 @@ private fun SuggestionAndToolbarStrip(
                 .weight(1f)
                 .height(40.dp)
                 .clip(RoundedCornerShape(50))
-                .background(
-                    Brush.horizontalGradient(
-                        colors = listOf(
-                            colors.modifierKeyBackground.copy(alpha = 0.86f),
-                            colors.suggestionPillBackground.copy(alpha = 0.92f),
-                            colors.modifierKeyBackground.copy(alpha = 0.86f),
-                        )
-                    )
-                )
+                .background(centerCapsuleBrush)
                 .border(0.75.dp, colors.keyBorderAccent, RoundedCornerShape(50))
                 .padding(horizontal = 6.dp),
             contentAlignment = Alignment.Center,
         ) {
-            AnimatedContent(
-                targetState = showIconDock,
-                transitionSpec = {
-                    (fadeIn(tween(150)) + scaleIn(initialScale = 0.96f, animationSpec = tween(150))) togetherWith
-                        (fadeOut(tween(110)) + scaleOut(targetScale = 0.96f, animationSpec = tween(110)))
-                },
-                label = "toolbar_capsule_content",
-            ) { displayIcons ->
+            val renderCapsuleBody: @Composable (Boolean) -> Unit = { displayIcons ->
                 if (displayIcons) {
                     Row(
                         modifier = Modifier.fillMaxSize(),
@@ -880,6 +925,15 @@ private fun SuggestionAndToolbarStrip(
                             onClick = onToggleTextTools,
                             testTag = "strip_text_tools_button",
                         )
+                        if (quickUndoEnabled && uiState.canUndo) {
+                            CapsuleToolbarIcon(
+                                icon = Icons.AutoMirrored.Filled.Undo,
+                                contentDescription = stringResource(R.string.cd_undo),
+                                active = false,
+                                onClick = onUndoPressed,
+                                testTag = "strip_undo_button",
+                            )
+                        }
                         if (hasVideoBackground) {
                             CapsuleToolbarIcon(
                                 icon = if (isVideoAudioEnabled) Icons.Filled.VolumeUp else Icons.Filled.VolumeOff,
@@ -889,6 +943,13 @@ private fun SuggestionAndToolbarStrip(
                                 testTag = "strip_video_audio_button",
                             )
                         }
+                        CapsuleToolbarIcon(
+                            icon = Icons.Filled.Bolt,
+                            contentDescription = "Zero-lag Turbo mode",
+                            active = ultraLowLagMode,
+                            onClick = onToggleUltraLowLag,
+                            testTag = "strip_turbo_button",
+                        )
                         CapsuleToolbarIcon(
                             icon = if (isIncognito) Icons.Filled.VisibilityOff else Icons.Outlined.VisibilityOff,
                             contentDescription = stringResource(R.string.cd_incognito),
@@ -929,6 +990,7 @@ private fun SuggestionAndToolbarStrip(
                     ) {
                         uiState.suggestions.take(3).forEachIndexed { index, item ->
                             val display = when {
+                                item.isMathResult -> "= ${item.text}"
                                 item.isShortcut -> "⚡ ${item.text}"
                                 item.isRawKeep -> "\"${item.text}\""
                                 else -> item.text
@@ -939,10 +1001,17 @@ private fun SuggestionAndToolbarStrip(
                                     .height(30.dp)
                                     .clip(RoundedCornerShape(50))
                                     .background(
-                                        if (item.isAutoCorrect) {
-                                            colors.suggestionAutoCorrectBackground
+                                        when {
+                                            item.isMathResult -> colors.accentKeyBackground.copy(alpha = 0.24f)
+                                            item.isAutoCorrect -> colors.suggestionAutoCorrectBackground
+                                            else -> colors.keyBackground.copy(alpha = 0.55f)
+                                        }
+                                    )
+                                    .then(
+                                        if (item.isMathResult) {
+                                            Modifier.border(0.75.dp, colors.accentKeyBackground, RoundedCornerShape(50))
                                         } else {
-                                            colors.keyBackground.copy(alpha = 0.55f)
+                                            Modifier
                                         }
                                     )
                                     .clickable { onSuggestionSelected(item) }
@@ -950,15 +1019,28 @@ private fun SuggestionAndToolbarStrip(
                                     .testTag("suggestion_pill_$index"),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text(
-                                    text = display,
-                                    color = colors.suggestionText,
-                                    fontFamily = keyFont,
-                                    fontWeight = if (item.isAutoCorrect) FontWeight.Bold else FontWeight.Medium,
-                                    fontSize = 13.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                ) {
+                                    if (item.isMathResult) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Calculate,
+                                            contentDescription = null,
+                                            tint = colors.accentKeyBackground,
+                                            modifier = Modifier.size(13.dp),
+                                        )
+                                    }
+                                    Text(
+                                        text = display,
+                                        color = colors.suggestionText,
+                                        fontFamily = keyFont,
+                                        fontWeight = if (item.isAutoCorrect || item.isMathResult) FontWeight.Bold else FontWeight.Medium,
+                                        fontSize = 13.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
                             }
                         }
                     }
@@ -1005,22 +1087,38 @@ private fun SuggestionAndToolbarStrip(
                     }
                 }
             }
+
+            if (ultraLowLagMode) {
+                renderCapsuleBody(showIconDock)
+            } else {
+                AnimatedContent(
+                    targetState = showIconDock,
+                    transitionSpec = {
+                        (fadeIn(tween(150)) + scaleIn(initialScale = 0.96f, animationSpec = tween(150))) togetherWith
+                            (fadeOut(tween(110)) + scaleOut(targetScale = 0.96f, animationSpec = tween(110)))
+                    },
+                    label = "toolbar_capsule_content",
+                ) { displayIcons ->
+                    renderCapsuleBody(displayIcons)
+                }
+            }
         }
 
         // Right Glowing Luna Accent Badge: Anime GIF Hub
         val gifActive = uiState.currentPage == KeyboardPage.GIF
+        val gifBadgeBrush = remember(colors.accentKeyBackground, gifActive) {
+            Brush.linearGradient(
+                colors = listOf(
+                    lerp(colors.accentKeyBackground, Color.White, if (gifActive) 0.24f else 0.12f),
+                    colors.accentKeyBackground,
+                )
+            )
+        }
         Box(
             modifier = Modifier
                 .size(40.dp)
                 .clip(LunaSoftOctaBadgeShape)
-                .background(
-                    Brush.linearGradient(
-                        colors = listOf(
-                            lerp(colors.accentKeyBackground, Color.White, if (gifActive) 0.24f else 0.12f),
-                            colors.accentKeyBackground,
-                        )
-                    )
-                )
+                .background(gifBadgeBrush)
                 .border(
                     width = if (gifActive) 1.5.dp else 0.75.dp,
                     color = if (gifActive) colors.accentKeyText.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.28f),
@@ -1051,7 +1149,7 @@ private fun CapsuleToolbarIcon(
     val colors = LocalLunaKeyboardColors.current
     Box(
         modifier = Modifier
-            .size(34.dp)
+            .size(31.dp)
             .clip(CircleShape)
             .background(
                 if (active) colors.accentKeyBackground.copy(alpha = 0.22f) else Color.Transparent
@@ -1064,7 +1162,7 @@ private fun CapsuleToolbarIcon(
             imageVector = icon,
             contentDescription = contentDescription,
             tint = if (active) colors.accentKeyBackground else colors.modifierKeyText,
-            modifier = Modifier.size(19.dp),
+            modifier = Modifier.size(18.dp),
         )
     }
 }
@@ -1110,6 +1208,9 @@ private fun KeyButton(
     keySpec: KeySpec,
     shiftState: ShiftState,
     imeAction: ImeActionType,
+    sessionWpm: Int,
+    spacebarShowWpm: Boolean,
+    ultraLowLagMode: Boolean,
     isNumberRow: Boolean,
     heightScale: Float,
     metrics: ResponsiveKeyboardMetrics,
@@ -1146,7 +1247,7 @@ private fun KeyButton(
 
     var isPressed by remember { mutableStateOf(false) }
     var isSpaceSliding by remember { mutableStateOf(false) }
-    var keyCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val keyCoordsHolder = remember { arrayOfNulls<LayoutCoordinates>(1) }
 
     val displayLabel = when (keySpec) {
         is KeySpec.CharKey -> if (shiftState != ShiftState.OFF) keySpec.shiftLabel else keySpec.primary
@@ -1156,6 +1257,7 @@ private fun KeyButton(
     val currentKeySpec by rememberUpdatedState(keySpec)
     val currentDisplayLabel by rememberUpdatedState(displayLabel)
     val currentTapEffect by rememberUpdatedState(keyTapEffect)
+    val currentUltraLowLag by rememberUpdatedState(ultraLowLagMode)
     val currentLongPressDelayMs by rememberUpdatedState(longPressDelayMs.coerceIn(200, 560))
     val currentPopupEnabled by rememberUpdatedState(keyPopupEnabled)
     val currentSwipeUpForHint by rememberUpdatedState(swipeUpForHintEnabled)
@@ -1213,12 +1315,35 @@ private fun KeyButton(
         isTranslucentKey -> Color.White.copy(alpha = 0.16f)
         else -> Color.Transparent
     }
+    val glowBorderBrush = remember(colors.glowAccent, colors.secondaryGlowAccent, keyBorderGlowEnabled) {
+        if (keyBorderGlowEnabled) {
+            Brush.linearGradient(
+                colors = listOf(
+                    colors.glowAccent.copy(alpha = 0.62f),
+                    colors.secondaryGlowAccent.copy(alpha = 0.44f),
+                )
+            )
+        } else {
+            null
+        }
+    }
+    val restingGlassBrush = remember(baseBackgroundColor, isCapsuleKey, isGlassStyle, isAction) {
+        if (isCapsuleKey || isGlassStyle) {
+            val highlightRatio = if (isAction) 0.055f else 0.038f
+            val topTint = lerp(baseBackgroundColor, Color.White, highlightRatio).copy(alpha = baseBackgroundColor.alpha)
+            Brush.verticalGradient(colors = listOf(topTint, baseBackgroundColor))
+        } else {
+            null
+        }
+    }
 
     val pressAnim = remember { Animatable(0f) }
-    LaunchedEffect(isPressed) {
+    LaunchedEffect(isPressed, ultraLowLagMode) {
         val target = if (isPressed) 1f else 0f
         if (pressAnim.value == target) return@LaunchedEffect
-        if (isPressed) {
+        if (ultraLowLagMode) {
+            pressAnim.snapTo(target)
+        } else if (isPressed) {
             pressAnim.animateTo(
                 targetValue = 1f,
                 animationSpec = tween(durationMillis = 32),
@@ -1251,14 +1376,9 @@ private fun KeyButton(
             .clip(keyShape)
             .then(
                 when {
-                    keyBorderGlowEnabled && !isAccent && !isShiftActive -> Modifier.border(
+                    glowBorderBrush != null && !isAccent && !isShiftActive -> Modifier.border(
                         width = 1.dp,
-                        brush = Brush.linearGradient(
-                            colors = listOf(
-                                colors.glowAccent.copy(alpha = 0.62f),
-                                colors.secondaryGlowAccent.copy(alpha = 0.44f),
-                            )
-                        ),
+                        brush = glowBorderBrush,
                         shape = keyShape,
                     )
                     borderColor != Color.Transparent -> Modifier.border(0.75.dp, borderColor, keyShape)
@@ -1274,6 +1394,7 @@ private fun KeyButton(
                 }
                 if (!isTransparentCustomKey || p > 0.005f) {
                     when {
+                        currentUltraLowLag -> drawRect(color = bg)
                         isAccent || isShiftActive -> {
                             val topLum = lerp(bg, Color.White, 0.16f * (1f - p)).copy(alpha = bg.alpha)
                             drawRect(
@@ -1283,6 +1404,9 @@ private fun KeyButton(
                                     end = Offset(size.width, size.height),
                                 )
                             )
+                        }
+                        (isCapsuleKey || isGlassStyle) && p <= 0.005f && restingGlassBrush != null -> {
+                            drawRect(brush = restingGlassBrush)
                         }
                         isCapsuleKey || isGlassStyle -> {
                             val highlightRatio = if (isAction) 0.055f else 0.038f
@@ -1311,7 +1435,7 @@ private fun KeyButton(
                         size = androidx.compose.ui.geometry.Size(size.width, shadowStripPx),
                     )
                 }
-                if (p > 0.01f) {
+                if (p > 0.01f && !currentUltraLowLag) {
                     drawKeyTapVisualEffect(
                         effect = currentTapEffect,
                         progress = p,
@@ -1321,14 +1445,14 @@ private fun KeyButton(
                     )
                 }
             }
-            .onGloballyPositioned { keyCoordinates = it }
+            .onGloballyPositioned { keyCoordsHolder[0] = it }
             .pointerInput(keySpec.let { if (it is KeySpec.CharKey) it.id else (it as KeySpec.ActionKey).id }) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     isPressed = true
                     currentTapHaptic()
 
-                    val boundsInRoot = computeBoundsInRoot(keyCoordinates, rootCoordinatesProvider())
+                    val boundsInRoot = computeBoundsInRoot(keyCoordsHolder[0], rootCoordinatesProvider())
                     val spec = currentKeySpec
 
                     if (spec is KeySpec.CharKey && currentPopupEnabled && boundsInRoot != null) {
@@ -1548,7 +1672,11 @@ private fun KeyButton(
                         modifier = Modifier.size(19.dp),
                     )
                     SpecialKeyType.SPACE -> Text(
-                        text = if (isSpaceSliding) "◄  Move cursor  ►" else "Luna • EN",
+                        text = when {
+                            isSpaceSliding -> "◄  Move cursor  ►"
+                            spacebarShowWpm && sessionWpm > 0 -> "Luna • EN • $sessionWpm WPM"
+                            else -> "Luna • EN"
+                        },
                         color = if (isSpaceSliding) colors.accentKeyBackground else colors.spacebarLabel,
                         fontFamily = hintFont,
                         fontWeight = FontWeight.Medium,

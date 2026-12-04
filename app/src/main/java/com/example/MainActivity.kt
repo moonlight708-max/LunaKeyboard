@@ -58,6 +58,7 @@ class MainActivity : ComponentActivity() {
             val vaultDownloadProgress by viewModel.vaultDownloadProgress.collectAsStateWithLifecycle()
             val vaultErrors by viewModel.vaultErrors.collectAsStateWithLifecycle()
             val isProbingVaultOrientations by viewModel.isProbingVaultOrientations.collectAsStateWithLifecycle()
+            val learnedWords by viewModel.learnedWords.collectAsStateWithLifecycle()
             val systemDark = isSystemInDarkTheme()
             val isDarkContent = isLunaThemeDark(preferences.themeMode, systemDark)
 
@@ -186,6 +187,18 @@ class MainActivity : ComponentActivity() {
                         onProbeVaultOrientations = { viewModel.probeRemoteOrientationsIfNeeded(force = true) },
                         onDeleteCachedVaultVideo = viewModel::deleteCachedVaultVideo,
                         onReplayWelcome = { showWelcomeOverlay = true },
+                        learnedWords = learnedWords,
+                        onClearLearnedWords = viewModel::clearLearnedWords,
+                        onCleanTempCache = viewModel::cleanTempCache,
+                        onUltraLowLagModeChange = viewModel::setUltraLowLagMode,
+                        onToolbarQuickUndoChange = viewModel::setToolbarQuickUndoEnabled,
+                        onSpacebarShowWpmChange = viewModel::setSpacebarShowWpm,
+                        onCustomVideoPlaybackSpeedChange = viewModel::setCustomVideoPlaybackSpeed,
+                        onCustomVideoVignetteChange = viewModel::setCustomVideoVignette,
+                        onAutoCorrectSensitivityChange = viewModel::setAutoCorrectSensitivity,
+                        onCustomSignatureChange = viewModel::setCustomSignature,
+                        onToggleFavoriteEmoji = viewModel::toggleEmojiFavorite,
+                        onToggleFavoriteGif = viewModel::toggleFavoriteGif,
                     )
 
                     AnimatedVisibility(

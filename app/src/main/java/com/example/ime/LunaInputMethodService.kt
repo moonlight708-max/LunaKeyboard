@@ -69,6 +69,17 @@ class LunaInputMethodService : InputMethodService() {
     private val preferencesFlow = MutableStateFlow(KeyboardPreferences())
     private var rootComposeView: ComposeView? = null
     private var clearGifStatusJob: Job? = null
+    private var pendingWordCountDelta: Int = 0
+
+    private fun flushPendingWordCount(force: Boolean = false) {
+        val amount = pendingWordCountDelta
+        if (amount <= 0) return
+        if (!force && amount < 5) return
+        pendingWordCountDelta = 0
+        serviceScope.launch {
+            settingsRepository.incrementWordsTyped(amount)
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -117,9 +128,8 @@ class LunaInputMethodService : InputMethodService() {
                 startActivity(intent)
             },
             onWordCommitted = { delta ->
-                serviceScope.launch {
-                    settingsRepository.incrementWordsTyped(delta)
-                }
+                pendingWordCountDelta += delta
+                flushPendingWordCount(force = false)
             },
         )
 
@@ -209,6 +219,24 @@ class LunaInputMethodService : InputMethodService() {
                         onMoveCursor = controller::onMoveCursor,
                         onTextEditAction = controller::onTextEditAction,
                         onDeleteWord = controller::onDeleteWord,
+                        onUndoPressed = controller::onUndoPressed,
+                        onRedoPressed = controller::onRedoPressed,
+                        onCommitCalculatedResult = controller::onCommitCalculatedResult,
+                        onToggleFavoriteEmoji = { emoji ->
+                            serviceScope.launch {
+                                settingsRepository.toggleEmojiFavorite(emoji)
+                            }
+                        },
+                        onToggleFavoriteGif = { gif ->
+                            serviceScope.launch {
+                                settingsRepository.toggleFavoriteGif(gif.url)
+                            }
+                        },
+                        onToggleUltraLowLag = {
+                            serviceScope.launch {
+                                settingsRepository.setUltraLowLagMode(!prefs.ultraLowLagMode)
+                            }
+                        },
                         onToggleVideoAudio = {
                             serviceScope.launch {
                                 settingsRepository.setCustomVideoAudioEnabled(!prefs.customVideoAudioEnabled)
@@ -296,16 +324,19 @@ class LunaInputMethodService : InputMethodService() {
     }
 
     override fun onWindowHidden() {
+        flushPendingWordCount(force = true)
         lifecycleOwner.onPauseStop()
         super.onWindowHidden()
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        flushPendingWordCount(force = true)
         controller.onFinishInput()
         super.onFinishInputView(finishingInput)
     }
 
     override fun onDestroy() {
+        flushPendingWordCount(force = true)
         runCatching {
             clipboardManager?.removePrimaryClipChangedListener(clipChangedListener)
         }

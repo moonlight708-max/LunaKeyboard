@@ -8,6 +8,7 @@ import android.view.inputmethod.InputMethodManager
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.AutoCorrectSensitivity
 import com.example.data.CustomBackgroundType
 import com.example.data.CustomVideoFitMode
 import com.example.data.HapticProfile
@@ -28,11 +29,13 @@ import com.example.data.WallpaperVaultRepository
 import com.example.dictionary.EnglishDictionary
 import com.example.dictionary.SuggestionResult
 import com.example.ime.HapticHelper
+import com.example.ime.ui.GifPanelCacheCleaner
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -101,6 +104,9 @@ class LunaCompanionViewModel(application: Application) : AndroidViewModel(applic
     private val _dictionaryLoaded = MutableStateFlow(false)
     val dictionaryLoaded: StateFlow<Boolean> = _dictionaryLoaded.asStateFlow()
 
+    private val _learnedWords = MutableStateFlow<List<String>>(emptyList())
+    val learnedWords: StateFlow<List<String>> = _learnedWords.asStateFlow()
+
     private val inFlightDownloads = mutableMapOf<String, Deferred<Result<VaultVideoMetadata>>>()
     private val userDeletedVaultIds = mutableSetOf<String>()
     private val backgroundPrecacheSemaphore = Semaphore(1)
@@ -112,10 +118,12 @@ class LunaCompanionViewModel(application: Application) : AndroidViewModel(applic
         viewModelScope.launch(Dispatchers.IO) {
             previewDictionary.loadFromResources(application.applicationContext)
             _dictionaryLoaded.value = true
+            refreshLearnedWords()
         }
         viewModelScope.launch {
             preferences.collect { prefs ->
                 previewDictionary.syncCustomWords(prefs.customWords)
+                refreshLearnedWords()
             }
         }
         viewModelScope.launch {
@@ -409,7 +417,32 @@ class LunaCompanionViewModel(application: Application) : AndroidViewModel(applic
     }
 
     fun inspectEnglishWord(word: String): SuggestionResult {
-        return previewDictionary.suggest(word, maxResults = 3)
+        return previewDictionary.suggest(
+            rawInput = word,
+            maxResults = 3,
+            sensitivity = preferences.value.autoCorrectSensitivity,
+        )
+    }
+
+    fun refreshLearnedWords() {
+        val customLower = preferences.value.customWords.mapTo(HashSet()) { it.lowercase() }
+        _learnedWords.value = previewDictionary.getLearnedWords()
+            .filterNot { it.lowercase() in customLower }
+    }
+
+    fun clearLearnedWords() {
+        previewDictionary.clearLearnedWords()
+        previewDictionary.syncCustomWords(preferences.value.customWords)
+        refreshLearnedWords()
+    }
+
+    fun cleanTempCache(onComplete: (Long) -> Unit = {}) = viewModelScope.launch {
+        val context = getApplication<Application>().applicationContext
+        val clearedBytes = withContext(Dispatchers.IO) {
+            KeyboardMediaStorage.clearTempMediaCache(context)
+        }
+        GifPanelCacheCleaner.clear()
+        onComplete(clearedBytes)
     }
 
     fun testHapticTap() {
@@ -623,6 +656,42 @@ class LunaCompanionViewModel(application: Application) : AndroidViewModel(applic
 
     fun resetWordsTyped() = viewModelScope.launch {
         repository.resetWordsTyped()
+    }
+
+    fun setUltraLowLagMode(enabled: Boolean) = viewModelScope.launch {
+        repository.setUltraLowLagMode(enabled)
+    }
+
+    fun setToolbarQuickUndoEnabled(enabled: Boolean) = viewModelScope.launch {
+        repository.setToolbarQuickUndoEnabled(enabled)
+    }
+
+    fun setSpacebarShowWpm(enabled: Boolean) = viewModelScope.launch {
+        repository.setSpacebarShowWpm(enabled)
+    }
+
+    fun setCustomVideoPlaybackSpeed(speed: Float) = viewModelScope.launch {
+        repository.setCustomVideoPlaybackSpeed(speed)
+    }
+
+    fun setCustomVideoVignette(vignette: Float) = viewModelScope.launch {
+        repository.setCustomVideoVignette(vignette)
+    }
+
+    fun setAutoCorrectSensitivity(sensitivity: AutoCorrectSensitivity) = viewModelScope.launch {
+        repository.setAutoCorrectSensitivity(sensitivity)
+    }
+
+    fun setCustomSignature(signature: String) = viewModelScope.launch {
+        repository.setCustomSignature(signature)
+    }
+
+    fun toggleEmojiFavorite(emoji: String) = viewModelScope.launch {
+        repository.toggleEmojiFavorite(emoji)
+    }
+
+    fun toggleFavoriteGif(url: String) = viewModelScope.launch {
+        repository.toggleFavoriteGif(url)
     }
 
     fun toggleClipboardPin(clip: String) = viewModelScope.launch {

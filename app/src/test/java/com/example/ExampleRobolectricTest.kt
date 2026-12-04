@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
+import com.example.data.AutoCorrectSensitivity
 import com.example.data.CustomVideoFitMode
 import com.example.data.HapticProfile
 import com.example.data.KeyTapEffect
@@ -118,6 +119,9 @@ class ExampleRobolectricTest {
         composeTestRule.onNodeWithTag("home_replay_welcome_button").assertIsDisplayed()
         composeTestRule.onNodeWithTag("hero_wallpaper_shortcut").assertIsDisplayed()
         composeTestRule.onNodeWithTag("home_quick_controls_card").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("home_ultra_perf_card").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("home_zero_lag_switch").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("home_clean_cache_button").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("home_quick_wallpaper").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("enable_keyboard_button").performScrollTo().assertIsDisplayed()
 
@@ -125,14 +129,21 @@ class ExampleRobolectricTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("strip_gif_button").assertIsDisplayed()
         composeTestRule.onNodeWithTag("tap_effects_lazy_row").performScrollTo()
-        composeTestRule.onNodeWithTag("tap_effects_lazy_row").performScrollToNode(hasTestTag("effect_spark_burst"))
-        composeTestRule.onNodeWithTag("effect_spark_burst").assertIsDisplayed().performClick()
+        composeTestRule.onNodeWithTag("tap_effects_lazy_row").performScrollToNode(hasTestTag("effect_shockwave_hex"))
+        composeTestRule.onNodeWithTag("effect_shockwave_hex").assertIsDisplayed().performClick()
         composeTestRule.waitForIdle()
-        assertEquals(KeyTapEffect.SPARK_BURST, selectedTapEffect)
+        assertEquals(KeyTapEffect.SHOCKWAVE_HEX, selectedTapEffect)
 
         composeTestRule.onNodeWithTag("fps_120").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("switch_key_border_glow").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("switch_ultra_low_lag").performScrollTo().assertIsDisplayed()
 
+        composeTestRule.onNodeWithTag("theme_obsidian_gold").performScrollTo().assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(LunaThemeMode.OBSIDIAN_GOLD, selectedTheme)
+        composeTestRule.onNodeWithTag("theme_quantum_prism").performScrollTo().assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(LunaThemeMode.QUANTUM_PRISM, selectedTheme)
         composeTestRule.onNodeWithTag("theme_midnight_galaxy").performScrollTo().assertIsDisplayed().performClick()
         composeTestRule.waitForIdle()
         assertEquals(LunaThemeMode.MIDNIGHT_GALAXY, selectedTheme)
@@ -148,8 +159,12 @@ class ExampleRobolectricTest {
         assertEquals(0, composeTestRule.onAllNodesWithTag("toggle_add_video_url_button").fetchSemanticsNodes().size)
         assertEquals(0, composeTestRule.onAllNodesWithTag("custom_video_url_input").fetchSemanticsNodes().size)
         composeTestRule.onNodeWithTag("wallpaper_framing_preview").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("slider_bg_zoom").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("framing_preset_auto_frame").assertIsDisplayed()
         composeTestRule.onNodeWithTag("editor_tab_look").performScrollTo().performClick()
         composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("wallpaper_contrast_guard_pill").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("slider_wallpaper_vignette").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("slider_wallpaper_key_alpha").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("editor_tab_screen").performScrollTo().performClick()
         composeTestRule.waitForIdle()
@@ -164,13 +179,18 @@ class ExampleRobolectricTest {
         composeTestRule.onNodeWithTag("wallpaper_open_studio_button").performScrollTo().performClick()
         composeTestRule.waitForIdle()
         assertEquals(CompanionTab.STUDIO, currentTab)
+
+        composeTestRule.onNodeWithTag("nav_typing").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("sensitivity_ultra_forgiving").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("signature_input").performScrollTo().assertIsDisplayed()
     }
 
     @Test
-    fun `backup json encodes v3 preferences cleanly`() {
+    fun `backup json encodes v4 preferences cleanly`() {
         val prefs = KeyboardPreferences(
-            themeMode = LunaThemeMode.MIDNIGHT_GALAXY,
-            keyTapEffect = KeyTapEffect.SPARK_BURST,
+            themeMode = LunaThemeMode.OBSIDIAN_GOLD,
+            keyTapEffect = KeyTapEffect.SHOCKWAVE_HEX,
             animationTargetFps = 120,
             keyBorderGlowEnabled = false,
             customBackgroundScale = 1.4f,
@@ -180,16 +200,28 @@ class ExampleRobolectricTest {
             swipeUpForHintEnabled = false,
             spacebarCursorSensitivity = 1.5f,
             keyboardBottomPaddingDp = 16,
+            ultraLowLagMode = true,
+            toolbarQuickUndoEnabled = true,
+            spacebarShowWpm = true,
+            customVideoPlaybackSpeed = 1.25f,
+            customVideoVignette = 0.4f,
+            autoCorrectSensitivity = AutoCorrectSensitivity.ULTRA_FORGIVING,
+            customSignature = "Luna Ultra",
+            emojiPinnedFavorites = setOf("🌙", "⚡"),
+            favoriteGifUrls = setOf("https://nekos.best/api/v2/hug/sample1.gif"),
             textShortcuts = mapOf("gm" to "Good morning!"),
             customWords = setOf("LunaKey"),
         )
         val backup = LunaSettingsRepository.encodeBackupJson(prefs)
-        assertTrue(backup.contains("MIDNIGHT_GALAXY"))
-        assertTrue(backup.contains("SPARK_BURST"))
-        assertTrue(backup.contains("\"version\":3"))
+        assertTrue(backup.contains("OBSIDIAN_GOLD"))
+        assertTrue(backup.contains("SHOCKWAVE_HEX"))
+        assertTrue(backup.contains("\"version\":4"))
         assertTrue(backup.contains("FIT_BLUR"))
         assertTrue(backup.contains("MECHANICAL_CLICK"))
         assertTrue(backup.contains("\"keyboardBottomPaddingDp\":16"))
+        assertTrue(backup.contains("\"ultraLowLagMode\":true"))
+        assertTrue(backup.contains("ULTRA_FORGIVING"))
+        assertTrue(backup.contains("Luna Ultra"))
         assertTrue(backup.contains("Good morning!"))
         assertTrue(backup.contains("LunaKey"))
     }

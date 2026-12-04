@@ -4,10 +4,13 @@ import android.content.Context
 import androidx.annotation.RawRes
 import com.example.R
 import androidx.compose.runtime.Immutable
+import com.example.data.AutoCorrectSensitivity
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.abs
+import kotlin.math.roundToLong
 
 @Immutable
 data class SuggestionItem(
@@ -15,6 +18,7 @@ data class SuggestionItem(
     val isAutoCorrect: Boolean = false,
     val isRawKeep: Boolean = false,
     val isShortcut: Boolean = false,
+    val isMathResult: Boolean = false,
 )
 
 @Immutable
@@ -95,12 +99,27 @@ class EnglishDictionary {
         words.forEach { learnWord(it) }
     }
 
+    fun getLearnedWords(): List<String> = learnedWords.keys
+        .map { exactCaseForms[it] ?: it }
+        .sortedBy { it.lowercase(Locale.US) }
+
+    fun clearLearnedWords() {
+        learnedWords.clear()
+        synchronized(suggestionCache) {
+            suggestionCache.clear()
+        }
+    }
+
     fun isKnownWord(word: String): Boolean {
         val lower = word.lowercase(Locale.US)
         return wordRanks.containsKey(lower) || learnedWords.containsKey(lower)
     }
 
-    fun suggest(rawInput: String, maxResults: Int = 3): SuggestionResult {
+    fun suggest(
+        rawInput: String,
+        maxResults: Int = 3,
+        sensitivity: AutoCorrectSensitivity = AutoCorrectSensitivity.BALANCED,
+    ): SuggestionResult {
         if (rawInput.isBlank()) {
             return SuggestionResult(
                 suggestions = emptyList(),
@@ -112,7 +131,7 @@ class EnglishDictionary {
             return SuggestionResult(emptyList(), null)
         }
 
-        val cacheKey = "$rawInput|$maxResults"
+        val cacheKey = "$rawInput|$maxResults|${sensitivity.ordinal}"
         synchronized(suggestionCache) {
             suggestionCache[cacheKey]?.let { return it }
         }
@@ -178,8 +197,8 @@ class EnglishDictionary {
             )
         }
 
-        // Unknown word: check edit-distance 1 (and distance 2 if short)
-        val fuzzyMatches = findFuzzyCorrections(lower)
+        // Unknown word: check edit-distance 1 (and distance 2 depending on sensitivity)
+        val fuzzyMatches = findFuzzyCorrections(lower, sensitivity)
 
         // Do not auto-replace all-caps acronyms unless it's clearly a typo in our map
         val bestCorrection = if (!isAllCaps && rawInput.length >= 2) {
@@ -267,16 +286,24 @@ class EnglishDictionary {
             .take(limit)
     }
 
-    private fun findFuzzyCorrections(lower: String): List<String> {
+    private fun findFuzzyCorrections(
+        lower: String,
+        sensitivity: AutoCorrectSensitivity = AutoCorrectSensitivity.BALANCED,
+    ): List<String> {
         if (lower.length < 2 || lower.length > 20) return emptyList()
 
         val scored = HashMap<String, Double>()
         val candidates1 = generateEdits1(lower)
+        val rankLimit = when (sensitivity) {
+            AutoCorrectSensitivity.STRICT -> 2500
+            AutoCorrectSensitivity.BALANCED -> Int.MAX_VALUE
+            AutoCorrectSensitivity.ULTRA_FORGIVING -> Int.MAX_VALUE
+        }
 
         for ((candidate, penalty) in candidates1) {
             val rank = wordRanks[candidate] ?: learnedWords[candidate]
-            if (rank != null) {
-                // Lower score = better
+            if (rank != null && rank <= rankLimit) {
+                if (sensitivity == AutoCorrectSensitivity.STRICT && penalty > 1.15) continue
                 val score = rank.toDouble() * penalty
                 val prev = scored[candidate]
                 if (prev == null || score < prev) {
@@ -285,13 +312,20 @@ class EnglishDictionary {
             }
         }
 
-        // If no distance-1 correction found, inspect distance-2 for short common words (rank <= 1500)
-        if (scored.isEmpty() && lower.length in 3..9) {
-            val limited = candidates1.take(28)
+        // Distance-2 scan tuned by AutoCorrectSensitivity
+        val allowDistance2 = when (sensitivity) {
+            AutoCorrectSensitivity.STRICT -> false
+            AutoCorrectSensitivity.BALANCED -> lower.length in 3..9
+            AutoCorrectSensitivity.ULTRA_FORGIVING -> lower.length in 2..12
+        }
+        val d2SampleCount = if (sensitivity == AutoCorrectSensitivity.ULTRA_FORGIVING) 44 else 28
+        val d2RankLimit = if (sensitivity == AutoCorrectSensitivity.ULTRA_FORGIVING) 3500 else 1500
+        if (scored.isEmpty() && allowDistance2) {
+            val limited = candidates1.take(d2SampleCount)
             for ((mid, _) in limited) {
                 for ((candidate, penalty) in generateEdits1(mid)) {
                     val rank = wordRanks[candidate]
-                    if (rank != null && rank <= 1500) {
+                    if (rank != null && rank <= d2RankLimit) {
                         val score = rank.toDouble() * (penalty + 1.8)
                         val prev = scored[candidate]
                         if (prev == null || score < prev) {
@@ -448,5 +482,92 @@ class EnglishDictionary {
             'n' to "bhjm",
             'm' to "njk",
         )
+
+        fun evaluateMathExpression(rawInput: String): String? {
+            val cleaned = rawInput.trim()
+                .removeSuffix("=")
+                .replace('×', '*')
+                .replace('÷', '/')
+                .replace(" ", "")
+            if (cleaned.length < 3 || cleaned.length > 40) return null
+            if (!cleaned.any { it == '+' || it == '-' || it == '*' || it == '/' || it == '%' }) return null
+            if (!cleaned.any { it.isDigit() }) return null
+            val parser = MathParser(cleaned)
+            val result = parser.parseOrNull() ?: return null
+            if (result.isNaN() || result.isInfinite()) return null
+            val rounded = result.roundToLong()
+            return if (abs(result - rounded.toDouble()) < 1e-6 && abs(result) < 1e13) {
+                rounded.toString()
+            } else {
+                String.format(Locale.US, "%.4f", result).trimEnd('0').trimEnd('.')
+            }
+        }
+
+        private class MathParser(private val s: String) {
+            private var pos = 0
+
+            fun parseOrNull(): Double? {
+                val v = parseExpr() ?: return null
+                return if (pos == s.length) v else null
+            }
+
+            private fun parseExpr(): Double? {
+                var left = parseTerm() ?: return null
+                while (pos < s.length) {
+                    val op = s[pos]
+                    if (op != '+' && op != '-') break
+                    pos++
+                    val right = parseTerm() ?: return null
+                    left = if (op == '+') left + right else left - right
+                }
+                return left
+            }
+
+            private fun parseTerm(): Double? {
+                var left = parseFactor() ?: return null
+                while (pos < s.length) {
+                    val op = s[pos]
+                    if (op != '*' && op != '/' && op != '%') break
+                    pos++
+                    val right = parseFactor() ?: return null
+                    left = when (op) {
+                        '*' -> left * right
+                        '/' -> if (abs(right) < 1e-9) return null else left / right
+                        '%' -> if (abs(right) < 1e-9) return null else left % right
+                        else -> left
+                    }
+                }
+                return left
+            }
+
+            private fun parseFactor(): Double? {
+                if (pos >= s.length) return null
+                if (s[pos] == '+') {
+                    pos++
+                    return parseFactor()
+                }
+                if (s[pos] == '-') {
+                    pos++
+                    val v = parseFactor() ?: return null
+                    return -v
+                }
+                if (s[pos] == '(') {
+                    pos++
+                    val inner = parseExpr() ?: return null
+                    if (pos >= s.length || s[pos] != ')') return null
+                    pos++
+                    return inner
+                }
+                val start = pos
+                var dots = 0
+                while (pos < s.length && (s[pos].isDigit() || s[pos] == '.')) {
+                    if (s[pos] == '.') dots++
+                    if (dots > 1) return null
+                    pos++
+                }
+                if (pos == start) return null
+                return s.substring(start, pos).toDoubleOrNull()
+            }
+        }
     }
 }

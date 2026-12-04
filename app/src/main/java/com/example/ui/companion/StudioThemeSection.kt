@@ -74,6 +74,7 @@ fun StudioAppearanceCard(
     keyBorderGlowEnabled: Boolean = true,
     selectedTapEffect: KeyTapEffect = KeyTapEffect.GLOW_PULSE,
     targetFps: Int = 90,
+    ultraLowLagMode: Boolean = false,
     customBackgroundType: CustomBackgroundType = CustomBackgroundType.NONE,
     customBackgroundDim: Float = 0.35f,
     customKeyAlpha: Float = 0.48f,
@@ -97,7 +98,7 @@ fun StudioAppearanceCard(
 ) {
     val colorScheme = MaterialTheme.colorScheme
     // Miniature swatch cards run at 24fps so the live keyboard preview keeps smooth 60/90fps headroom
-    val sharedSwatchTime = rememberFrameClockSeconds(active = true, targetFps = 24)
+    val sharedSwatchTime = rememberFrameClockSeconds(active = !ultraLowLagMode, targetFps = 24)
     val hasCustomBg = customBackgroundType != CustomBackgroundType.NONE
 
     Card(
@@ -400,8 +401,40 @@ fun StudioAppearanceCard(
                         accentColor = Color(0xFF34D399),
                         selected = !hasCustomBg && selectedTheme == LunaThemeMode.EMERALD_MIST,
                         sharedTimeState = sharedSwatchTime,
+                        ultraLowLagMode = ultraLowLagMode,
                         onClick = { onThemeModeChange(LunaThemeMode.EMERALD_MIST) },
                         testTag = "theme_emerald_mist",
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    AnimatedThemeSwatchCard(
+                        label = "Obsidian Gold",
+                        themeMode = LunaThemeMode.OBSIDIAN_GOLD,
+                        targetFps = targetFps,
+                        keyColor = Color(0xCC16141B),
+                        accentColor = Color(0xFFFACC15),
+                        selected = !hasCustomBg && selectedTheme == LunaThemeMode.OBSIDIAN_GOLD,
+                        sharedTimeState = sharedSwatchTime,
+                        ultraLowLagMode = ultraLowLagMode,
+                        onClick = { onThemeModeChange(LunaThemeMode.OBSIDIAN_GOLD) },
+                        testTag = "theme_obsidian_gold",
+                        modifier = Modifier.weight(1f),
+                    )
+                    AnimatedThemeSwatchCard(
+                        label = "Quantum Prism",
+                        themeMode = LunaThemeMode.QUANTUM_PRISM,
+                        targetFps = targetFps,
+                        keyColor = Color(0xCC121428),
+                        accentColor = Color(0xFF22D3EE),
+                        selected = !hasCustomBg && selectedTheme == LunaThemeMode.QUANTUM_PRISM,
+                        sharedTimeState = sharedSwatchTime,
+                        ultraLowLagMode = ultraLowLagMode,
+                        onClick = { onThemeModeChange(LunaThemeMode.QUANTUM_PRISM) },
+                        testTag = "theme_quantum_prism",
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -969,6 +1002,7 @@ private fun AnimatedThemeSwatchCard(
     onClick: () -> Unit,
     testTag: String,
     modifier: Modifier = Modifier,
+    ultraLowLagMode: Boolean = false,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val cardScale by animateFloatAsState(
@@ -1007,6 +1041,7 @@ private fun AnimatedThemeSwatchCard(
             AnimatedThemeBackdrop(
                 themeMode = themeMode,
                 targetFps = targetFps,
+                ultraLowLagMode = ultraLowLagMode,
                 modifier = Modifier.matchParentSize(),
                 externalTimeState = sharedTimeState,
             )

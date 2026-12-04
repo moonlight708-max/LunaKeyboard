@@ -22,7 +22,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Palette
@@ -44,8 +46,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -81,6 +85,7 @@ fun SetupHomeTab(
     imeStatus: ImeActivationStatus,
     sandboxText: String,
     preferences: KeyboardPreferences = KeyboardPreferences(),
+    learnedWordsCount: Int = 0,
     onOpenImeSettings: () -> Unit,
     onShowImePicker: () -> Unit,
     onSandboxTextChange: (String) -> Unit,
@@ -90,6 +95,8 @@ fun SetupHomeTab(
     onToggleHaptic: (Boolean) -> Unit = {},
     onToggleKeySound: (Boolean) -> Unit = {},
     onToggleIncognito: () -> Unit = {},
+    onUltraLowLagModeChange: (Boolean) -> Unit = {},
+    onCleanTempCache: ((Long) -> Unit) -> Unit = { it(0L) },
     onReplayWelcome: () -> Unit = {},
 ) {
     Column(
@@ -110,6 +117,13 @@ fun SetupHomeTab(
             onToggleHaptic = onToggleHaptic,
             onToggleKeySound = onToggleKeySound,
             onToggleIncognito = onToggleIncognito,
+        )
+
+        UltraPerformanceDiagnosticCard(
+            preferences = preferences,
+            learnedWordsCount = learnedWordsCount,
+            onUltraLowLagModeChange = onUltraLowLagModeChange,
+            onCleanTempCache = onCleanTempCache,
         )
 
         ActivationStepperCard(
@@ -234,7 +248,7 @@ private fun LunaHeaderCard(
                                     .padding(horizontal = 8.dp, vertical = 2.dp),
                             ) {
                                 Text(
-                                    text = "v2.1",
+                                    text = "v2.2",
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = colorScheme.primary,
@@ -584,6 +598,157 @@ private fun QuickControlTile(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+    }
+}
+
+@Composable
+private fun UltraPerformanceDiagnosticCard(
+    preferences: KeyboardPreferences,
+    learnedWordsCount: Int,
+    onUltraLowLagModeChange: (Boolean) -> Unit,
+    onCleanTempCache: ((Long) -> Unit) -> Unit,
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    var cacheFeedback by remember { mutableStateOf<String?>(null) }
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("home_ultra_perf_card"),
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(1.dp, colorScheme.outline.copy(alpha = 0.45f), RoundedCornerShape(22.dp))
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Bolt,
+                        contentDescription = null,
+                        tint = colorScheme.primary,
+                    )
+                    Text(
+                        text = "Ultra Engine & Cache",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = colorScheme.onSurface,
+                    )
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(
+                                if (preferences.ultraLowLagMode) Color(0x2222C55E) else colorScheme.primaryContainer
+                            )
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                    ) {
+                        Text(
+                            text = if (preferences.ultraLowLagMode) "Zero-Lag" else "${preferences.animationTargetFps}fps",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = if (preferences.ultraLowLagMode) Color(0xFF22C55E) else colorScheme.onPrimaryContainer,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(colorScheme.surfaceVariant)
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                    ) {
+                        Text(
+                            text = "$learnedWordsCount learned",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(colorScheme.surfaceVariant.copy(alpha = 0.65f))
+                    .clickable { onUltraLowLagModeChange(!preferences.ultraLowLagMode) }
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                    Text(
+                        text = "Zero-Lag Turbo Mode",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colorScheme.onSurface,
+                    )
+                    Text(
+                        text = "Disables heavy shaders & crossfades for instant key response",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(
+                    checked = preferences.ultraLowLagMode,
+                    onCheckedChange = onUltraLowLagModeChange,
+                    modifier = Modifier.testTag("home_zero_lag_switch"),
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        onCleanTempCache { bytes ->
+                            val kb = (bytes / 1024L).coerceAtLeast(0L)
+                            cacheFeedback = if (kb >= 1024L) {
+                                "Cleaned ${kb / 1024L} MB temp & GIF cache"
+                            } else {
+                                "Cleaned $kb KB temp & GIF cache"
+                            }
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("home_clean_cache_button"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.CleaningServices,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = cacheFeedback ?: "Clean Temp & GIF Cache",
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
     }
 }
@@ -952,8 +1117,8 @@ private fun LiveSandboxCard(
             ) {
                 listOf(
                     "Try: helo wrld" to "helo wrld ",
-                    "Try: im happy" to "im happy ",
-                    "✨ Luna v2.1" to "Luna v2.1 is smooth! ✨ ",
+                    "Try: 25*4=" to "25*4=",
+                    "✨ Luna v2.2" to "Luna v2.2 Ultra is fast! ✨ ",
                 ).forEach { (chipLabel, sampleInsert) ->
                     Box(
                         modifier = Modifier
@@ -1013,4 +1178,6 @@ private fun formatThemeLabel(mode: LunaThemeMode): String = when (mode) {
     LunaThemeMode.GOLDEN_ECLIPSE -> "Golden Eclipse"
     LunaThemeMode.CRIMSON_VELVET -> "Crimson Velvet"
     LunaThemeMode.EMERALD_MIST -> "Emerald Mist"
+    LunaThemeMode.OBSIDIAN_GOLD -> "Obsidian Gold"
+    LunaThemeMode.QUANTUM_PRISM -> "Quantum Prism"
 }

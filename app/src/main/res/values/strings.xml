@@ -2,7 +2,7 @@
     <string name="app_name">Luna Keyboard</string>
     <string name="ime_name">Luna Keyboard</string>
     <string name="subtype_en_us">English (US)</string>
-    <string name="app_subtitle">English (US) • v2.1.0 Studio</string>
+    <string name="app_subtitle">English (US) • v2.2.0 Ultra</string>
     <string name="setup_card_title">Activation Checklist</string>
     <string name="setup_step_1_title">Enable Luna Keyboard</string>
     <string name="setup_step_1_desc">Turn on Luna Keyboard in System Language &amp; Input settings.</string>
@@ -36,4 +36,6 @@
     <string name="cd_video_sound">Toggle background video sound</string>
     <string name="cd_incognito">Toggle incognito private typing</string>
     <string name="cd_quick_emoji_toggle">Toggle quick emoji bar</string>
+    <string name="cd_undo">Undo last typing step</string>
+    <string name="cd_redo">Redo typing step</string>
 </resources>

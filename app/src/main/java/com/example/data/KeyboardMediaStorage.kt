@@ -97,6 +97,35 @@ object KeyboardMediaStorage {
         }
     }
 
+    suspend fun clearTempMediaCache(context: Context): Long = withContext(Dispatchers.IO) {
+        var freedBytes = 0L
+        runCatching {
+            val sharedGifsDir = File(context.cacheDir, "shared_gifs")
+            if (sharedGifsDir.exists()) {
+                sharedGifsDir.listFiles()?.forEach { file ->
+                    val len = file.length()
+                    if (file.delete()) freedBytes += len
+                }
+            }
+            val vaultDir = File(context.filesDir, "wallpaper_vault")
+            if (vaultDir.exists()) {
+                vaultDir.listFiles()?.forEach { file ->
+                    if (file.name.endsWith(".tmp")) {
+                        val len = file.length()
+                        if (file.delete()) freedBytes += len
+                    }
+                }
+            }
+            context.cacheDir.listFiles()?.forEach { file ->
+                if (file.isFile && (file.name.endsWith(".tmp") || file.name.endsWith(".gif"))) {
+                    val len = file.length()
+                    if (file.delete()) freedBytes += len
+                }
+            }
+        }
+        freedBytes
+    }
+
     private fun decodeScaledBitmap(context: Context, uri: Uri): Bitmap? {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             val source = ImageDecoder.createSource(context.contentResolver, uri)

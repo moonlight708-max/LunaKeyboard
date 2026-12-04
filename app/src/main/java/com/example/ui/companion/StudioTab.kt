@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Dialpad
 import androidx.compose.material.icons.filled.EmojiEmotions
@@ -32,9 +33,11 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.OpenWith
 import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material.icons.filled.SpaceBar
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.SwipeUp
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.TouchApp
+import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -61,7 +64,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.data.HapticProfile
 import com.example.data.KeyShapeStyle
 import com.example.data.KeySoundProfile
@@ -206,6 +211,11 @@ fun StudioTab(
     onHapticStrengthChange: (Int) -> Unit,
     onHapticProfileChange: (HapticProfile) -> Unit = {},
     onAutoFullscreenChange: (Boolean) -> Unit = {},
+    onUltraLowLagModeChange: (Boolean) -> Unit = {},
+    onToolbarQuickUndoChange: (Boolean) -> Unit = {},
+    onSpacebarShowWpmChange: (Boolean) -> Unit = {},
+    onToggleFavoriteEmoji: (String) -> Unit = {},
+    onToggleFavoriteGif: (String) -> Unit = {},
     onToggleIncognito: () -> Unit = {},
     onTestHaptic: () -> Unit,
 ) {
@@ -350,6 +360,14 @@ fun StudioTab(
                             onMoveCursor = previewController::onMoveCursor,
                             onTextEditAction = previewController::onTextEditAction,
                             onDeleteWord = previewController::onDeleteWord,
+                            onUndoPressed = previewController::onUndoPressed,
+                            onRedoPressed = previewController::onRedoPressed,
+                            onCommitCalculatedResult = previewController::onCommitCalculatedResult,
+                            onToggleFavoriteEmoji = onToggleFavoriteEmoji,
+                            onToggleFavoriteGif = { gif -> onToggleFavoriteGif(gif.url) },
+                            onToggleUltraLowLag = {
+                                onUltraLowLagModeChange(!preferences.ultraLowLagMode)
+                            },
                             onToggleVideoAudio = {
                                 onCustomVideoAudioEnabledChange(!preferences.customVideoAudioEnabled)
                             },
@@ -392,6 +410,7 @@ fun StudioTab(
             keyBorderGlowEnabled = preferences.keyBorderGlowEnabled,
             selectedTapEffect = preferences.keyTapEffect,
             targetFps = preferences.animationTargetFps,
+            ultraLowLagMode = preferences.ultraLowLagMode,
             customBackgroundType = preferences.customBackgroundType,
             customBackgroundDim = preferences.customBackgroundDim,
             customKeyAlpha = preferences.customKeyAlpha,
@@ -610,6 +629,126 @@ fun StudioTab(
                         }
                     }
                 }
+
+                HorizontalDivider(color = colorScheme.outline.copy(alpha = 0.25f))
+
+                // Performance Profile Presets + Ultra Zero-Lag Controls
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Bolt,
+                            contentDescription = null,
+                            tint = colorScheme.primary,
+                            modifier = Modifier.size(22.dp),
+                        )
+                        Column {
+                            Text(
+                                text = "Performance Profile Presets",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = colorScheme.onSurface,
+                            )
+                            Text(
+                                text = "Balance instant zero-latency input vs 120fps backdrop shaders",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 34.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        val isComp = preferences.ultraLowLagMode
+                        val isBal = !preferences.ultraLowLagMode && preferences.animationTargetFps < 120
+                        val isUltra = !preferences.ultraLowLagMode && preferences.animationTargetFps >= 120
+                        listOf(
+                            Triple("0-Lag Turbo", isComp, "perf_preset_turbo") to {
+                                onUltraLowLagModeChange(true)
+                                onAnimationTargetFpsChange(60)
+                            },
+                            Triple("Balanced 90", isBal, "perf_preset_balanced") to {
+                                onUltraLowLagModeChange(false)
+                                onAnimationTargetFpsChange(90)
+                            },
+                            Triple("Ultra 120fps", isUltra, "perf_preset_ultra") to {
+                                onUltraLowLagModeChange(false)
+                                onAnimationTargetFpsChange(120)
+                            },
+                        ).forEach { (meta, action) ->
+                            val (label, selected, tag) = meta
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 44.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(
+                                        if (selected) colorScheme.primaryContainer else colorScheme.surfaceVariant
+                                    )
+                                    .border(
+                                        width = if (selected) 1.5.dp else 1.dp,
+                                        color = if (selected) colorScheme.primary else colorScheme.outline.copy(alpha = 0.35f),
+                                        shape = RoundedCornerShape(12.dp),
+                                    )
+                                    .clickable(onClick = action)
+                                    .padding(horizontal = 6.dp, vertical = 8.dp)
+                                    .testTag(tag),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = label,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (selected) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                PreferenceToggleItem(
+                    icon = Icons.Filled.Bolt,
+                    title = "Zero-Lag Turbo Mode",
+                    subtitle = "Skip key press animations, backdrop motion & panel crossfades",
+                    checked = preferences.ultraLowLagMode,
+                    onCheckedChange = onUltraLowLagModeChange,
+                    testTag = "switch_ultra_low_lag",
+                )
+
+                HorizontalDivider(color = colorScheme.outline.copy(alpha = 0.25f))
+
+                PreferenceToggleItem(
+                    icon = Icons.AutoMirrored.Filled.Undo,
+                    title = "Toolbar Quick Undo Pill",
+                    subtitle = "Show 1-tap Undo directly in the suggestion toolbar strip",
+                    checked = preferences.toolbarQuickUndoEnabled,
+                    onCheckedChange = onToolbarQuickUndoChange,
+                    testTag = "switch_toolbar_undo",
+                )
+
+                HorizontalDivider(color = colorScheme.outline.copy(alpha = 0.25f))
+
+                PreferenceToggleItem(
+                    icon = Icons.Filled.Speed,
+                    title = "Live WPM on Spacebar",
+                    subtitle = "Display live words-per-minute speed badge on Spacebar",
+                    checked = preferences.spacebarShowWpm,
+                    onCheckedChange = onSpacebarShowWpmChange,
+                    testTag = "switch_spacebar_wpm",
+                )
 
                 HorizontalDivider(color = colorScheme.outline.copy(alpha = 0.25f))
 

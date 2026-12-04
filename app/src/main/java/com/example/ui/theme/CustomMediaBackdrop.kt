@@ -6,6 +6,7 @@ import android.graphics.SurfaceTexture
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.net.Uri
+import android.os.Build
 import android.util.LruCache
 import android.view.Surface
 import android.view.TextureView
@@ -136,6 +137,8 @@ fun CustomMediaBackdrop(
     mediaType: CustomBackgroundType,
     dimAlpha: Float,
     videoVolume: Float = 0f,
+    playbackSpeed: Float = 1.0f,
+    vignetteAlpha: Float = 0.22f,
     scale: Float = 1.0f,
     offsetX: Float = 0f,
     offsetY: Float = 0f,
@@ -145,9 +148,21 @@ fun CustomMediaBackdrop(
     modifier: Modifier = Modifier,
 ) {
     val safeDim = dimAlpha.coerceIn(0.0f, 0.85f)
+    val safeSpeed = playbackSpeed.coerceIn(0.5f, 1.5f)
+    val safeVignette = vignetteAlpha.coerceIn(0.0f, 0.75f)
     val safeScale = scale.coerceIn(1.0f, 2.2f)
     val safeOffsetX = offsetX.coerceIn(-1f, 1f)
     val safeOffsetY = offsetY.coerceIn(-1f, 1f)
+    val vignetteBrush = remember(safeVignette) {
+        Brush.verticalGradient(
+            colors = listOf(
+                Color(0xFF040711).copy(alpha = safeVignette * 0.85f),
+                Color.Transparent,
+                Color.Transparent,
+                Color(0xFF040711).copy(alpha = safeVignette),
+            )
+        )
+    }
 
     Box(modifier = modifier.clipToBounds()) {
         // Ambient frosted layer visible behind uncropped FIT_BLUR videos or while loading
@@ -218,6 +233,7 @@ fun CustomMediaBackdrop(
                 LoopingVideoBackdrop(
                     videoPath = mediaPath,
                     volume = videoVolume.coerceIn(0f, 1f),
+                    playbackSpeed = safeSpeed,
                     zoomScale = safeScale,
                     offsetX = safeOffsetX,
                     offsetY = safeOffsetY,
@@ -228,6 +244,14 @@ fun CustomMediaBackdrop(
                 )
             }
             CustomBackgroundType.NONE -> Unit
+        }
+
+        if (safeVignette > 0.01f) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(vignetteBrush),
+            )
         }
 
         // Protective translucent scrim so key labels stay crisp
@@ -270,6 +294,7 @@ private class VideoFramingController {
 private fun LoopingVideoBackdrop(
     videoPath: String,
     volume: Float,
+    playbackSpeed: Float = 1.0f,
     zoomScale: Float,
     offsetX: Float,
     offsetY: Float,
@@ -282,6 +307,7 @@ private fun LoopingVideoBackdrop(
     var isBuffering by remember(videoPath) { mutableStateOf(true) }
     val framingController = remember(videoPath) { VideoFramingController() }
     val latestVolume by rememberUpdatedState(volume.coerceIn(0f, 1f))
+    val latestPlaybackSpeed by rememberUpdatedState(playbackSpeed.coerceIn(0.5f, 1.5f))
     val latestOnPlaybackError by rememberUpdatedState(onPlaybackError)
     val lifecycleOwner = LocalLifecycleOwner.current
 
@@ -314,6 +340,17 @@ private fun LoopingVideoBackdrop(
     LaunchedEffect(activePlayer, latestVolume) {
         runCatching {
             activePlayer?.setVolume(latestVolume, latestVolume)
+        }
+    }
+
+    LaunchedEffect(activePlayer, latestPlaybackSpeed) {
+        val player = activePlayer ?: return@LaunchedEffect
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            runCatching {
+                if (player.isPlaying) {
+                    player.playbackParams = player.playbackParams.setSpeed(latestPlaybackSpeed)
+                }
+            }
         }
     }
 
@@ -366,6 +403,7 @@ private fun LoopingVideoBackdrop(
                         videoPath = videoPath,
                         framingController = framingController,
                         volumeProvider = { latestVolume },
+                        speedProvider = { latestPlaybackSpeed },
                         onPlayerCreated = { player ->
                             runCatching { activePlayer?.release() }
                             activePlayer = player
@@ -396,6 +434,7 @@ private fun LoopingVideoBackdrop(
                         videoPath = videoPath,
                         framingController = framingController,
                         volumeProvider = { latestVolume },
+                        speedProvider = { latestPlaybackSpeed },
                         onPlayerCreated = { player ->
                             runCatching { activePlayer?.release() }
                             activePlayer = player
@@ -449,6 +488,7 @@ private fun attachVideoListener(
     videoPath: String,
     framingController: VideoFramingController,
     volumeProvider: () -> Float,
+    speedProvider: () -> Float,
     onPlayerCreated: (MediaPlayer?) -> Unit,
     onReadyStateChanged: (Boolean) -> Unit,
     onPlaybackError: () -> Unit,
@@ -482,7 +522,7 @@ private fun attachVideoListener(
                     setDataSource(
                         textureView.context,
                         Uri.parse(videoPath),
-                        mapOf("User-Agent" to "LunaKeyboard/2.1 Android"),
+                        mapOf("User-Agent" to "LunaKeyboard/2.2 Android"),
                     )
                 } else {
                     setDataSource(videoPath)
@@ -517,6 +557,14 @@ private fun attachVideoListener(
                     )
                     val currentVol = volumeProvider().coerceIn(0f, 1f)
                     prepared.setVolume(currentVol, currentVol)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        val targetSpeed = speedProvider().coerceIn(0.5f, 1.5f)
+                        if (kotlin.math.abs(targetSpeed - 1.0f) > 0.02f) {
+                            runCatching {
+                                prepared.playbackParams = prepared.playbackParams.setSpeed(targetSpeed)
+                            }
+                        }
+                    }
                     prepared.start()
                     textureView.postDelayed({ onReadyStateChanged(true) }, 140L)
                 }

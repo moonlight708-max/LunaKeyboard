@@ -150,6 +150,26 @@ val GalaxySurface = Color(0xFF0D0B24)
 val GalaxySurfaceVariant = Color(0xFF17133B)
 val GalaxyOutline = Color(0xFF322A6B)
 
+// Obsidian Gold Theme Tokens (v2.2 Ultra)
+val ObsidianGoldPrimary = Color(0xFFF5C451)
+val ObsidianGoldOnPrimary = Color(0xFF261A00)
+val ObsidianGoldPrimaryContainer = Color(0xFF3E2D08)
+val ObsidianGoldOnPrimaryContainer = Color(0xFFFFF0C2)
+val ObsidianGoldBackground = Color(0xFF070709)
+val ObsidianGoldSurface = Color(0xFF101015)
+val ObsidianGoldSurfaceVariant = Color(0xFF191922)
+val ObsidianGoldOutline = Color(0xFF423822)
+
+// Quantum Prism Theme Tokens (v2.2 Ultra)
+val QuantumPrimary = Color(0xFF38F8D4)
+val QuantumOnPrimary = Color(0xFF022620)
+val QuantumPrimaryContainer = Color(0xFF113548)
+val QuantumOnPrimaryContainer = Color(0xFFD2FFF6)
+val QuantumBackground = Color(0xFF060814)
+val QuantumSurface = Color(0xFF0D1126)
+val QuantumSurfaceVariant = Color(0xFF161C3B)
+val QuantumOutline = Color(0xFF33427A)
+
 @Immutable
 data class LunaKeyboardColors(
     val deckBackground: Color,
@@ -540,4 +560,58 @@ val MidnightGalaxyLunaKeyboardColors = LunaKeyboardColors(
     glowAccent = Color(0xFFA78BFA),
     secondaryGlowAccent = Color(0xFF38BDF8),
     keyBorderAccent = Color(0x4DA78BFA),
+)
+
+val ObsidianGoldLunaKeyboardColors = LunaKeyboardColors(
+    deckBackground = Color.Transparent,
+    suggestionStripBackground = Color(0x660B0B10),
+    keyBackground = Color(0xBF14141C),
+    keyPressedBackground = Color(0xEB2D2516),
+    modifierKeyBackground = Color(0xBA0F0F16),
+    modifierKeyPressedBackground = Color(0xE0261F12),
+    accentKeyBackground = Color(0xFFF5C451),
+    accentKeyPressedBackground = Color(0xFFD99E26),
+    keyText = Color(0xFFFFFBF0),
+    modifierKeyText = Color(0xFFFCE2A6),
+    accentKeyText = Color(0xFF211600),
+    keyHintText = Color(0xFFD4AF37),
+    keyShadow = Color(0xAA040406),
+    popupBackground = Color(0xFF1E1B16),
+    popupBorder = Color(0xFFF5C451),
+    popupText = Color(0xFFFFFBF0),
+    suggestionPillBackground = Color(0xBF14141C),
+    suggestionAutoCorrectBackground = Color(0xD938290A),
+    suggestionText = Color(0xFFFFFBF0),
+    divider = Color(0x55F5C451),
+    spacebarLabel = Color(0xFFF3D58D),
+    glowAccent = Color(0xFFF5C451),
+    secondaryGlowAccent = Color(0xFFFDE68A),
+    keyBorderAccent = Color(0x55F5C451),
+)
+
+val QuantumPrismLunaKeyboardColors = LunaKeyboardColors(
+    deckBackground = Color.Transparent,
+    suggestionStripBackground = Color(0x66080B1C),
+    keyBackground = Color(0xBF121836),
+    keyPressedBackground = Color(0xEB222E63),
+    modifierKeyBackground = Color(0xBA0D1229),
+    modifierKeyPressedBackground = Color(0xE01B244F),
+    accentKeyBackground = Color(0xFF14F1C7),
+    accentKeyPressedBackground = Color(0xFF06C4A1),
+    keyText = Color(0xFFF0FDFF),
+    modifierKeyText = Color(0xFFB5F8FF),
+    accentKeyText = Color(0xFF022620),
+    keyHintText = Color(0xFFE879F9),
+    keyShadow = Color(0xAA03040D),
+    popupBackground = Color(0xFF182047),
+    popupBorder = Color(0xFF38F8D4),
+    popupText = Color(0xFFF0FDFF),
+    suggestionPillBackground = Color(0xBF121836),
+    suggestionAutoCorrectBackground = Color(0xD9271C54),
+    suggestionText = Color(0xFFF0FDFF),
+    divider = Color(0x5538F8D4),
+    spacebarLabel = Color(0xFF99F6E4),
+    glowAccent = Color(0xFF38F8D4),
+    secondaryGlowAccent = Color(0xFFE879F9),
+    keyBorderAccent = Color(0x55E879F9),
 )

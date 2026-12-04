@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.update
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.roundToInt
 
 interface ImeConnection {
     fun commitText(text: CharSequence, newCursorPosition: Int): Boolean
@@ -99,11 +100,15 @@ class AndroidImeConnection(
             TextEditAction.CASE_UPPER,
             TextEditAction.CASE_LOWER,
             TextEditAction.CASE_TITLE,
+            TextEditAction.CASE_CYCLE,
             TextEditAction.INSERT_DATE,
             TextEditAction.INSERT_TIME,
+            TextEditAction.INSERT_SIGNATURE,
             TextEditAction.WRAP_QUOTES,
             TextEditAction.WRAP_PARENS,
-            TextEditAction.DUPLICATE_LINE -> false
+            TextEditAction.DUPLICATE_LINE,
+            TextEditAction.UNDO,
+            TextEditAction.REDO -> false
         }
     }
 }
@@ -112,6 +117,11 @@ private data class AutoCorrectionRecord(
     val original: String,
     val corrected: String,
     val trailing: String,
+)
+
+private data class TypingUndoEntry(
+    val removedFromBefore: String,
+    val addedToBefore: String,
 )
 
 @Immutable
@@ -129,6 +139,9 @@ data class KeyboardUiState(
     val isPasswordField: Boolean = false,
     val showGlobeKey: Boolean = false,
     val composingWord: String = "",
+    val canUndo: Boolean = false,
+    val canRedo: Boolean = false,
+    val sessionWpm: Int = 0,
 )
 
 class KeyboardController(
@@ -149,6 +162,11 @@ class KeyboardController(
     private var lastAutoCorrection: AutoCorrectionRecord? = null
     private var lastShiftTapTimeMs: Long = 0L
     private var lastSpaceTapTimeMs: Long = 0L
+    private val undoStack = ArrayDeque<TypingUndoEntry>()
+    private val redoStack = ArrayDeque<TypingUndoEntry>()
+    private var sessionStartMs: Long = 0L
+    private var sessionWordCount: Int = 0
+    private var pendingMathMatch: Pair<String, String>? = null
 
     fun updatePreferences(newPreferences: KeyboardPreferences) {
         preferences = newPreferences
@@ -162,6 +180,11 @@ class KeyboardController(
         composingWord.clear()
         currentAutoCorrectWord = null
         lastAutoCorrection = null
+        undoStack.clear()
+        redoStack.clear()
+        sessionStartMs = 0L
+        sessionWordCount = 0
+        pendingMathMatch = null
 
         val inputType = editorInfo?.inputType ?: InputType.TYPE_CLASS_TEXT
         val inputClass = inputType and InputType.TYPE_MASK_CLASS
@@ -190,6 +213,9 @@ class KeyboardController(
                 imeAction = imeAction,
                 showGlobeKey = showGlobeKey,
                 composingWord = "",
+                canUndo = false,
+                canRedo = false,
+                sessionWpm = 0,
             )
         }
 
@@ -201,6 +227,7 @@ class KeyboardController(
         composingWord.clear()
         currentAutoCorrectWord = null
         lastAutoCorrection = null
+        pendingMathMatch = null
         _uiState.update { it.copy(composingWord = "", suggestions = emptyList()) }
     }
 
@@ -258,20 +285,22 @@ class KeyboardController(
                     null
                 }
 
-                if (correction != null && correction != original) {
-                    imeConnection.commitText(correction + suffix, 1)
+                val finalCommit = if (correction != null && correction != original) {
                     lastAutoCorrection = AutoCorrectionRecord(original, correction, suffix)
+                    correction + suffix
                 } else {
-                    imeConnection.commitText(original + suffix, 1)
+                    original + suffix
                 }
-                if (!preferences.incognitoMode && !state.isPasswordField) {
-                    onWordCommitted(1)
-                }
+                imeConnection.commitText(finalCommit, 1)
+                pushUndoEntry(removedFromBefore = "", addedToBefore = finalCommit)
+                recordWordCommitted()
                 composingWord.clear()
                 currentAutoCorrectWord = null
                 refreshSuggestions()
             } else {
                 imeConnection.commitText(suffix, 1)
+                pushUndoEntry(removedFromBefore = "", addedToBefore = suffix)
+                refreshSuggestions()
             }
         }
 
@@ -299,16 +328,16 @@ class KeyboardController(
                 null
             }
 
-            if (correction != null && correction != original) {
-                imeConnection.commitText("$correction ", 1)
+            val committed = if (correction != null && correction != original) {
                 lastAutoCorrection = AutoCorrectionRecord(original, correction, " ")
+                "$correction "
             } else {
-                imeConnection.commitText("$original ", 1)
                 lastAutoCorrection = null
+                "$original "
             }
-            if (!preferences.incognitoMode && !state.isPasswordField) {
-                onWordCommitted(1)
-            }
+            imeConnection.commitText(committed, 1)
+            pushUndoEntry(removedFromBefore = "", addedToBefore = committed)
+            recordWordCommitted()
             composingWord.clear()
             currentAutoCorrectWord = null
             refreshSuggestions()
@@ -329,6 +358,7 @@ class KeyboardController(
             if (before.length >= 2 && before.endsWith(" ") && before[before.length - 2].isLetterOrDigit()) {
                 imeConnection.deleteSurroundingTextInCodePoints(1, 0)
                 imeConnection.commitText(". ", 1)
+                pushUndoEntry(removedFromBefore = " ", addedToBefore = ". ")
                 lastSpaceTapTimeMs = 0L
                 evaluateAutoCap()
                 return
@@ -336,6 +366,7 @@ class KeyboardController(
         }
 
         imeConnection.commitText(" ", 1)
+        pushUndoEntry(removedFromBefore = "", addedToBefore = " ")
         lastSpaceTapTimeMs = now
         evaluateAutoCap()
     }
@@ -378,13 +409,20 @@ class KeyboardController(
 
         val selected = imeConnection.getSelectedText(0)
         if (!selected.isNullOrEmpty()) {
+            val selStr = selected.toString()
             imeConnection.commitText("", 1)
+            pushUndoEntry(removedFromBefore = selStr, addedToBefore = "")
         } else {
+            val charBefore = imeConnection.getTextBeforeCursor(1, 0)?.toString().orEmpty()
             imeConnection.deleteSurroundingTextInCodePoints(1, 0)
+            if (charBefore.isNotEmpty() && !isRepeat) {
+                pushUndoEntry(removedFromBefore = charBefore, addedToBefore = "")
+            }
         }
 
         if (state.currentPage == KeyboardPage.QWERTY) {
             evaluateAutoCap()
+            refreshSuggestions()
         }
     }
 
@@ -402,7 +440,9 @@ class KeyboardController(
 
         val selected = imeConnection.getSelectedText(0)
         if (!selected.isNullOrEmpty()) {
+            val selStr = selected.toString()
             imeConnection.commitText("", 1)
+            pushUndoEntry(removedFromBefore = selStr, addedToBefore = "")
             evaluateAutoCap()
             return
         }
@@ -429,8 +469,11 @@ class KeyboardController(
             }
         }
         val deleteCount = (before.length - idx).coerceAtLeast(1)
+        val deletedSlice = before.takeLast(deleteCount)
         imeConnection.deleteSurroundingTextInCodePoints(deleteCount, 0)
+        pushUndoEntry(removedFromBefore = deletedSlice, addedToBefore = "")
         evaluateAutoCap()
+        refreshSuggestions()
     }
 
     fun onShiftPressed() {
@@ -449,10 +492,10 @@ class KeyboardController(
     fun onEnterPressed() {
         lastAutoCorrection = null
         if (composingWord.isNotEmpty()) {
-            imeConnection.commitText(composingWord.toString(), 1)
-            if (!preferences.incognitoMode && !_uiState.value.isPasswordField) {
-                onWordCommitted(1)
-            }
+            val text = composingWord.toString()
+            imeConnection.commitText(text, 1)
+            pushUndoEntry(removedFromBefore = "", addedToBefore = text)
+            recordWordCommitted()
             composingWord.clear()
             currentAutoCorrectWord = null
             refreshSuggestions()
@@ -469,26 +512,55 @@ class KeyboardController(
             }
         } else {
             imeConnection.commitText("\n", 1)
+            pushUndoEntry(removedFromBefore = "", addedToBefore = "\n")
             evaluateAutoCap()
         }
     }
 
     fun onSuggestionSelected(item: SuggestionItem) {
         lastAutoCorrection = null
+        if (item.isMathResult) {
+            val match = pendingMathMatch
+            val rawResult = item.text.removePrefix("=").trim()
+            if (match != null) {
+                val (expr, _) = match
+                if (expr.endsWith("=")) {
+                    imeConnection.commitText(rawResult, 1)
+                    pushUndoEntry(removedFromBefore = "", addedToBefore = rawResult)
+                } else {
+                    val before = imeConnection.getTextBeforeCursor(expr.length, 0)?.toString().orEmpty()
+                    if (before == expr) {
+                        imeConnection.deleteSurroundingTextInCodePoints(expr.length, 0)
+                        imeConnection.commitText(rawResult, 1)
+                        pushUndoEntry(removedFromBefore = expr, addedToBefore = rawResult)
+                    } else {
+                        imeConnection.commitText(rawResult, 1)
+                        pushUndoEntry(removedFromBefore = "", addedToBefore = rawResult)
+                    }
+                }
+            } else {
+                imeConnection.commitText(rawResult, 1)
+                pushUndoEntry(removedFromBefore = "", addedToBefore = rawResult)
+            }
+            pendingMathMatch = null
+            refreshSuggestions()
+            return
+        }
+
         if (item.isRawKeep && !preferences.incognitoMode) {
             dictionary.learnWord(item.text)
         }
 
+        val committed = "${item.text} "
         if (composingWord.isNotEmpty()) {
-            imeConnection.commitText("${item.text} ", 1)
+            imeConnection.commitText(committed, 1)
             composingWord.clear()
             currentAutoCorrectWord = null
         } else {
-            imeConnection.commitText("${item.text} ", 1)
+            imeConnection.commitText(committed, 1)
         }
-        if (!preferences.incognitoMode && !_uiState.value.isPasswordField) {
-            onWordCommitted(1)
-        }
+        pushUndoEntry(removedFromBefore = "", addedToBefore = committed)
+        recordWordCommitted()
 
         refreshSuggestions()
         evaluateAutoCap()
@@ -633,12 +705,15 @@ class KeyboardController(
     private fun pasteText(text: String) {
         lastAutoCorrection = null
         if (composingWord.isNotEmpty()) {
-            imeConnection.commitText(composingWord.toString(), 1)
+            val comp = composingWord.toString()
+            imeConnection.commitText(comp, 1)
+            pushUndoEntry(removedFromBefore = "", addedToBefore = comp)
             composingWord.clear()
             currentAutoCorrectWord = null
             refreshSuggestions()
         }
         imeConnection.commitText(text, 1)
+        pushUndoEntry(removedFromBefore = "", addedToBefore = text)
         evaluateAutoCap()
     }
 
@@ -654,25 +729,96 @@ class KeyboardController(
         imeConnection.sendCursorMove(steps)
     }
 
+    fun onUndoPressed() {
+        lastAutoCorrection = null
+        if (composingWord.isNotEmpty()) {
+            composingWord.clear()
+            currentAutoCorrectWord = null
+            imeConnection.setComposingText("", 1)
+            imeConnection.finishComposingText()
+            refreshSuggestions()
+            return
+        }
+        val entry = undoStack.removeLastOrNull() ?: return
+        if (entry.addedToBefore.isNotEmpty()) {
+            val currentBefore = imeConnection.getTextBeforeCursor(entry.addedToBefore.length, 0)?.toString().orEmpty()
+            if (currentBefore == entry.addedToBefore) {
+                imeConnection.deleteSurroundingTextInCodePoints(entry.addedToBefore.length, 0)
+            } else {
+                syncUndoRedoFlags()
+                return
+            }
+        }
+        if (entry.removedFromBefore.isNotEmpty()) {
+            imeConnection.commitText(entry.removedFromBefore, 1)
+        }
+        redoStack.addLast(entry)
+        if (redoStack.size > MAX_UNDO_STEPS) redoStack.removeFirst()
+        syncUndoRedoFlags()
+        evaluateAutoCap()
+        refreshSuggestions()
+    }
+
+    fun onRedoPressed() {
+        lastAutoCorrection = null
+        val entry = redoStack.removeLastOrNull() ?: return
+        if (entry.removedFromBefore.isNotEmpty()) {
+            val currentBefore = imeConnection.getTextBeforeCursor(entry.removedFromBefore.length, 0)?.toString().orEmpty()
+            if (currentBefore == entry.removedFromBefore) {
+                imeConnection.deleteSurroundingTextInCodePoints(entry.removedFromBefore.length, 0)
+            } else {
+                syncUndoRedoFlags()
+                return
+            }
+        }
+        if (entry.addedToBefore.isNotEmpty()) {
+            imeConnection.commitText(entry.addedToBefore, 1)
+        }
+        undoStack.addLast(entry)
+        if (undoStack.size > MAX_UNDO_STEPS) undoStack.removeFirst()
+        syncUndoRedoFlags()
+        evaluateAutoCap()
+        refreshSuggestions()
+    }
+
+    fun onCommitCalculatedResult(text: String) {
+        if (text.isBlank()) return
+        pasteText(text)
+    }
+
     fun onTextEditAction(action: TextEditAction) {
         lastAutoCorrection = null
         if (composingWord.isNotEmpty()) {
-            imeConnection.commitText(composingWord.toString(), 1)
+            val comp = composingWord.toString()
+            imeConnection.commitText(comp, 1)
+            pushUndoEntry(removedFromBefore = "", addedToBefore = comp)
             composingWord.clear()
             currentAutoCorrectWord = null
             refreshSuggestions()
         }
         when (action) {
+            TextEditAction.UNDO -> onUndoPressed()
+            TextEditAction.REDO -> onRedoPressed()
             TextEditAction.CASE_UPPER,
             TextEditAction.CASE_LOWER,
-            TextEditAction.CASE_TITLE -> applyCaseTransform(action)
+            TextEditAction.CASE_TITLE,
+            TextEditAction.CASE_CYCLE -> applyCaseTransform(action)
             TextEditAction.INSERT_DATE -> {
                 val formatted = SimpleDateFormat("MMM d, yyyy", Locale.US).format(Date(timeProvider()))
                 imeConnection.commitText(formatted, 1)
+                pushUndoEntry(removedFromBefore = "", addedToBefore = formatted)
             }
             TextEditAction.INSERT_TIME -> {
                 val formatted = SimpleDateFormat("HH:mm", Locale.US).format(Date(timeProvider()))
                 imeConnection.commitText(formatted, 1)
+                pushUndoEntry(removedFromBefore = "", addedToBefore = formatted)
+            }
+            TextEditAction.INSERT_SIGNATURE -> {
+                val sig = preferences.customSignature.trim()
+                if (sig.isNotEmpty()) {
+                    imeConnection.commitText(sig, 1)
+                    pushUndoEntry(removedFromBefore = "", addedToBefore = sig)
+                }
             }
             TextEditAction.WRAP_QUOTES -> applyPairWrap("\"", "\"")
             TextEditAction.WRAP_PARENS -> applyPairWrap("(", ")")
@@ -750,18 +896,26 @@ class KeyboardController(
         return when (action) {
             TextEditAction.CASE_UPPER -> text.uppercase(Locale.US)
             TextEditAction.CASE_LOWER -> text.lowercase(Locale.US)
-            TextEditAction.CASE_TITLE -> text.split(Regex("(\\s+)")).joinToString("") { part ->
-                if (part.isBlank()) {
-                    part
-                } else {
-                    part.lowercase(Locale.US).replaceFirstChar { ch ->
-                        if (ch.isLowerCase()) ch.titlecase(Locale.US) else ch.toString()
-                    }
-                }
+            TextEditAction.CASE_TITLE -> toTitleCase(text)
+            TextEditAction.CASE_CYCLE -> when {
+                text == text.lowercase(Locale.US) -> toTitleCase(text)
+                text == text.uppercase(Locale.US) -> text.lowercase(Locale.US)
+                else -> text.uppercase(Locale.US)
             }
             else -> text
         }
     }
+
+    private fun toTitleCase(text: String): String =
+        text.split(Regex("(\\s+)")).joinToString("") { part ->
+            if (part.isBlank()) {
+                part
+            } else {
+                part.lowercase(Locale.US).replaceFirstChar { ch ->
+                    if (ch.isLowerCase()) ch.titlecase(Locale.US) else ch.toString()
+                }
+            }
+        }
 
     fun onGlobePressed() {
         onSwitchIme()
@@ -771,16 +925,77 @@ class KeyboardController(
         onOpenSettings()
     }
 
+    private fun recordWordCommitted() {
+        val now = timeProvider()
+        if (sessionStartMs == 0L) {
+            sessionStartMs = now
+        }
+        sessionWordCount++
+        val elapsedMs = (now - sessionStartMs).coerceAtLeast(1500L)
+        val computedWpm = ((sessionWordCount * 60_000f) / elapsedMs).roundToInt().coerceIn(1, 240)
+        _uiState.update { it.copy(sessionWpm = computedWpm) }
+        if (!preferences.incognitoMode && !_uiState.value.isPasswordField) {
+            onWordCommitted(1)
+        }
+    }
+
+    private fun pushUndoEntry(removedFromBefore: String, addedToBefore: String) {
+        if (removedFromBefore.isEmpty() && addedToBefore.isEmpty()) return
+        undoStack.addLast(TypingUndoEntry(removedFromBefore, addedToBefore))
+        while (undoStack.size > MAX_UNDO_STEPS) {
+            undoStack.removeFirst()
+        }
+        redoStack.clear()
+        syncUndoRedoFlags()
+    }
+
+    private fun syncUndoRedoFlags() {
+        _uiState.update {
+            it.copy(
+                canUndo = undoStack.isNotEmpty(),
+                canRedo = redoStack.isNotEmpty(),
+            )
+        }
+    }
+
     private fun refreshSuggestions() {
         val word = composingWord.toString()
         val isPassword = _uiState.value.isPasswordField
         if (isPassword) {
             currentAutoCorrectWord = null
+            pendingMathMatch = null
             _uiState.update { it.copy(composingWord = word, suggestions = emptyList()) }
             return
         }
 
-        val result = dictionary.suggest(word, maxResults = 3)
+        if (word.isEmpty()) {
+            val tail = imeConnection.getTextBeforeCursor(32, 0)?.toString().orEmpty()
+            val mathExpr = tail.takeLastWhile { !it.isWhitespace() }
+            val evaluated = if (mathExpr.isNotEmpty()) EnglishDictionary.evaluateMathExpression(mathExpr) else null
+            if (evaluated != null) {
+                pendingMathMatch = mathExpr to evaluated
+                currentAutoCorrectWord = null
+                _uiState.update {
+                    it.copy(
+                        composingWord = "",
+                        suggestions = listOf(
+                            SuggestionItem(
+                                text = "= $evaluated",
+                                isMathResult = true,
+                            )
+                        ),
+                    )
+                }
+                return
+            }
+        }
+        pendingMathMatch = null
+
+        val result = dictionary.suggest(
+            rawInput = word,
+            maxResults = 3,
+            sensitivity = preferences.autoCorrectSensitivity,
+        )
         val shortcutExpansion = if (word.isNotEmpty()) {
             preferences.textShortcuts[word.lowercase(Locale.US)]
         } else {
@@ -810,6 +1025,10 @@ class KeyboardController(
                 suggestions = adjustedSuggestions,
             )
         }
+    }
+
+    companion object {
+        private const val MAX_UNDO_STEPS = 25
     }
 
     private fun evaluateAutoCap() {

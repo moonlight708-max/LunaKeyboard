@@ -65,4 +65,22 @@ class EnglishDictionaryTest {
         assertNotNull(result.autoCorrectWord)
         assertEquals("I", result.autoCorrectWord)
     }
+
+    @Test
+    fun `evaluates inline math expressions cleanly`() {
+        assertEquals("20", EnglishDictionary.evaluateMathExpression("12+8="))
+        assertEquals("100", EnglishDictionary.evaluateMathExpression("25*4"))
+        assertEquals("30", EnglishDictionary.evaluateMathExpression("(10+5)*2"))
+        assertEquals("2.5", EnglishDictionary.evaluateMathExpression("5/2"))
+        assertNull(EnglishDictionary.evaluateMathExpression("10/0"))
+        assertNull(EnglishDictionary.evaluateMathExpression("hello"))
+    }
+
+    @Test
+    fun `learns and clears custom runtime words`() {
+        dictionary.learnWord("Lunaverse")
+        assertTrue(dictionary.getLearnedWords().contains("Lunaverse"))
+        dictionary.clearLearnedWords()
+        assertTrue(dictionary.getLearnedWords().isEmpty())
+    }
 }
