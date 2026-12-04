@@ -80,6 +80,7 @@ fun TypingTab(
     onRemoveTextShortcut: (String) -> Unit = {},
     onImportBackupJson: (String, (Boolean) -> Unit) -> Unit = { _, _ -> },
     onResetVisualDefaults: () -> Unit = {},
+    onResetWordsTyped: () -> Unit = {},
 ) {
     val colorScheme = MaterialTheme.colorScheme
     var inspectorQuery by remember { mutableStateOf("helo") }
@@ -584,6 +585,7 @@ fun TypingTab(
             preferences = preferences,
             onImportBackupJson = onImportBackupJson,
             onResetVisualDefaults = onResetVisualDefaults,
+            onResetWordsTyped = onResetWordsTyped,
         )
     }
 }
@@ -593,6 +595,7 @@ private fun TypingInsightsAndBackupCard(
     preferences: KeyboardPreferences,
     onImportBackupJson: (String, (Boolean) -> Unit) -> Unit,
     onResetVisualDefaults: () -> Unit,
+    onResetWordsTyped: () -> Unit,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     @Suppress("DEPRECATION")
@@ -696,7 +699,7 @@ private fun TypingInsightsAndBackupCard(
                         color = colorScheme.onSurface,
                     )
                     Text(
-                        text = "Track your words and back up shortcuts, dictionary & themes",
+                        text = "Backup v3 includes themes, framing, haptics, shortcuts & custom words",
                         style = MaterialTheme.typography.bodySmall,
                         color = colorScheme.onSurfaceVariant,
                     )
@@ -754,13 +757,27 @@ private fun TypingInsightsAndBackupCard(
                 }
             }
 
-            TextButton(
-                onClick = { showResetConfirm = true },
-                modifier = Modifier
-                    .align(Alignment.End)
-                    .testTag("reset_defaults_button"),
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Reset Studio Visual Defaults", color = colorScheme.onSurfaceVariant)
+                TextButton(
+                    onClick = {
+                        onResetWordsTyped()
+                        statusMessage = "Word counter reset to 0."
+                    },
+                    modifier = Modifier.testTag("reset_word_count_button"),
+                ) {
+                    Text("Reset Word Count", color = colorScheme.onSurfaceVariant)
+                }
+
+                TextButton(
+                    onClick = { showResetConfirm = true },
+                    modifier = Modifier.testTag("reset_defaults_button"),
+                ) {
+                    Text("Reset Studio Visuals", color = colorScheme.onSurfaceVariant)
+                }
             }
 
             if (statusMessage != null) {

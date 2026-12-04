@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Backspace
@@ -58,8 +60,10 @@ import kotlinx.coroutines.launch
 @Composable
 fun TextToolsPanel(
     heightScale: Float = 1.0f,
+    textShortcuts: Map<String, String> = emptyMap(),
     onMoveCursor: (Int) -> Unit,
     onTextEditAction: (TextEditAction) -> Unit,
+    onInsertSnippet: (String) -> Unit = {},
     onDeleteWord: () -> Unit,
     onBackspace: (Boolean) -> Unit,
     onReturnToAbc: () -> Unit,
@@ -127,21 +131,25 @@ fun TextToolsPanel(
             )
         }
 
-        // Case Transform & Quick Date/Time Stamps
+        // Case Transform, Wrapping, Duplicate & Quick Date/Time Stamps
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             listOf(
                 Triple("UPPER", TextEditAction.CASE_UPPER, "tool_case_upper"),
                 Triple("lower", TextEditAction.CASE_LOWER, "tool_case_lower"),
                 Triple("Title", TextEditAction.CASE_TITLE, "tool_case_title"),
+                Triple("\"Wrap\"", TextEditAction.WRAP_QUOTES, "tool_wrap_quotes"),
+                Triple("(Wrap)", TextEditAction.WRAP_PARENS, "tool_wrap_parens"),
+                Triple("Dup Line", TextEditAction.DUPLICATE_LINE, "tool_duplicate_line"),
                 Triple("Date", TextEditAction.INSERT_DATE, "tool_insert_date"),
                 Triple("Time", TextEditAction.INSERT_TIME, "tool_insert_time"),
             ).forEach { (label, action, tag) ->
                 Box(
                     modifier = Modifier
-                        .weight(1f)
                         .height(34.dp)
                         .clip(RoundedCornerShape(50))
                         .background(colors.modifierKeyBackground)
@@ -150,6 +158,7 @@ fun TextToolsPanel(
                             onTapFeedback()
                             onTextEditAction(action)
                         }
+                        .padding(horizontal = 12.dp)
                         .testTag(tag),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -159,6 +168,66 @@ fun TextToolsPanel(
                         fontFamily = hintFont,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 11.5.sp,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+
+        // 1-Tap Quick Symbols & Personal Shortcuts Strip
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .testTag("tool_quick_snippets_row"),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            textShortcuts.entries.sortedBy { it.key }.forEach { (trigger, phrase) ->
+                Box(
+                    modifier = Modifier
+                        .height(30.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(colors.accentKeyBackground.copy(alpha = 0.22f))
+                        .border(0.75.dp, colors.accentKeyBackground.copy(alpha = 0.55f), RoundedCornerShape(50))
+                        .clickable {
+                            onTapFeedback()
+                            onInsertSnippet("$phrase ")
+                        }
+                        .padding(horizontal = 10.dp)
+                        .testTag("tool_shortcut_$trigger"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "⚡ $trigger",
+                        color = colors.keyText,
+                        fontFamily = hintFont,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                    )
+                }
+            }
+            listOf("✨", "→", "★", "✓", "•", "—", "(✿◠‿◠)", "♡").forEachIndexed { idx, snippet ->
+                Box(
+                    modifier = Modifier
+                        .height(30.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(colors.suggestionPillBackground)
+                        .border(0.75.dp, rimBorder, RoundedCornerShape(50))
+                        .clickable {
+                            onTapFeedback()
+                            onInsertSnippet(snippet)
+                        }
+                        .padding(horizontal = 10.dp)
+                        .testTag("tool_symbol_snippet_$idx"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = snippet,
+                        color = colors.keyText,
+                        fontFamily = hintFont,
+                        fontSize = 12.sp,
                         maxLines = 1,
                     )
                 }

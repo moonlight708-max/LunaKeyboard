@@ -29,7 +29,10 @@ import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Height
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.OpenWith
 import androidx.compose.material.icons.filled.Smartphone
+import androidx.compose.material.icons.filled.SpaceBar
+import androidx.compose.material.icons.filled.SwipeUp
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Vibration
@@ -59,6 +62,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.data.HapticProfile
 import com.example.data.KeyShapeStyle
 import com.example.data.KeySoundProfile
 import com.example.data.KeyTapEffect
@@ -175,6 +179,7 @@ fun StudioTab(
     onThemeModeChange: (LunaThemeMode) -> Unit,
     onFontStyleChange: (LunaFontStyle) -> Unit = {},
     onKeyShapeStyleChange: (KeyShapeStyle) -> Unit = {},
+    onKeyBorderGlowChange: (Boolean) -> Unit = {},
     onKeyTapEffectChange: (KeyTapEffect) -> Unit = {},
     onAnimationTargetFpsChange: (Int) -> Unit = {},
     onPickCustomBackgroundUri: (Uri) -> Unit = {},
@@ -188,14 +193,18 @@ fun StudioTab(
     onKeySoundVolumeChange: (Float) -> Unit = {},
     onKeySoundProfileChange: (KeySoundProfile) -> Unit = {},
     onKeyboardHeightScaleChange: (Float) -> Unit = {},
+    onKeyboardBottomPaddingChange: (Int) -> Unit = {},
     onOneHandedModeChange: (OneHandedMode) -> Unit = {},
     onShowNumberRowChange: (Boolean) -> Unit,
     onShowKeyHintsChange: (Boolean) -> Unit = {},
+    onSwipeUpForHintChange: (Boolean) -> Unit = {},
     onQuickEmojiBarChange: (Boolean) -> Unit = {},
     onLongPressDelayChange: (Int) -> Unit = {},
+    onSpacebarCursorSensitivityChange: (Float) -> Unit = {},
     onKeyPopupChange: (Boolean) -> Unit,
     onHapticEnabledChange: (Boolean) -> Unit,
     onHapticStrengthChange: (Int) -> Unit,
+    onHapticProfileChange: (HapticProfile) -> Unit = {},
     onAutoFullscreenChange: (Boolean) -> Unit = {},
     onToggleIncognito: () -> Unit = {},
     onTestHaptic: () -> Unit,
@@ -375,11 +384,12 @@ fun StudioTab(
             }
         }
 
-        // Visual Theme Swatches, 90fps Control, Key Shapes, Tap FX & Custom Photo/Video Background
+        // Visual Theme Swatches, 120fps Control, Key Shapes, Tap FX & Custom Photo/Video Background
         StudioAppearanceCard(
             selectedTheme = preferences.themeMode,
             selectedFontStyle = preferences.fontStyle,
             selectedKeyShape = preferences.keyShapeStyle,
+            keyBorderGlowEnabled = preferences.keyBorderGlowEnabled,
             selectedTapEffect = preferences.keyTapEffect,
             targetFps = preferences.animationTargetFps,
             customBackgroundType = preferences.customBackgroundType,
@@ -394,6 +404,7 @@ fun StudioTab(
             },
             onFontStyleChange = onFontStyleChange,
             onKeyShapeStyleChange = onKeyShapeStyleChange,
+            onKeyBorderGlowChange = onKeyBorderGlowChange,
             onKeyTapEffectChange = onKeyTapEffectChange,
             onTargetFpsChange = onAnimationTargetFpsChange,
             onPickCustomBackground = {
@@ -479,6 +490,52 @@ fun StudioTab(
                             .fillMaxWidth()
                             .padding(start = 34.dp)
                             .testTag("slider_keyboard_height"),
+                    )
+                }
+
+                HorizontalDivider(color = colorScheme.outline.copy(alpha = 0.25f))
+
+                // Bottom Gesture Lift (0 - 36 dp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.OpenWith,
+                            contentDescription = null,
+                            tint = colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(22.dp),
+                        )
+                        Column {
+                            Text(
+                                text = "Bottom Gesture Lift",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = colorScheme.onSurface,
+                            )
+                            Text(
+                                text = "Raise keys by ${preferences.keyboardBottomPaddingDp} dp above the gesture bar",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    Slider(
+                        value = preferences.keyboardBottomPaddingDp.toFloat(),
+                        onValueChange = { raw ->
+                            val snapped = ((raw / 2f).roundToInt() * 2).coerceIn(0, 36)
+                            onKeyboardBottomPaddingChange(snapped)
+                        },
+                        valueRange = 0f..36f,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 34.dp)
+                            .testTag("slider_bottom_padding"),
                     )
                 }
 
@@ -590,6 +647,17 @@ fun StudioTab(
                 HorizontalDivider(color = colorScheme.outline.copy(alpha = 0.25f))
 
                 PreferenceToggleItem(
+                    icon = Icons.Filled.SwipeUp,
+                    title = "Swipe Up for Symbol Hints",
+                    subtitle = "Flick a letter upward to enter its top symbol or digit fast",
+                    checked = preferences.swipeUpForHintEnabled,
+                    onCheckedChange = onSwipeUpForHintChange,
+                    testTag = "switch_swipe_up_hints",
+                )
+
+                HorizontalDivider(color = colorScheme.outline.copy(alpha = 0.25f))
+
+                PreferenceToggleItem(
                     icon = Icons.Filled.EmojiEmotions,
                     title = "Quick Emoji Row",
                     subtitle = "Pin a 1-tap recent emoji ribbon directly above keys",
@@ -662,6 +730,52 @@ fun StudioTab(
 
                 HorizontalDivider(color = colorScheme.outline.copy(alpha = 0.25f))
 
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    val sensRounded = (preferences.spacebarCursorSensitivity * 10f).roundToInt() / 10f
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.SpaceBar,
+                            contentDescription = null,
+                            tint = colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(22.dp),
+                        )
+                        Column {
+                            Text(
+                                text = "Spacebar Cursor Speed",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = colorScheme.onSurface,
+                            )
+                            Text(
+                                text = "Trackpad glide sensitivity: ${sensRounded}x",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    Slider(
+                        value = preferences.spacebarCursorSensitivity,
+                        onValueChange = { raw ->
+                            val snapped = ((raw * 10f).roundToInt() / 10f).coerceIn(0.6f, 2.0f)
+                            onSpacebarCursorSensitivityChange(snapped)
+                        },
+                        valueRange = 0.6f..2.0f,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 34.dp)
+                            .testTag("slider_spacebar_sensitivity"),
+                    )
+                }
+
+                HorizontalDivider(color = colorScheme.outline.copy(alpha = 0.25f))
+
                 PreferenceToggleItem(
                     icon = Icons.Filled.Vibration,
                     title = "Haptic Vibration",
@@ -703,6 +817,41 @@ fun StudioTab(
                             valueRange = 8f..40f,
                             modifier = Modifier.testTag("slider_haptic_strength"),
                         )
+                        LazyRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            items(HapticProfile.entries) { profile ->
+                                val selected = preferences.hapticProfile == profile
+                                Box(
+                                    modifier = Modifier
+                                        .heightIn(min = 40.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(
+                                            if (selected) colorScheme.primaryContainer else colorScheme.surfaceVariant
+                                        )
+                                        .border(
+                                            width = if (selected) 1.5.dp else 1.dp,
+                                            color = if (selected) colorScheme.primary else colorScheme.outline.copy(alpha = 0.35f),
+                                            shape = RoundedCornerShape(12.dp),
+                                        )
+                                        .clickable {
+                                            onHapticProfileChange(profile)
+                                            onTestHaptic()
+                                        }
+                                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                                        .testTag("haptic_profile_${profile.name.lowercase()}"),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = profile.label,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (selected) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
 

@@ -180,7 +180,7 @@ private fun LunaHeaderCard(
                                 .padding(horizontal = 8.dp, vertical = 2.dp),
                         ) {
                             Text(
-                                text = "v2.0",
+                                text = "v2.1",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = colorScheme.primary,
@@ -228,7 +228,7 @@ private fun LunaHeaderCard(
             ) {
                 FeatureHighlightPill("$totalWordsTyped words", Modifier.weight(1f))
                 FeatureHighlightPill(
-                    "5 Tap FX • 8 Sounds",
+                    "5 Tap FX • 10 Sounds",
                     Modifier.weight(1f),
                 )
                 Box(

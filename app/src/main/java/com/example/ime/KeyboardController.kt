@@ -100,7 +100,10 @@ class AndroidImeConnection(
             TextEditAction.CASE_LOWER,
             TextEditAction.CASE_TITLE,
             TextEditAction.INSERT_DATE,
-            TextEditAction.INSERT_TIME -> false
+            TextEditAction.INSERT_TIME,
+            TextEditAction.WRAP_QUOTES,
+            TextEditAction.WRAP_PARENS,
+            TextEditAction.DUPLICATE_LINE -> false
         }
     }
 }
@@ -671,7 +674,50 @@ class KeyboardController(
                 val formatted = SimpleDateFormat("HH:mm", Locale.US).format(Date(timeProvider()))
                 imeConnection.commitText(formatted, 1)
             }
+            TextEditAction.WRAP_QUOTES -> applyPairWrap("\"", "\"")
+            TextEditAction.WRAP_PARENS -> applyPairWrap("(", ")")
+            TextEditAction.DUPLICATE_LINE -> duplicateCurrentLine()
             else -> imeConnection.performTextEditAction(action)
+        }
+    }
+
+    private fun applyPairWrap(open: String, close: String) {
+        val selected = imeConnection.getSelectedText(0)?.toString()
+        if (!selected.isNullOrEmpty()) {
+            imeConnection.commitText("$open$selected$close", 1)
+            return
+        }
+        val before = imeConnection.getTextBeforeCursor(40, 0)?.toString().orEmpty()
+        var end = before.length
+        while (end > 0 && before[end - 1].isWhitespace()) {
+            end--
+        }
+        var start = end
+        while (start > 0 && !before[start - 1].isWhitespace()) {
+            start--
+        }
+        if (end > start && end == before.length) {
+            val word = before.substring(start, end)
+            imeConnection.deleteSurroundingTextInCodePoints(before.length - start, 0)
+            imeConnection.commitText("$open$word$close", 1)
+        } else {
+            imeConnection.commitText("$open$close", 1)
+            imeConnection.sendCursorMove(-1)
+        }
+    }
+
+    private fun duplicateCurrentLine() {
+        val selected = imeConnection.getSelectedText(0)?.toString()
+        if (!selected.isNullOrEmpty()) {
+            imeConnection.commitText("$selected\n$selected", 1)
+            return
+        }
+        val before = imeConnection.getTextBeforeCursor(160, 0)?.toString().orEmpty()
+        if (before.isEmpty()) return
+        val lastNewline = before.lastIndexOf('\n')
+        val line = if (lastNewline >= 0) before.substring(lastNewline + 1) else before
+        if (line.isNotEmpty()) {
+            imeConnection.commitText("\n$line", 1)
         }
     }
 

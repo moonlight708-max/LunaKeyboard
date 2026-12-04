@@ -117,6 +117,8 @@ class KeySoundHelper {
             KeySoundProfile.BUBBLE_POP -> 26
             KeySoundProfile.KALIMBA -> 48
             KeySoundProfile.RETRO_8BIT -> 22
+            KeySoundProfile.WOODBLOCK -> 26
+            KeySoundProfile.LOFI_CLICK -> 20
         }
         val count = (sampleRate * durationMs) / 1000
         val out = ShortArray(count)
@@ -130,6 +132,8 @@ class KeySoundHelper {
             KeySoundProfile.BUBBLE_POP -> if (isSpecialKey) 380.0 else 490.0
             KeySoundProfile.KALIMBA -> if (isSpecialKey) 392.0 else kalimbaScaleHz[noteIdx % kalimbaScaleHz.size]
             KeySoundProfile.RETRO_8BIT -> if (isSpecialKey) 520.0 else 840.0
+            KeySoundProfile.WOODBLOCK -> if (isSpecialKey) 660.0 else 860.0
+            KeySoundProfile.LOFI_CLICK -> if (isSpecialKey) 195.0 else 255.0
         }
 
         for (i in 0 until count) {
@@ -185,6 +189,18 @@ class KeySoundHelper {
                     val freq = if (isSpecialKey) baseFreq * (1.0 - 0.3 * progress) else baseFreq
                     val square = sign(sin(2.0 * PI * freq * t))
                     square * env * 0.28
+                }
+                KeySoundProfile.WOODBLOCK -> {
+                    val env = exp(-progress * 9.5)
+                    val body = sin(2.0 * PI * baseFreq * t) * 0.72
+                    val overtone = sin(2.0 * PI * (baseFreq * 2.42) * t) * exp(-progress * 16.0) * 0.35
+                    (body + overtone) * env * 0.62
+                }
+                KeySoundProfile.LOFI_CLICK -> {
+                    val env = exp(-progress * 10.5)
+                    val mutedThud = sin(2.0 * PI * baseFreq * (1.0 - 0.45 * progress) * t)
+                    val velvetClick = sin(2.0 * PI * (baseFreq * 2.8) * t) * exp(-progress * 22.0) * 0.38
+                    (mutedThud * 0.68 + velvetClick) * env * 0.66
                 }
             }
             out[i] = (sample.coerceIn(-1.0, 1.0) * Short.MAX_VALUE).toInt().toShort()

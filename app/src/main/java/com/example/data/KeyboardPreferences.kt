@@ -43,6 +43,18 @@ enum class CustomBackgroundType {
     VIDEO,
 }
 
+enum class CustomVideoFitMode(val label: String) {
+    SMART_CROP("Smart Fill"),
+    FIT_BLUR("Full Frame"),
+}
+
+enum class HapticProfile(val label: String) {
+    CRISP_TAP("Crisp Tap"),
+    SOFT_THUD("Soft Thud"),
+    MECHANICAL_CLICK("Mech Click"),
+    DOUBLE_TICK("Double Tick"),
+}
+
 enum class KeySoundProfile(val label: String) {
     SOFT_POP("Soft Pop"),
     MECHANICAL("Mechanical"),
@@ -52,6 +64,8 @@ enum class KeySoundProfile(val label: String) {
     BUBBLE_POP("Bubble"),
     KALIMBA("Kalimba"),
     RETRO_8BIT("8-Bit Synth"),
+    WOODBLOCK("Woodblock"),
+    LOFI_CLICK("Lo-Fi Click"),
 }
 
 enum class KeyTapEffect(
@@ -78,12 +92,17 @@ data class KeyboardPreferences(
     val fontStyle: LunaFontStyle = LunaFontStyle.MODERN,
     val keyTapEffect: KeyTapEffect = KeyTapEffect.GLOW_PULSE,
     val keyShapeStyle: KeyShapeStyle = KeyShapeStyle.FLOATING_GLASS,
+    val keyBorderGlowEnabled: Boolean = false,
     val animationTargetFps: Int = 90,
     val customBackgroundPath: String = "",
     val customBackgroundType: CustomBackgroundType = CustomBackgroundType.NONE,
     val customBackgroundDim: Float = 0.35f,
     val customKeyAlpha: Float = 0.48f,
     val customTextAlpha: Float = 1.0f,
+    val customBackgroundScale: Float = 1.0f,
+    val customBackgroundOffsetX: Float = 0f,
+    val customBackgroundOffsetY: Float = 0f,
+    val customVideoFitMode: CustomVideoFitMode = CustomVideoFitMode.SMART_CROP,
     val customVideoAudioEnabled: Boolean = true,
     val customVideoVolume: Float = 0.70f,
     val keySoundEnabled: Boolean = false,
@@ -91,19 +110,23 @@ data class KeyboardPreferences(
     val keySoundProfile: KeySoundProfile = KeySoundProfile.SOFT_POP,
     val showNumberRow: Boolean = true,
     val showKeyHints: Boolean = true,
+    val swipeUpForHintEnabled: Boolean = true,
     val quickEmojiBarEnabled: Boolean = false,
     val longPressDelayMs: Int = 340,
     val hapticEnabled: Boolean = true,
     val hapticStrengthMs: Int = 18,
+    val hapticProfile: HapticProfile = HapticProfile.CRISP_TAP,
     val keyPopupEnabled: Boolean = true,
     val autoCorrectEnabled: Boolean = true,
     val autoCapEnabled: Boolean = true,
     val doubleSpacePeriod: Boolean = true,
     val autoSpaceAfterPunctuation: Boolean = false,
     val swipeBackspaceDeletesWord: Boolean = true,
+    val spacebarCursorSensitivity: Float = 1.0f,
     val incognitoMode: Boolean = false,
     val autoFullscreen: Boolean = true,
     val keyboardHeightScale: Float = 1.0f,
+    val keyboardBottomPaddingDp: Int = 0,
     val oneHandedMode: OneHandedMode = OneHandedMode.OFF,
     val textShortcuts: Map<String, String> = emptyMap(),
     val customWords: Set<String> = emptySet(),

@@ -1,14 +1,17 @@
 package com.example
 
 import com.example.data.CustomBackgroundType
+import com.example.data.CustomVideoFitMode
+import com.example.data.HapticProfile
 import com.example.data.KeyShapeStyle
 import com.example.data.KeySoundProfile
 import com.example.data.KeyTapEffect
 import com.example.data.KeyboardPreferences
 import com.example.data.LunaFontStyle
-import com.example.data.LunaSettingsRepository
 import com.example.data.LunaThemeMode
 import com.example.data.OneHandedMode
+import com.example.data.VideoOrientation
+import com.example.data.WallpaperVaultCatalog
 import com.example.dictionary.EnglishDictionary
 import com.example.ime.ImeConnection
 import com.example.ime.KeyboardController
@@ -17,6 +20,7 @@ import com.example.ime.gif.DetectedImageFormat
 import com.example.ime.gif.GifMediaMimeSupport
 import com.example.ime.model.EmojiCatalog
 import com.example.ime.model.TextEditAction
+import com.example.ui.theme.computeVideoTransformParams
 import com.example.ui.theme.effectiveThemeTargetFps
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -60,7 +64,11 @@ class ExampleUnitTest {
     assertEquals(KeyShapeStyle.FLOATING_GLASS, prefs.keyShapeStyle)
     assertEquals(4, KeyShapeStyle.entries.size)
     assertEquals(KeySoundProfile.SOFT_POP, prefs.keySoundProfile)
-    assertEquals(8, KeySoundProfile.entries.size)
+    assertEquals(10, KeySoundProfile.entries.size)
+    assertTrue(KeySoundProfile.entries.contains(KeySoundProfile.WOODBLOCK))
+    assertTrue(KeySoundProfile.entries.contains(KeySoundProfile.LOFI_CLICK))
+    assertEquals(4, HapticProfile.entries.size)
+    assertEquals(HapticProfile.CRISP_TAP, prefs.hapticProfile)
 
     assertEquals(90, effectiveThemeTargetFps(LunaThemeMode.STARLIGHT_PRISM, 90))
     assertEquals(60, effectiveThemeTargetFps(LunaThemeMode.AURORA, 60))
@@ -203,5 +211,115 @@ class ExampleUnitTest {
     assertNull(
       GifMediaMimeSupport.resolveCommitMimeType(arrayOf("text/plain"), "image/gif"),
     )
+  }
+
+  @Test
+  fun wallpaper_vault_has_all_5_catbox_videos_and_smart_orientation_framing() {
+    val urls = WallpaperVaultCatalog.builtInVideos.map { it.url }
+    assertEquals(5, urls.size)
+    assertEquals(
+      listOf(
+        "https://files.catbox.moe/gozahy.mp4",
+        "https://files.catbox.moe/f9hxp8.mp4",
+        "https://files.catbox.moe/saogax.mp4",
+        "https://files.catbox.moe/16wlrl.mp4",
+        "https://files.catbox.moe/uya28e.mp4",
+      ),
+      urls,
+    )
+
+    assertEquals(VideoOrientation.PORTRAIT, WallpaperVaultCatalog.classifyOrientation(1080, 1920))
+    assertEquals(VideoOrientation.LANDSCAPE, WallpaperVaultCatalog.classifyOrientation(1920, 1080))
+    assertEquals(VideoOrientation.SQUARE, WallpaperVaultCatalog.classifyOrientation(1000, 1000))
+
+    val portraitFraming = WallpaperVaultCatalog.recommendedFraming(VideoOrientation.PORTRAIT)
+    assertTrue(portraitFraming.offsetY < 0f)
+    assertEquals(CustomVideoFitMode.SMART_CROP, portraitFraming.fitMode)
+
+    val landscapeFraming = WallpaperVaultCatalog.recommendedFraming(VideoOrientation.LANDSCAPE)
+    assertEquals(0f, landscapeFraming.offsetY, 0.0001f)
+    assertEquals(0f, landscapeFraming.offsetX, 0.0001f)
+
+    assertEquals(
+      "https://files.catbox.moe/test.mp4",
+      WallpaperVaultCatalog.validateCustomVideoUrl("  https://files.catbox.moe/test.mp4  "),
+    )
+    assertNull(WallpaperVaultCatalog.validateCustomVideoUrl("ftp://example.com/bad.mp4"))
+  }
+
+  @Test
+  fun video_transform_computes_smart_crop_and_fit_blur_for_portrait_and_landscape() {
+    // Keyboard viewport: 1080 x 540 (2:1 wide)
+    val portraitSmartCrop = computeVideoTransformParams(
+      viewWidth = 1080,
+      viewHeight = 540,
+      videoWidth = 1080,
+      videoHeight = 1920,
+      zoomScale = 1.0f,
+      offsetX = 0f,
+      offsetY = -0.25f,
+      fitMode = CustomVideoFitMode.SMART_CROP,
+    )
+    assertEquals(1.0f, portraitSmartCrop.scaleX, 0.01f)
+    assertTrue(portraitSmartCrop.scaleY > 3.0f)
+    assertTrue(portraitSmartCrop.translateY > 0f)
+
+    val portraitFitBlur = computeVideoTransformParams(
+      viewWidth = 1080,
+      viewHeight = 540,
+      videoWidth = 1080,
+      videoHeight = 1920,
+      fitMode = CustomVideoFitMode.FIT_BLUR,
+    )
+    assertTrue(portraitFitBlur.scaleX < 0.4f)
+    assertEquals(1.0f, portraitFitBlur.scaleY, 0.01f)
+
+    val landscapeZoomPan = computeVideoTransformParams(
+      viewWidth = 1080,
+      viewHeight = 540,
+      videoWidth = 1920,
+      videoHeight = 1080,
+      zoomScale = 1.5f,
+      offsetX = 0.5f,
+      offsetY = 0f,
+      fitMode = CustomVideoFitMode.SMART_CROP,
+    )
+    assertEquals(1.5f, landscapeZoomPan.scaleX, 0.01f)
+    assertTrue(landscapeZoomPan.translateX < 0f)
+  }
+
+  @Test
+  fun keyboard_controller_supports_wrap_pairs_and_duplicate_line() {
+    val buffer = StringBuilder("Luna")
+    val conn = object : ImeConnection {
+      override fun commitText(text: CharSequence, newCursorPosition: Int): Boolean {
+        buffer.append(text)
+        return true
+      }
+      override fun setComposingText(text: CharSequence, newCursorPosition: Int): Boolean = true
+      override fun finishComposingText(): Boolean = true
+      override fun deleteSurroundingTextInCodePoints(beforeLength: Int, afterLength: Int): Boolean {
+        val count = beforeLength.coerceAtMost(buffer.length)
+        if (count > 0) buffer.delete(buffer.length - count, buffer.length)
+        return true
+      }
+      override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence =
+        buffer.substring((buffer.length - n).coerceAtLeast(0))
+      override fun getSelectedText(flags: Int): CharSequence? = null
+      override fun getCursorCapsMode(reqModes: Int): Int = 0
+      override fun performEditorAction(editorAction: Int): Boolean = true
+      override fun sendEnterKeyEvent() { buffer.append('\n') }
+      override fun sendCursorMove(steps: Int) = Unit
+    }
+
+    val controller = KeyboardController(
+      dictionary = EnglishDictionary(),
+      imeConnection = conn,
+    )
+    controller.onTextEditAction(TextEditAction.WRAP_QUOTES)
+    assertEquals("\"Luna\"", buffer.toString())
+
+    controller.onTextEditAction(TextEditAction.DUPLICATE_LINE)
+    assertEquals("\"Luna\"\n\"Luna\"", buffer.toString())
   }
 }

@@ -21,18 +21,99 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.data.CustomBackgroundType
+import com.example.data.CustomVideoFitMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import kotlin.math.max
+
+data class VideoTransformParams(
+    val scaleX: Float,
+    val scaleY: Float,
+    val translateX: Float,
+    val translateY: Float,
+)
+
+fun computeVideoTransformParams(
+    viewWidth: Int,
+    viewHeight: Int,
+    videoWidth: Int,
+    videoHeight: Int,
+    zoomScale: Float = 1.0f,
+    offsetX: Float = 0f,
+    offsetY: Float = 0f,
+    fitMode: CustomVideoFitMode = CustomVideoFitMode.SMART_CROP,
+): VideoTransformParams {
+    if (viewWidth <= 0 || viewHeight <= 0 || videoWidth <= 0 || videoHeight <= 0) {
+        return VideoTransformParams(1f, 1f, 0f, 0f)
+    }
+    val viewRatio = viewWidth.toFloat() / viewHeight.toFloat()
+    val videoRatio = videoWidth.toFloat() / videoHeight.toFloat()
+
+    val baseScaleX: Float
+    val baseScaleY: Float
+    when (fitMode) {
+        CustomVideoFitMode.SMART_CROP -> {
+            if (videoRatio > viewRatio) {
+                baseScaleX = videoRatio / viewRatio
+                baseScaleY = 1f
+            } else {
+                baseScaleX = 1f
+                baseScaleY = viewRatio / videoRatio
+            }
+        }
+        CustomVideoFitMode.FIT_BLUR -> {
+            if (videoRatio > viewRatio) {
+                baseScaleX = 1f
+                baseScaleY = viewRatio / videoRatio
+            } else {
+                baseScaleX = videoRatio / viewRatio
+                baseScaleY = 1f
+            }
+        }
+    }
+
+    val clampedZoom = zoomScale.coerceIn(1.0f, 2.2f)
+    val finalScaleX = baseScaleX * clampedZoom
+    val finalScaleY = baseScaleY * clampedZoom
+
+    // Rendered dimensions before translation = viewWidth * finalScaleX, viewHeight * finalScaleY.
+    // Excess slack on each axis = (rendered - view) / 2, or gentle shift inside FIT_BLUR frame.
+    val slackX = when (fitMode) {
+        CustomVideoFitMode.SMART_CROP -> max(0f, (finalScaleX - 1f) * viewWidth * 0.5f)
+        CustomVideoFitMode.FIT_BLUR -> max(viewWidth * 0.28f, kotlin.math.abs(finalScaleX - 1f) * viewWidth * 0.5f)
+    }
+    val slackY = when (fitMode) {
+        CustomVideoFitMode.SMART_CROP -> max(0f, (finalScaleY - 1f) * viewHeight * 0.5f)
+        CustomVideoFitMode.FIT_BLUR -> max(viewHeight * 0.28f, kotlin.math.abs(finalScaleY - 1f) * viewHeight * 0.5f)
+    }
+
+    val clampedX = offsetX.coerceIn(-1f, 1f)
+    val clampedY = offsetY.coerceIn(-1f, 1f)
+
+    // Positive offsetY shifts the visible window DOWN (translates video UP, negative tx/ty),
+    // while negative offsetY focuses nearer the TOP of tall portrait videos (translates video DOWN).
+    val translateX = -clampedX * slackX
+    val translateY = -clampedY * slackY
+
+    return VideoTransformParams(
+        scaleX = finalScaleX,
+        scaleY = finalScaleY,
+        translateX = translateX,
+        translateY = translateY,
+    )
+}
 
 private object CustomImageMemoryCache {
     private val cache = LruCache<String, ImageBitmap>(4)
@@ -49,11 +130,33 @@ fun CustomMediaBackdrop(
     mediaType: CustomBackgroundType,
     dimAlpha: Float,
     videoVolume: Float = 0f,
+    scale: Float = 1.0f,
+    offsetX: Float = 0f,
+    offsetY: Float = 0f,
+    videoFitMode: CustomVideoFitMode = CustomVideoFitMode.SMART_CROP,
     modifier: Modifier = Modifier,
 ) {
     val safeDim = dimAlpha.coerceIn(0.0f, 0.85f)
+    val safeScale = scale.coerceIn(1.0f, 2.2f)
+    val safeOffsetX = offsetX.coerceIn(-1f, 1f)
+    val safeOffsetY = offsetY.coerceIn(-1f, 1f)
 
     Box(modifier = modifier.clipToBounds()) {
+        // Ambient frosted layer visible behind uncropped FIT_BLUR videos or while loading
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xFF1E293B),
+                            Color(0xFF0F172A),
+                            Color(0xFF050811),
+                        )
+                    )
+                ),
+        )
+
         when (mediaType) {
             CustomBackgroundType.IMAGE -> {
                 var bitmap by remember(mediaPath) {
@@ -87,14 +190,19 @@ fun CustomMediaBackdrop(
                     Image(
                         bitmap = resolved,
                         contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.matchParentSize(),
-                    )
-                } else {
-                    Box(
+                        contentScale = if (videoFitMode == CustomVideoFitMode.FIT_BLUR) {
+                            ContentScale.Fit
+                        } else {
+                            ContentScale.Crop
+                        },
                         modifier = Modifier
                             .matchParentSize()
-                            .background(Color(0xFF0A0F1A)),
+                            .graphicsLayer {
+                                scaleX = safeScale
+                                scaleY = safeScale
+                                translationX = -safeOffsetX * size.width * 0.25f * safeScale
+                                translationY = -safeOffsetY * size.height * 0.25f * safeScale
+                            },
                     )
                 }
             }
@@ -102,6 +210,10 @@ fun CustomMediaBackdrop(
                 LoopingVideoBackdrop(
                     videoPath = mediaPath,
                     volume = videoVolume.coerceIn(0f, 1f),
+                    zoomScale = safeScale,
+                    offsetX = safeOffsetX,
+                    offsetY = safeOffsetY,
+                    fitMode = videoFitMode,
                     modifier = Modifier.matchParentSize(),
                 )
             }
@@ -117,13 +229,45 @@ fun CustomMediaBackdrop(
     }
 }
 
+private class VideoFramingController {
+    var zoomScale: Float = 1.0f
+    var offsetX: Float = 0f
+    var offsetY: Float = 0f
+    var fitMode: CustomVideoFitMode = CustomVideoFitMode.SMART_CROP
+    var videoWidth: Int = 0
+    var videoHeight: Int = 0
+
+    fun applyMatrix(textureView: TextureView, viewW: Int = textureView.width, viewH: Int = textureView.height) {
+        if (viewW <= 0 || viewH <= 0 || videoWidth <= 0 || videoHeight <= 0) return
+        val params = computeVideoTransformParams(
+            viewWidth = viewW,
+            viewHeight = viewH,
+            videoWidth = videoWidth,
+            videoHeight = videoHeight,
+            zoomScale = zoomScale,
+            offsetX = offsetX,
+            offsetY = offsetY,
+            fitMode = fitMode,
+        )
+        val matrix = Matrix()
+        matrix.setScale(params.scaleX, params.scaleY, viewW / 2f, viewH / 2f)
+        matrix.postTranslate(params.translateX, params.translateY)
+        textureView.setTransform(matrix)
+    }
+}
+
 @Composable
 private fun LoopingVideoBackdrop(
     videoPath: String,
     volume: Float,
+    zoomScale: Float,
+    offsetX: Float,
+    offsetY: Float,
+    fitMode: CustomVideoFitMode,
     modifier: Modifier = Modifier,
 ) {
     var activePlayer by remember(videoPath) { mutableStateOf<MediaPlayer?>(null) }
+    val framingController = remember(videoPath) { VideoFramingController() }
     val latestVolume by rememberUpdatedState(volume.coerceIn(0f, 1f))
     val lifecycleOwner = LocalLifecycleOwner.current
 
@@ -172,9 +316,14 @@ private fun LoopingVideoBackdrop(
             TextureView(context).apply {
                 isOpaque = false
                 tag = videoPath
+                framingController.zoomScale = zoomScale
+                framingController.offsetX = offsetX
+                framingController.offsetY = offsetY
+                framingController.fitMode = fitMode
                 attachVideoListener(
                     textureView = this,
                     videoPath = videoPath,
+                    framingController = framingController,
                     volumeProvider = { latestVolume },
                     onPlayerCreated = { player ->
                         runCatching { activePlayer?.release() }
@@ -184,6 +333,11 @@ private fun LoopingVideoBackdrop(
             }
         },
         update = { textureView ->
+            framingController.zoomScale = zoomScale
+            framingController.offsetX = offsetX
+            framingController.offsetY = offsetY
+            framingController.fitMode = fitMode
+
             if (textureView.tag != videoPath) {
                 textureView.tag = videoPath
                 runCatching {
@@ -191,15 +345,20 @@ private fun LoopingVideoBackdrop(
                     activePlayer?.release()
                 }
                 activePlayer = null
+                framingController.videoWidth = 0
+                framingController.videoHeight = 0
                 attachVideoListener(
                     textureView = textureView,
                     videoPath = videoPath,
+                    framingController = framingController,
                     volumeProvider = { latestVolume },
                     onPlayerCreated = { player ->
                         runCatching { activePlayer?.release() }
                         activePlayer = player
                     },
                 )
+            } else {
+                framingController.applyMatrix(textureView)
             }
         },
         onRelease = {
@@ -216,31 +375,12 @@ private fun LoopingVideoBackdrop(
 private fun attachVideoListener(
     textureView: TextureView,
     videoPath: String,
+    framingController: VideoFramingController,
     volumeProvider: () -> Float,
     onPlayerCreated: (MediaPlayer?) -> Unit,
 ) {
     var mediaPlayer: MediaPlayer? = null
     var activeSurface: Surface? = null
-    var videoW = 0
-    var videoH = 0
-
-    fun applyCenterCropMatrix(viewW: Int, viewH: Int) {
-        if (viewW <= 0 || viewH <= 0 || videoW <= 0 || videoH <= 0) return
-        val viewRatio = viewW.toFloat() / viewH.toFloat()
-        val videoRatio = videoW.toFloat() / videoH.toFloat()
-        val scaleX: Float
-        val scaleY: Float
-        if (videoRatio > viewRatio) {
-            scaleX = videoRatio / viewRatio
-            scaleY = 1f
-        } else {
-            scaleX = 1f
-            scaleY = viewRatio / videoRatio
-        }
-        val matrix = Matrix()
-        matrix.setScale(scaleX, scaleY, viewW / 2f, viewH / 2f)
-        textureView.setTransform(matrix)
-    }
 
     fun startPlayback(surfaceTexture: SurfaceTexture, width: Int, height: Int) {
         val file = File(videoPath)
@@ -261,14 +401,22 @@ private fun attachVideoListener(
                 val initialVol = volumeProvider().coerceIn(0f, 1f)
                 setVolume(initialVol, initialVol)
                 setOnVideoSizeChangedListener { _, w, h ->
-                    videoW = w
-                    videoH = h
-                    applyCenterCropMatrix(textureView.width.takeIf { it > 0 } ?: width, textureView.height.takeIf { it > 0 } ?: height)
+                    framingController.videoWidth = w
+                    framingController.videoHeight = h
+                    framingController.applyMatrix(
+                        textureView,
+                        textureView.width.takeIf { it > 0 } ?: width,
+                        textureView.height.takeIf { it > 0 } ?: height,
+                    )
                 }
                 setOnPreparedListener { prepared ->
-                    videoW = prepared.videoWidth
-                    videoH = prepared.videoHeight
-                    applyCenterCropMatrix(textureView.width.takeIf { it > 0 } ?: width, textureView.height.takeIf { it > 0 } ?: height)
+                    framingController.videoWidth = prepared.videoWidth
+                    framingController.videoHeight = prepared.videoHeight
+                    framingController.applyMatrix(
+                        textureView,
+                        textureView.width.takeIf { it > 0 } ?: width,
+                        textureView.height.takeIf { it > 0 } ?: height,
+                    )
                     val currentVol = volumeProvider().coerceIn(0f, 1f)
                     prepared.setVolume(currentVol, currentVol)
                     prepared.start()
@@ -287,7 +435,7 @@ private fun attachVideoListener(
         }
 
         override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) {
-            applyCenterCropMatrix(width, height)
+            framingController.applyMatrix(textureView, width, height)
         }
 
         override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {

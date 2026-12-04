@@ -308,6 +308,10 @@ fun LunaKeyboardView(
                     mediaType = preferences.customBackgroundType,
                     dimAlpha = preferences.customBackgroundDim,
                     videoVolume = videoVolume,
+                    scale = preferences.customBackgroundScale,
+                    offsetX = preferences.customBackgroundOffsetX,
+                    offsetY = preferences.customBackgroundOffsetY,
+                    videoFitMode = preferences.customVideoFitMode,
                     modifier = Modifier.matchParentSize(),
                 )
             } else {
@@ -323,6 +327,7 @@ fun LunaKeyboardView(
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .widthIn(max = 720.dp)
+                    .padding(bottom = preferences.keyboardBottomPaddingDp.coerceIn(0, 36).dp)
                     .then(
                         if (applyNavigationBarsPadding) {
                             Modifier.windowInsetsPadding(safeKeyboardInsets)
@@ -498,8 +503,10 @@ fun LunaKeyboardView(
                         KeyboardPage.TEXT_TOOLS -> {
                             TextToolsPanel(
                                 heightScale = heightScale,
+                                textShortcuts = preferences.textShortcuts,
                                 onMoveCursor = onMoveCursor,
                                 onTextEditAction = onTextEditAction,
+                                onInsertSnippet = onCharTyped,
                                 onDeleteWord = onDeleteWord,
                                 onBackspace = onBackspacePressed,
                                 onReturnToAbc = { onPageSelected(KeyboardPage.QWERTY) },
@@ -562,11 +569,14 @@ fun LunaKeyboardView(
                                                         heightScale = heightScale,
                                                         metrics = metrics,
                                                         keyShapeStyle = preferences.keyShapeStyle,
+                                                        keyBorderGlowEnabled = preferences.keyBorderGlowEnabled,
                                                         keyTapEffect = preferences.keyTapEffect,
                                                         showKeyHints = preferences.showKeyHints,
+                                                        swipeUpForHintEnabled = preferences.swipeUpForHintEnabled,
                                                         longPressDelayMs = preferences.longPressDelayMs,
                                                         keyPopupEnabled = preferences.keyPopupEnabled,
                                                         swipeBackspaceDeletesWord = preferences.swipeBackspaceDeletesWord,
+                                                        spacebarCursorSensitivity = preferences.spacebarCursorSensitivity,
                                                         rootCoordinatesProvider = { rootCoordinates },
                                                         onShowPreview = { activeKeyPopup = it },
                                                         onShowLongPress = { longPressPopup = it },
@@ -1104,11 +1114,14 @@ private fun KeyButton(
     heightScale: Float,
     metrics: ResponsiveKeyboardMetrics,
     keyShapeStyle: KeyShapeStyle,
+    keyBorderGlowEnabled: Boolean,
     keyTapEffect: KeyTapEffect,
     showKeyHints: Boolean,
+    swipeUpForHintEnabled: Boolean,
     longPressDelayMs: Int,
     keyPopupEnabled: Boolean,
     swipeBackspaceDeletesWord: Boolean,
+    spacebarCursorSensitivity: Float,
     rootCoordinatesProvider: () -> LayoutCoordinates?,
     onShowPreview: (ActiveKeyPopup?) -> Unit,
     onShowLongPress: (LongPressPopupState?) -> Unit,
@@ -1145,6 +1158,7 @@ private fun KeyButton(
     val currentTapEffect by rememberUpdatedState(keyTapEffect)
     val currentLongPressDelayMs by rememberUpdatedState(longPressDelayMs.coerceIn(200, 560))
     val currentPopupEnabled by rememberUpdatedState(keyPopupEnabled)
+    val currentSwipeUpForHint by rememberUpdatedState(swipeUpForHintEnabled)
     val currentTapHaptic by rememberUpdatedState(onTapHaptic)
     val currentLongPressHaptic by rememberUpdatedState(onLongPressHaptic)
     val currentOnCharCommitted by rememberUpdatedState(onCharCommitted)
@@ -1152,6 +1166,7 @@ private fun KeyButton(
     val currentOnBackspacePressed by rememberUpdatedState(onBackspacePressed)
     val currentOnDeleteWord by rememberUpdatedState(onDeleteWord)
     val currentSwipeBackspace by rememberUpdatedState(swipeBackspaceDeletesWord)
+    val currentSpacebarSensitivity by rememberUpdatedState(spacebarCursorSensitivity.coerceIn(0.6f, 2.0f))
     val currentOnShiftPressed by rememberUpdatedState(onShiftPressed)
     val currentOnEnterPressed by rememberUpdatedState(onEnterPressed)
     val currentOnPageSelected by rememberUpdatedState(onPageSelected)
@@ -1191,6 +1206,7 @@ private fun KeyButton(
     }
     val borderColor = when {
         isAccent || isShiftActive -> Color.White.copy(alpha = if (isTranslucentKey) 0.28f else 0.34f)
+        keyBorderGlowEnabled -> colors.glowAccent.copy(alpha = if (isTranslucentKey) 0.48f else 0.55f)
         colors.keyBorderAccent != Color.Transparent -> colors.keyBorderAccent
         isGlassStyle -> Color.White.copy(alpha = if (isTranslucentKey) 0.22f else 0.11f)
         isCapsuleKey -> colors.divider.copy(alpha = if (isTranslucentKey) 0.35f else 0.65f)
@@ -1234,10 +1250,19 @@ private fun KeyButton(
             }
             .clip(keyShape)
             .then(
-                if (borderColor != Color.Transparent) {
-                    Modifier.border(0.75.dp, borderColor, keyShape)
-                } else {
-                    Modifier
+                when {
+                    keyBorderGlowEnabled && !isAccent && !isShiftActive -> Modifier.border(
+                        width = 1.dp,
+                        brush = Brush.linearGradient(
+                            colors = listOf(
+                                colors.glowAccent.copy(alpha = 0.62f),
+                                colors.secondaryGlowAccent.copy(alpha = 0.44f),
+                            )
+                        ),
+                        shape = keyShape,
+                    )
+                    borderColor != Color.Transparent -> Modifier.border(0.75.dp, borderColor, keyShape)
+                    else -> Modifier
                 }
             )
             .drawBehind {
@@ -1359,8 +1384,11 @@ private fun KeyButton(
                     } else {
                         var releasedCleanly = false
                         var spaceSlideStepsEmitted = 0
+                        var swipedUpHint = false
                         val spaceSlideThresholdPx = with(density) { 18.dp.toPx() }
-                        val spaceStepPx = with(density) { 14.dp.toPx() }
+                        val spaceStepPx = with(density) { (14f / currentSpacebarSensitivity).dp.toPx() }
+                        val swipeUpThresholdPx = with(density) { 22.dp.toPx() }
+                        val swipeUpHint = (spec as? KeySpec.CharKey)?.hint?.takeIf { it.isNotEmpty() }
 
                         while (true) {
                             val event = awaitPointerEvent(PointerEventPass.Main)
@@ -1397,6 +1425,22 @@ private fun KeyButton(
                                         )
                                     )
                                 }
+                            } else if (currentSwipeUpForHint && swipeUpHint != null) {
+                                val deltaY = change.position.y - down.position.y
+                                val deltaX = change.position.x - down.position.x
+                                val nextSwipeUp = deltaY <= -swipeUpThresholdPx &&
+                                    kotlin.math.abs(deltaX) < kotlin.math.abs(deltaY) * 1.1f
+                                if (nextSwipeUp != swipedUpHint) {
+                                    swipedUpHint = nextSwipeUp
+                                    if (nextSwipeUp) {
+                                        timerJob.cancel()
+                                        if (currentPopupEnabled && boundsInRoot != null) {
+                                            onShowPreview(ActiveKeyPopup(swipeUpHint, boundsInRoot))
+                                        }
+                                    } else if (currentPopupEnabled && boundsInRoot != null) {
+                                        onShowPreview(ActiveKeyPopup(currentDisplayLabel, boundsInRoot))
+                                    }
+                                }
                             }
                         }
                         val wasSpaceSliding = isSpaceSliding
@@ -1409,6 +1453,8 @@ private fun KeyButton(
                         if (releasedCleanly) {
                             if (longPressTriggered && longPressOptions.isNotEmpty()) {
                                 currentOnCharCommitted(longPressOptions[selectedLongPressIdx])
+                            } else if (swipedUpHint && swipeUpHint != null) {
+                                currentOnCharCommitted(swipeUpHint)
                             } else if (!wasSpaceSliding) {
                                 when (spec) {
                                     is KeySpec.CharKey -> currentOnCharCommitted(currentDisplayLabel)

@@ -71,6 +71,7 @@ fun StudioAppearanceCard(
     selectedTheme: LunaThemeMode,
     selectedFontStyle: LunaFontStyle = LunaFontStyle.MODERN,
     selectedKeyShape: KeyShapeStyle = KeyShapeStyle.FLOATING_GLASS,
+    keyBorderGlowEnabled: Boolean = true,
     selectedTapEffect: KeyTapEffect = KeyTapEffect.GLOW_PULSE,
     targetFps: Int = 90,
     customBackgroundType: CustomBackgroundType = CustomBackgroundType.NONE,
@@ -82,6 +83,7 @@ fun StudioAppearanceCard(
     onThemeModeChange: (LunaThemeMode) -> Unit,
     onFontStyleChange: (LunaFontStyle) -> Unit = {},
     onKeyShapeStyleChange: (KeyShapeStyle) -> Unit = {},
+    onKeyBorderGlowChange: (Boolean) -> Unit = {},
     onKeyTapEffectChange: (KeyTapEffect) -> Unit = {},
     onTargetFpsChange: (Int) -> Unit = {},
     onPickCustomBackground: () -> Unit = {},
@@ -127,7 +129,7 @@ fun StudioAppearanceCard(
                         color = colorScheme.onSurface,
                     )
                     Text(
-                        text = "Choose classic clarity, 90fps motion, or your photo/video",
+                        text = "Choose classic clarity, 120fps motion, or your photo/video",
                         style = MaterialTheme.typography.bodySmall,
                         color = colorScheme.onSurfaceVariant,
                     )
@@ -192,7 +194,7 @@ fun StudioAppearanceCard(
                     )
                 }
 
-                // 60fps / 90fps Selector
+                // 60fps / 90fps / 120fps Selector
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
@@ -200,8 +202,12 @@ fun StudioAppearanceCard(
                         .padding(3.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    listOf(60, 90).forEach { fps ->
-                        val isFpsSelected = (fps >= 90 && targetFps >= 90) || (fps == 60 && targetFps < 90)
+                    listOf(60, 90, 120).forEach { fps ->
+                        val isFpsSelected = when (fps) {
+                            120 -> targetFps >= 120
+                            90 -> targetFps in 90..119
+                            else -> targetFps < 90
+                        }
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(8.dp))
@@ -546,6 +552,35 @@ fun StudioAppearanceCard(
                         }
                     }
                 }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { onKeyBorderGlowChange(!keyBorderGlowEnabled) }
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                        Text(
+                            text = "Keycap Prism Edge Glow",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium,
+                            color = colorScheme.onSurface,
+                        )
+                        Text(
+                            text = "Subtle luminous rim highlight around floating keycaps",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = keyBorderGlowEnabled,
+                        onCheckedChange = onKeyBorderGlowChange,
+                        modifier = Modifier.testTag("switch_key_border_glow"),
+                    )
+                }
             }
 
             HorizontalDivider(color = colorScheme.outline.copy(alpha = 0.25f))
@@ -640,7 +675,7 @@ fun StudioAppearanceCard(
                                 fontWeight = FontWeight.SemiBold,
                             )
                             Text(
-                                text = "Use any gallery photo or looping video with optional sound",
+                                text = "Use any gallery photo or looping video (tune crop & X/Y position in Wallpaper)",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colorScheme.onSurfaceVariant,
                             )

@@ -39,6 +39,11 @@ class MainActivity : ComponentActivity() {
             val imeStatus by viewModel.imeStatus.collectAsStateWithLifecycle()
             val sandboxText by viewModel.sandboxText.collectAsStateWithLifecycle()
             val dictionaryLoaded by viewModel.dictionaryLoaded.collectAsStateWithLifecycle()
+            val vaultVideos by viewModel.vaultVideos.collectAsStateWithLifecycle()
+            val vaultMetadata by viewModel.vaultMetadata.collectAsStateWithLifecycle()
+            val vaultDownloadProgress by viewModel.vaultDownloadProgress.collectAsStateWithLifecycle()
+            val vaultErrors by viewModel.vaultErrors.collectAsStateWithLifecycle()
+            val isProbingVaultOrientations by viewModel.isProbingVaultOrientations.collectAsStateWithLifecycle()
             val systemDark = isSystemInDarkTheme()
             val isDarkContent = isLunaThemeDark(preferences.themeMode, systemDark)
 
@@ -106,6 +111,7 @@ class MainActivity : ComponentActivity() {
                     onThemeModeChange = viewModel::setThemeMode,
                     onFontStyleChange = viewModel::setFontStyle,
                     onKeyShapeStyleChange = viewModel::setKeyShapeStyle,
+                    onKeyBorderGlowChange = viewModel::setKeyBorderGlowEnabled,
                     onKeyTapEffectChange = viewModel::setKeyTapEffect,
                     onAnimationTargetFpsChange = viewModel::setAnimationTargetFps,
                     onPickCustomBackgroundUri = { uri -> viewModel.setCustomBackgroundFromUri(uri) },
@@ -113,17 +119,25 @@ class MainActivity : ComponentActivity() {
                     onCustomBackgroundDimChange = viewModel::setCustomBackgroundDim,
                     onCustomKeyAlphaChange = viewModel::setCustomKeyAlpha,
                     onCustomTextAlphaChange = viewModel::setCustomTextAlpha,
+                    onCustomBackgroundScaleChange = viewModel::setCustomBackgroundScale,
+                    onCustomBackgroundOffsetXChange = viewModel::setCustomBackgroundOffsetX,
+                    onCustomBackgroundOffsetYChange = viewModel::setCustomBackgroundOffsetY,
+                    onCustomVideoFitModeChange = viewModel::setCustomVideoFitMode,
+                    onApplyFramingPreset = viewModel::applyBackgroundFraming,
                     onCustomVideoAudioEnabledChange = viewModel::setCustomVideoAudioEnabled,
                     onCustomVideoVolumeChange = viewModel::setCustomVideoVolume,
                     onKeySoundEnabledChange = viewModel::setKeySoundEnabled,
                     onKeySoundVolumeChange = viewModel::setKeySoundVolume,
                     onKeySoundProfileChange = viewModel::setKeySoundProfile,
                     onKeyboardHeightScaleChange = viewModel::setKeyboardHeightScale,
+                    onKeyboardBottomPaddingChange = viewModel::setKeyboardBottomPaddingDp,
                     onOneHandedModeChange = viewModel::setOneHandedMode,
                     onShowNumberRowChange = viewModel::setShowNumberRow,
                     onShowKeyHintsChange = viewModel::setShowKeyHints,
+                    onSwipeUpForHintChange = viewModel::setSwipeUpForHintEnabled,
                     onQuickEmojiBarChange = viewModel::setQuickEmojiBarEnabled,
                     onLongPressDelayChange = viewModel::setLongPressDelayMs,
+                    onSpacebarCursorSensitivityChange = viewModel::setSpacebarCursorSensitivity,
                     onAutoCorrectChange = viewModel::setAutoCorrectEnabled,
                     onAutoCapChange = viewModel::setAutoCapEnabled,
                     onDoubleSpacePeriodChange = viewModel::setDoubleSpacePeriod,
@@ -134,13 +148,24 @@ class MainActivity : ComponentActivity() {
                     onKeyPopupChange = viewModel::setKeyPopupEnabled,
                     onHapticEnabledChange = viewModel::setHapticEnabled,
                     onHapticStrengthChange = viewModel::setHapticStrengthMs,
+                    onHapticProfileChange = viewModel::setHapticProfile,
                     onAddCustomWord = viewModel::addCustomWord,
                     onRemoveCustomWord = viewModel::removeCustomWord,
                     onAddTextShortcut = viewModel::setTextShortcut,
                     onRemoveTextShortcut = viewModel::removeTextShortcut,
                     onImportBackupJson = viewModel::importBackupJson,
                     onResetVisualDefaults = viewModel::resetVisualDefaults,
-                    onApplyBundledWallpaper = viewModel::applyBundledWallpaper,
+                    onResetWordsTyped = viewModel::resetWordsTyped,
+                    vaultVideos = vaultVideos,
+                    vaultMetadata = vaultMetadata,
+                    vaultDownloadProgress = vaultDownloadProgress,
+                    vaultErrors = vaultErrors,
+                    isProbingVaultOrientations = isProbingVaultOrientations,
+                    onApplyVaultVideo = viewModel::downloadAndApplyVaultVideo,
+                    onDownloadAllVaultVideos = viewModel::downloadAllVaultVideos,
+                    onProbeVaultOrientations = { viewModel.probeRemoteOrientationsIfNeeded(force = true) },
+                    onDeleteCachedVaultVideo = viewModel::deleteCachedVaultVideo,
+                    onAddCustomVaultUrl = viewModel::addCustomVaultVideoUrl,
                 )
             }
         }

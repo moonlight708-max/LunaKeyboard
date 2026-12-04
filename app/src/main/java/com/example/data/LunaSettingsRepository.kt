@@ -28,32 +28,42 @@ class LunaSettingsRepository(private val context: Context) {
         val FONT_STYLE = stringPreferencesKey("font_style")
         val KEY_TAP_EFFECT = stringPreferencesKey("key_tap_effect")
         val KEY_SHAPE_STYLE = stringPreferencesKey("key_shape_style")
+        val KEY_BORDER_GLOW_ENABLED = booleanPreferencesKey("key_border_glow_enabled")
         val ANIMATION_TARGET_FPS = intPreferencesKey("animation_target_fps")
         val CUSTOM_BG_PATH = stringPreferencesKey("custom_bg_path")
         val CUSTOM_BG_TYPE = stringPreferencesKey("custom_bg_type")
         val CUSTOM_BG_DIM = floatPreferencesKey("custom_bg_dim")
         val CUSTOM_KEY_ALPHA = floatPreferencesKey("custom_key_alpha")
         val CUSTOM_TEXT_ALPHA = floatPreferencesKey("custom_text_alpha")
+        val CUSTOM_BG_SCALE = floatPreferencesKey("custom_bg_scale")
+        val CUSTOM_BG_OFFSET_X = floatPreferencesKey("custom_bg_offset_x")
+        val CUSTOM_BG_OFFSET_Y = floatPreferencesKey("custom_bg_offset_y")
+        val CUSTOM_VIDEO_FIT_MODE = stringPreferencesKey("custom_video_fit_mode")
         val CUSTOM_VIDEO_AUDIO_ENABLED = booleanPreferencesKey("custom_video_audio_enabled")
         val CUSTOM_VIDEO_VOLUME = floatPreferencesKey("custom_video_volume")
+        val USER_VAULT_VIDEOS_JSON = stringPreferencesKey("user_vault_videos_json")
         val KEY_SOUND_ENABLED = booleanPreferencesKey("key_sound_enabled")
         val KEY_SOUND_VOLUME = floatPreferencesKey("key_sound_volume")
         val KEY_SOUND_PROFILE = stringPreferencesKey("key_sound_profile")
         val SHOW_NUMBER_ROW = booleanPreferencesKey("show_number_row")
         val SHOW_KEY_HINTS = booleanPreferencesKey("show_key_hints")
+        val SWIPE_UP_FOR_HINT_ENABLED = booleanPreferencesKey("swipe_up_for_hint_enabled")
         val QUICK_EMOJI_BAR_ENABLED = booleanPreferencesKey("quick_emoji_bar_enabled")
         val LONG_PRESS_DELAY_MS = intPreferencesKey("long_press_delay_ms")
         val HAPTIC_ENABLED = booleanPreferencesKey("haptic_enabled")
         val HAPTIC_STRENGTH_MS = intPreferencesKey("haptic_strength_ms")
+        val HAPTIC_PROFILE = stringPreferencesKey("haptic_profile")
         val KEY_POPUP_ENABLED = booleanPreferencesKey("key_popup_enabled")
         val AUTO_CORRECT_ENABLED = booleanPreferencesKey("auto_correct_enabled")
         val AUTO_CAP_ENABLED = booleanPreferencesKey("auto_cap_enabled")
         val DOUBLE_SPACE_PERIOD = booleanPreferencesKey("double_space_period")
         val AUTO_SPACE_AFTER_PUNCT = booleanPreferencesKey("auto_space_after_punct")
         val SWIPE_BACKSPACE_WORD = booleanPreferencesKey("swipe_backspace_word")
+        val SPACEBAR_CURSOR_SENSITIVITY = floatPreferencesKey("spacebar_cursor_sensitivity")
         val INCOGNITO_MODE = booleanPreferencesKey("incognito_mode")
         val AUTO_FULLSCREEN = booleanPreferencesKey("auto_fullscreen")
         val KEYBOARD_HEIGHT_SCALE = floatPreferencesKey("keyboard_height_scale")
+        val KEYBOARD_BOTTOM_PADDING_DP = intPreferencesKey("keyboard_bottom_padding_dp")
         val ONE_HANDED_MODE = stringPreferencesKey("one_handed_mode")
         val TEXT_SHORTCUTS = stringPreferencesKey("text_shortcuts_json")
         val CUSTOM_WORDS = stringSetPreferencesKey("custom_words")
@@ -81,21 +91,37 @@ class LunaSettingsRepository(private val context: Context) {
         val bgTypeName = prefs[Keys.CUSTOM_BG_TYPE] ?: CustomBackgroundType.NONE.name
         val bgType = runCatching { CustomBackgroundType.valueOf(bgTypeName) }
             .getOrDefault(CustomBackgroundType.NONE)
+        val fitModeName = prefs[Keys.CUSTOM_VIDEO_FIT_MODE] ?: CustomVideoFitMode.SMART_CROP.name
+        val fitMode = runCatching { CustomVideoFitMode.valueOf(fitModeName) }
+            .getOrDefault(CustomVideoFitMode.SMART_CROP)
         val soundProfileName = prefs[Keys.KEY_SOUND_PROFILE] ?: KeySoundProfile.SOFT_POP.name
         val soundProfile = runCatching { KeySoundProfile.valueOf(soundProfileName) }
             .getOrDefault(KeySoundProfile.SOFT_POP)
-        val targetFps = if ((prefs[Keys.ANIMATION_TARGET_FPS] ?: 90) >= 90) 90 else 60
+        val hapticProfileName = prefs[Keys.HAPTIC_PROFILE] ?: HapticProfile.CRISP_TAP.name
+        val hapticProfile = runCatching { HapticProfile.valueOf(hapticProfileName) }
+            .getOrDefault(HapticProfile.CRISP_TAP)
+        val rawFps = prefs[Keys.ANIMATION_TARGET_FPS] ?: 90
+        val targetFps = when {
+            rawFps >= 120 -> 120
+            rawFps >= 90 -> 90
+            else -> 60
+        }
         KeyboardPreferences(
             themeMode = themeMode,
             fontStyle = fontStyle,
             keyTapEffect = tapEffect,
             keyShapeStyle = keyShapeStyle,
+            keyBorderGlowEnabled = prefs[Keys.KEY_BORDER_GLOW_ENABLED] ?: false,
             animationTargetFps = targetFps,
             customBackgroundPath = prefs[Keys.CUSTOM_BG_PATH].orEmpty(),
             customBackgroundType = bgType,
             customBackgroundDim = (prefs[Keys.CUSTOM_BG_DIM] ?: 0.35f).coerceIn(0.0f, 0.85f),
             customKeyAlpha = (prefs[Keys.CUSTOM_KEY_ALPHA] ?: 0.48f).coerceIn(0.0f, 0.95f),
             customTextAlpha = (prefs[Keys.CUSTOM_TEXT_ALPHA] ?: 1.0f).coerceIn(0.30f, 1.0f),
+            customBackgroundScale = (prefs[Keys.CUSTOM_BG_SCALE] ?: 1.0f).coerceIn(1.0f, 2.2f),
+            customBackgroundOffsetX = (prefs[Keys.CUSTOM_BG_OFFSET_X] ?: 0f).coerceIn(-1f, 1f),
+            customBackgroundOffsetY = (prefs[Keys.CUSTOM_BG_OFFSET_Y] ?: 0f).coerceIn(-1f, 1f),
+            customVideoFitMode = fitMode,
             customVideoAudioEnabled = prefs[Keys.CUSTOM_VIDEO_AUDIO_ENABLED] ?: true,
             customVideoVolume = (prefs[Keys.CUSTOM_VIDEO_VOLUME] ?: 0.70f).coerceIn(0.0f, 1.0f),
             keySoundEnabled = prefs[Keys.KEY_SOUND_ENABLED] ?: false,
@@ -103,19 +129,23 @@ class LunaSettingsRepository(private val context: Context) {
             keySoundProfile = soundProfile,
             showNumberRow = prefs[Keys.SHOW_NUMBER_ROW] ?: true,
             showKeyHints = prefs[Keys.SHOW_KEY_HINTS] ?: true,
+            swipeUpForHintEnabled = prefs[Keys.SWIPE_UP_FOR_HINT_ENABLED] ?: true,
             quickEmojiBarEnabled = prefs[Keys.QUICK_EMOJI_BAR_ENABLED] ?: false,
             longPressDelayMs = (prefs[Keys.LONG_PRESS_DELAY_MS] ?: 340).coerceIn(200, 560),
             hapticEnabled = prefs[Keys.HAPTIC_ENABLED] ?: true,
             hapticStrengthMs = (prefs[Keys.HAPTIC_STRENGTH_MS] ?: 18).coerceIn(8, 40),
+            hapticProfile = hapticProfile,
             keyPopupEnabled = prefs[Keys.KEY_POPUP_ENABLED] ?: true,
             autoCorrectEnabled = prefs[Keys.AUTO_CORRECT_ENABLED] ?: true,
             autoCapEnabled = prefs[Keys.AUTO_CAP_ENABLED] ?: true,
             doubleSpacePeriod = prefs[Keys.DOUBLE_SPACE_PERIOD] ?: true,
             autoSpaceAfterPunctuation = prefs[Keys.AUTO_SPACE_AFTER_PUNCT] ?: false,
             swipeBackspaceDeletesWord = prefs[Keys.SWIPE_BACKSPACE_WORD] ?: true,
+            spacebarCursorSensitivity = (prefs[Keys.SPACEBAR_CURSOR_SENSITIVITY] ?: 1.0f).coerceIn(0.6f, 2.0f),
             incognitoMode = prefs[Keys.INCOGNITO_MODE] ?: false,
             autoFullscreen = prefs[Keys.AUTO_FULLSCREEN] ?: true,
             keyboardHeightScale = (prefs[Keys.KEYBOARD_HEIGHT_SCALE] ?: 1.0f).coerceIn(0.80f, 1.25f),
+            keyboardBottomPaddingDp = (prefs[Keys.KEYBOARD_BOTTOM_PADDING_DP] ?: 0).coerceIn(0, 36),
             oneHandedMode = oneHandedMode,
             textShortcuts = decodeTextShortcuts(prefs[Keys.TEXT_SHORTCUTS]),
             customWords = prefs[Keys.CUSTOM_WORDS] ?: emptySet(),
@@ -123,6 +153,25 @@ class LunaSettingsRepository(private val context: Context) {
             pinnedClipboardClips = prefs[Keys.PINNED_CLIPBOARD_CLIPS] ?: emptySet(),
             totalWordsTyped = (prefs[Keys.TOTAL_WORDS_TYPED] ?: 0).coerceAtLeast(0),
         )
+    }
+
+    val userVaultVideosFlow: Flow<List<VaultVideoItem>> = context.lunaDataStore.data.map { prefs ->
+        decodeUserVaultVideos(prefs[Keys.USER_VAULT_VIDEOS_JSON])
+    }
+
+    suspend fun addUserVaultVideo(item: VaultVideoItem) {
+        context.lunaDataStore.edit { prefs ->
+            val current = decodeUserVaultVideos(prefs[Keys.USER_VAULT_VIDEOS_JSON])
+            val updated = (listOf(item) + current.filterNot { it.id == item.id || it.url == item.url }).take(12)
+            prefs[Keys.USER_VAULT_VIDEOS_JSON] = encodeUserVaultVideos(updated)
+        }
+    }
+
+    suspend fun removeUserVaultVideo(id: String) {
+        context.lunaDataStore.edit { prefs ->
+            val current = decodeUserVaultVideos(prefs[Keys.USER_VAULT_VIDEOS_JSON])
+            prefs[Keys.USER_VAULT_VIDEOS_JSON] = encodeUserVaultVideos(current.filterNot { it.id == id })
+        }
     }
 
     suspend fun setThemeMode(mode: LunaThemeMode) {
@@ -141,8 +190,16 @@ class LunaSettingsRepository(private val context: Context) {
         context.lunaDataStore.edit { it[Keys.KEY_SHAPE_STYLE] = shape.name }
     }
 
+    suspend fun setKeyBorderGlowEnabled(enabled: Boolean) {
+        context.lunaDataStore.edit { it[Keys.KEY_BORDER_GLOW_ENABLED] = enabled }
+    }
+
     suspend fun setAnimationTargetFps(targetFps: Int) {
-        val normalized = if (targetFps >= 90) 90 else 60
+        val normalized = when {
+            targetFps >= 120 -> 120
+            targetFps >= 90 -> 90
+            else -> 60
+        }
         context.lunaDataStore.edit { it[Keys.ANIMATION_TARGET_FPS] = normalized }
     }
 
@@ -150,6 +207,20 @@ class LunaSettingsRepository(private val context: Context) {
         context.lunaDataStore.edit {
             it[Keys.CUSTOM_BG_PATH] = filePath
             it[Keys.CUSTOM_BG_TYPE] = type.name
+        }
+    }
+
+    suspend fun applyBackgroundFraming(
+        scale: Float,
+        offsetX: Float,
+        offsetY: Float,
+        fitMode: CustomVideoFitMode,
+    ) {
+        context.lunaDataStore.edit {
+            it[Keys.CUSTOM_BG_SCALE] = scale.coerceIn(1.0f, 2.2f)
+            it[Keys.CUSTOM_BG_OFFSET_X] = offsetX.coerceIn(-1f, 1f)
+            it[Keys.CUSTOM_BG_OFFSET_Y] = offsetY.coerceIn(-1f, 1f)
+            it[Keys.CUSTOM_VIDEO_FIT_MODE] = fitMode.name
         }
     }
 
@@ -170,6 +241,22 @@ class LunaSettingsRepository(private val context: Context) {
 
     suspend fun setCustomTextAlpha(alpha: Float) {
         context.lunaDataStore.edit { it[Keys.CUSTOM_TEXT_ALPHA] = alpha.coerceIn(0.30f, 1.0f) }
+    }
+
+    suspend fun setCustomBackgroundScale(scale: Float) {
+        context.lunaDataStore.edit { it[Keys.CUSTOM_BG_SCALE] = scale.coerceIn(1.0f, 2.2f) }
+    }
+
+    suspend fun setCustomBackgroundOffsetX(offsetX: Float) {
+        context.lunaDataStore.edit { it[Keys.CUSTOM_BG_OFFSET_X] = offsetX.coerceIn(-1f, 1f) }
+    }
+
+    suspend fun setCustomBackgroundOffsetY(offsetY: Float) {
+        context.lunaDataStore.edit { it[Keys.CUSTOM_BG_OFFSET_Y] = offsetY.coerceIn(-1f, 1f) }
+    }
+
+    suspend fun setCustomVideoFitMode(fitMode: CustomVideoFitMode) {
+        context.lunaDataStore.edit { it[Keys.CUSTOM_VIDEO_FIT_MODE] = fitMode.name }
     }
 
     suspend fun setCustomVideoAudioEnabled(enabled: Boolean) {
@@ -200,6 +287,10 @@ class LunaSettingsRepository(private val context: Context) {
         context.lunaDataStore.edit { it[Keys.SHOW_KEY_HINTS] = enabled }
     }
 
+    suspend fun setSwipeUpForHintEnabled(enabled: Boolean) {
+        context.lunaDataStore.edit { it[Keys.SWIPE_UP_FOR_HINT_ENABLED] = enabled }
+    }
+
     suspend fun setQuickEmojiBarEnabled(enabled: Boolean) {
         context.lunaDataStore.edit { it[Keys.QUICK_EMOJI_BAR_ENABLED] = enabled }
     }
@@ -214,6 +305,10 @@ class LunaSettingsRepository(private val context: Context) {
 
     suspend fun setHapticStrengthMs(strengthMs: Int) {
         context.lunaDataStore.edit { it[Keys.HAPTIC_STRENGTH_MS] = strengthMs.coerceIn(8, 40) }
+    }
+
+    suspend fun setHapticProfile(profile: HapticProfile) {
+        context.lunaDataStore.edit { it[Keys.HAPTIC_PROFILE] = profile.name }
     }
 
     suspend fun setKeyPopupEnabled(enabled: Boolean) {
@@ -240,6 +335,10 @@ class LunaSettingsRepository(private val context: Context) {
         context.lunaDataStore.edit { it[Keys.SWIPE_BACKSPACE_WORD] = enabled }
     }
 
+    suspend fun setSpacebarCursorSensitivity(sensitivity: Float) {
+        context.lunaDataStore.edit { it[Keys.SPACEBAR_CURSOR_SENSITIVITY] = sensitivity.coerceIn(0.6f, 2.0f) }
+    }
+
     suspend fun setIncognitoMode(enabled: Boolean) {
         context.lunaDataStore.edit { it[Keys.INCOGNITO_MODE] = enabled }
     }
@@ -252,6 +351,10 @@ class LunaSettingsRepository(private val context: Context) {
         context.lunaDataStore.edit { it[Keys.KEYBOARD_HEIGHT_SCALE] = scale.coerceIn(0.80f, 1.25f) }
     }
 
+    suspend fun setKeyboardBottomPaddingDp(paddingDp: Int) {
+        context.lunaDataStore.edit { it[Keys.KEYBOARD_BOTTOM_PADDING_DP] = paddingDp.coerceIn(0, 36) }
+    }
+
     suspend fun setOneHandedMode(mode: OneHandedMode) {
         context.lunaDataStore.edit { it[Keys.ONE_HANDED_MODE] = mode.name }
     }
@@ -261,6 +364,12 @@ class LunaSettingsRepository(private val context: Context) {
         context.lunaDataStore.edit { prefs ->
             val current = prefs[Keys.TOTAL_WORDS_TYPED] ?: 0
             prefs[Keys.TOTAL_WORDS_TYPED] = (current + delta).coerceAtLeast(0)
+        }
+    }
+
+    suspend fun resetWordsTyped() {
+        context.lunaDataStore.edit { prefs ->
+            prefs[Keys.TOTAL_WORDS_TYPED] = 0
         }
     }
 
@@ -297,9 +406,29 @@ class LunaSettingsRepository(private val context: Context) {
                     prefs[Keys.KEY_SOUND_PROFILE] = it.name
                 }
             }
+            obj.optString("hapticProfile").takeIf { it.isNotBlank() }?.let { raw ->
+                runCatching { HapticProfile.valueOf(raw) }.getOrNull()?.let {
+                    prefs[Keys.HAPTIC_PROFILE] = it.name
+                }
+            }
+            obj.optString("customVideoFitMode").takeIf { it.isNotBlank() }?.let { raw ->
+                runCatching { CustomVideoFitMode.valueOf(raw) }.getOrNull()?.let {
+                    prefs[Keys.CUSTOM_VIDEO_FIT_MODE] = it.name
+                }
+            }
+            if (obj.has("keyBorderGlowEnabled")) prefs[Keys.KEY_BORDER_GLOW_ENABLED] = obj.optBoolean("keyBorderGlowEnabled")
+            if (obj.has("animationTargetFps")) {
+                val fps = obj.optInt("animationTargetFps", 90)
+                prefs[Keys.ANIMATION_TARGET_FPS] = when {
+                    fps >= 120 -> 120
+                    fps >= 90 -> 90
+                    else -> 60
+                }
+            }
             if (obj.has("keySoundEnabled")) prefs[Keys.KEY_SOUND_ENABLED] = obj.optBoolean("keySoundEnabled")
             if (obj.has("showNumberRow")) prefs[Keys.SHOW_NUMBER_ROW] = obj.optBoolean("showNumberRow")
             if (obj.has("showKeyHints")) prefs[Keys.SHOW_KEY_HINTS] = obj.optBoolean("showKeyHints")
+            if (obj.has("swipeUpForHintEnabled")) prefs[Keys.SWIPE_UP_FOR_HINT_ENABLED] = obj.optBoolean("swipeUpForHintEnabled")
             if (obj.has("quickEmojiBarEnabled")) {
                 prefs[Keys.QUICK_EMOJI_BAR_ENABLED] = obj.optBoolean("quickEmojiBarEnabled")
             }
@@ -307,9 +436,25 @@ class LunaSettingsRepository(private val context: Context) {
             if (obj.has("autoSpaceAfterPunctuation")) {
                 prefs[Keys.AUTO_SPACE_AFTER_PUNCT] = obj.optBoolean("autoSpaceAfterPunctuation")
             }
+            if (obj.has("spacebarCursorSensitivity")) {
+                prefs[Keys.SPACEBAR_CURSOR_SENSITIVITY] = obj.optDouble("spacebarCursorSensitivity", 1.0)
+                    .toFloat().coerceIn(0.6f, 2.0f)
+            }
             if (obj.has("keyboardHeightScale")) {
                 prefs[Keys.KEYBOARD_HEIGHT_SCALE] = obj.optDouble("keyboardHeightScale", 1.0)
                     .toFloat().coerceIn(0.80f, 1.25f)
+            }
+            if (obj.has("keyboardBottomPaddingDp")) {
+                prefs[Keys.KEYBOARD_BOTTOM_PADDING_DP] = obj.optInt("keyboardBottomPaddingDp", 0).coerceIn(0, 36)
+            }
+            if (obj.has("customBackgroundScale")) {
+                prefs[Keys.CUSTOM_BG_SCALE] = obj.optDouble("customBackgroundScale", 1.0).toFloat().coerceIn(1.0f, 2.2f)
+            }
+            if (obj.has("customBackgroundOffsetX")) {
+                prefs[Keys.CUSTOM_BG_OFFSET_X] = obj.optDouble("customBackgroundOffsetX", 0.0).toFloat().coerceIn(-1f, 1f)
+            }
+            if (obj.has("customBackgroundOffsetY")) {
+                prefs[Keys.CUSTOM_BG_OFFSET_Y] = obj.optDouble("customBackgroundOffsetY", 0.0).toFloat().coerceIn(-1f, 1f)
             }
             obj.optJSONObject("textShortcuts")?.let { shortcutsObj ->
                 val map = mutableMapOf<String, String>()
@@ -340,16 +485,25 @@ class LunaSettingsRepository(private val context: Context) {
             prefs[Keys.FONT_STYLE] = defaults.fontStyle.name
             prefs[Keys.KEY_TAP_EFFECT] = defaults.keyTapEffect.name
             prefs[Keys.KEY_SHAPE_STYLE] = defaults.keyShapeStyle.name
+            prefs[Keys.KEY_BORDER_GLOW_ENABLED] = defaults.keyBorderGlowEnabled
             prefs[Keys.ANIMATION_TARGET_FPS] = defaults.animationTargetFps
             prefs[Keys.CUSTOM_BG_PATH] = ""
             prefs[Keys.CUSTOM_BG_TYPE] = CustomBackgroundType.NONE.name
+            prefs[Keys.CUSTOM_BG_SCALE] = defaults.customBackgroundScale
+            prefs[Keys.CUSTOM_BG_OFFSET_X] = defaults.customBackgroundOffsetX
+            prefs[Keys.CUSTOM_BG_OFFSET_Y] = defaults.customBackgroundOffsetY
+            prefs[Keys.CUSTOM_VIDEO_FIT_MODE] = defaults.customVideoFitMode.name
             prefs[Keys.KEY_SOUND_ENABLED] = defaults.keySoundEnabled
             prefs[Keys.KEY_SOUND_PROFILE] = defaults.keySoundProfile.name
             prefs[Keys.SHOW_NUMBER_ROW] = defaults.showNumberRow
             prefs[Keys.SHOW_KEY_HINTS] = defaults.showKeyHints
+            prefs[Keys.SWIPE_UP_FOR_HINT_ENABLED] = defaults.swipeUpForHintEnabled
             prefs[Keys.QUICK_EMOJI_BAR_ENABLED] = defaults.quickEmojiBarEnabled
             prefs[Keys.LONG_PRESS_DELAY_MS] = defaults.longPressDelayMs
+            prefs[Keys.HAPTIC_PROFILE] = defaults.hapticProfile.name
+            prefs[Keys.SPACEBAR_CURSOR_SENSITIVITY] = defaults.spacebarCursorSensitivity
             prefs[Keys.KEYBOARD_HEIGHT_SCALE] = defaults.keyboardHeightScale
+            prefs[Keys.KEYBOARD_BOTTOM_PADDING_DP] = defaults.keyboardBottomPaddingDp
             prefs[Keys.ONE_HANDED_MODE] = defaults.oneHandedMode.name
         }
     }
@@ -447,19 +601,29 @@ class LunaSettingsRepository(private val context: Context) {
     companion object {
         fun encodeBackupJson(prefs: KeyboardPreferences): String {
             val obj = JSONObject().apply {
-                put("version", 2)
+                put("version", 3)
                 put("themeMode", prefs.themeMode.name)
                 put("fontStyle", prefs.fontStyle.name)
                 put("keyTapEffect", prefs.keyTapEffect.name)
                 put("keyShapeStyle", prefs.keyShapeStyle.name)
+                put("keyBorderGlowEnabled", prefs.keyBorderGlowEnabled)
+                put("animationTargetFps", prefs.animationTargetFps)
                 put("keySoundProfile", prefs.keySoundProfile.name)
                 put("keySoundEnabled", prefs.keySoundEnabled)
+                put("hapticProfile", prefs.hapticProfile.name)
                 put("showNumberRow", prefs.showNumberRow)
                 put("showKeyHints", prefs.showKeyHints)
+                put("swipeUpForHintEnabled", prefs.swipeUpForHintEnabled)
                 put("quickEmojiBarEnabled", prefs.quickEmojiBarEnabled)
                 put("autoCorrectEnabled", prefs.autoCorrectEnabled)
                 put("autoSpaceAfterPunctuation", prefs.autoSpaceAfterPunctuation)
+                put("spacebarCursorSensitivity", prefs.spacebarCursorSensitivity.toDouble())
                 put("keyboardHeightScale", prefs.keyboardHeightScale.toDouble())
+                put("keyboardBottomPaddingDp", prefs.keyboardBottomPaddingDp)
+                put("customBackgroundScale", prefs.customBackgroundScale.toDouble())
+                put("customBackgroundOffsetX", prefs.customBackgroundOffsetX.toDouble())
+                put("customBackgroundOffsetY", prefs.customBackgroundOffsetY.toDouble())
+                put("customVideoFitMode", prefs.customVideoFitMode.name)
                 val shortcuts = JSONObject()
                 prefs.textShortcuts.forEach { (k, v) -> shortcuts.put(k, v) }
                 put("textShortcuts", shortcuts)
@@ -469,6 +633,47 @@ class LunaSettingsRepository(private val context: Context) {
             }
             return obj.toString()
         }
+    }
+
+    private fun decodeUserVaultVideos(json: String?): List<VaultVideoItem> {
+        if (json.isNullOrBlank()) return emptyList()
+        return runCatching {
+            val arr = JSONArray(json)
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val obj = arr.optJSONObject(i) ?: continue
+                    val id = obj.optString("id")
+                    val title = obj.optString("title")
+                    val url = obj.optString("url")
+                    if (id.isNotBlank() && url.isNotBlank()) {
+                        add(
+                            VaultVideoItem(
+                                id = id,
+                                title = title.ifBlank { "Custom Video" },
+                                subtitle = obj.optString("subtitle").ifBlank { url },
+                                url = url,
+                                isUserAdded = true,
+                            )
+                        )
+                    }
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun encodeUserVaultVideos(items: List<VaultVideoItem>): String {
+        val arr = JSONArray()
+        items.forEach { item ->
+            arr.put(
+                JSONObject().apply {
+                    put("id", item.id)
+                    put("title", item.title)
+                    put("subtitle", item.subtitle)
+                    put("url", item.url)
+                }
+            )
+        }
+        return arr.toString()
     }
 
     private fun decodeClipboardHistory(json: String?): List<String> {

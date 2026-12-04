@@ -231,6 +231,7 @@ class LunaInputMethodService : InputMethodService() {
                                 view = rootComposeView,
                                 enabled = prefs.hapticEnabled,
                                 strengthMs = prefs.hapticStrengthMs,
+                                profile = prefs.hapticProfile,
                             )
                             keySoundHelper.playKeyTap(
                                 enabled = prefs.keySoundEnabled,

@@ -15,6 +15,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
+import com.example.data.CustomVideoFitMode
+import com.example.data.HapticProfile
 import com.example.data.KeyTapEffect
 import com.example.data.KeyboardPreferences
 import com.example.data.LunaSettingsRepository
@@ -123,6 +125,9 @@ class ExampleRobolectricTest {
         composeTestRule.waitForIdle()
         assertEquals(KeyTapEffect.SPARK_BURST, selectedTapEffect)
 
+        composeTestRule.onNodeWithTag("fps_120").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("switch_key_border_glow").performScrollTo().assertIsDisplayed()
+
         composeTestRule.onNodeWithTag("theme_midnight_galaxy").performScrollTo().assertIsDisplayed().performClick()
         composeTestRule.waitForIdle()
         assertEquals(LunaThemeMode.MIDNIGHT_GALAXY, selectedTheme)
@@ -135,23 +140,39 @@ class ExampleRobolectricTest {
 
         composeTestRule.onNodeWithTag("nav_wallpaper").performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("wallpaper_empty_state").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("wallpaper_vault_list").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("vault_filter_portrait").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("vault_card_vault_gozahy").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("vault_card_vault_uya28e").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("wallpaper_open_studio_button").performScrollTo().performClick()
         composeTestRule.waitForIdle()
         assertEquals(CompanionTab.STUDIO, currentTab)
     }
 
     @Test
-    fun `backup json encodes v2 preferences cleanly`() {
+    fun `backup json encodes v3 preferences cleanly`() {
         val prefs = KeyboardPreferences(
             themeMode = LunaThemeMode.MIDNIGHT_GALAXY,
             keyTapEffect = KeyTapEffect.SPARK_BURST,
+            animationTargetFps = 120,
+            keyBorderGlowEnabled = false,
+            customBackgroundScale = 1.4f,
+            customBackgroundOffsetY = -0.25f,
+            customVideoFitMode = CustomVideoFitMode.FIT_BLUR,
+            hapticProfile = HapticProfile.MECHANICAL_CLICK,
+            swipeUpForHintEnabled = false,
+            spacebarCursorSensitivity = 1.5f,
+            keyboardBottomPaddingDp = 16,
             textShortcuts = mapOf("gm" to "Good morning!"),
             customWords = setOf("LunaKey"),
         )
         val backup = LunaSettingsRepository.encodeBackupJson(prefs)
         assertTrue(backup.contains("MIDNIGHT_GALAXY"))
         assertTrue(backup.contains("SPARK_BURST"))
+        assertTrue(backup.contains("\"version\":3"))
+        assertTrue(backup.contains("FIT_BLUR"))
+        assertTrue(backup.contains("MECHANICAL_CLICK"))
+        assertTrue(backup.contains("\"keyboardBottomPaddingDp\":16"))
         assertTrue(backup.contains("Good morning!"))
         assertTrue(backup.contains("LunaKey"))
     }

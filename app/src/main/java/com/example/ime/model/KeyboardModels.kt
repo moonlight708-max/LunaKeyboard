@@ -26,6 +26,9 @@ enum class TextEditAction {
     CASE_TITLE,
     INSERT_DATE,
     INSERT_TIME,
+    WRAP_QUOTES,
+    WRAP_PARENS,
+    DUPLICATE_LINE,
 }
 
 enum class ShiftState {

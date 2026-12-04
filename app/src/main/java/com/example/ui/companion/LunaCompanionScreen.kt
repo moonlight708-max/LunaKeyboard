@@ -53,6 +53,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.CustomVideoFitMode
+import com.example.data.HapticProfile
 import com.example.data.KeyShapeStyle
 import com.example.data.KeySoundProfile
 import com.example.data.KeyTapEffect
@@ -60,6 +62,9 @@ import com.example.data.KeyboardPreferences
 import com.example.data.LunaFontStyle
 import com.example.data.LunaThemeMode
 import com.example.data.OneHandedMode
+import com.example.data.VaultVideoItem
+import com.example.data.VaultVideoMetadata
+import com.example.data.WallpaperVaultCatalog
 import com.example.dictionary.EnglishDictionary
 import com.example.dictionary.SuggestionResult
 
@@ -81,11 +86,14 @@ fun LunaCompanionScreen(
     onThemeModeChange: (LunaThemeMode) -> Unit,
     onFontStyleChange: (LunaFontStyle) -> Unit = {},
     onKeyShapeStyleChange: (KeyShapeStyle) -> Unit = {},
+    onKeyBorderGlowChange: (Boolean) -> Unit = {},
     onKeyTapEffectChange: (KeyTapEffect) -> Unit = {},
     onShowNumberRowChange: (Boolean) -> Unit,
     onShowKeyHintsChange: (Boolean) -> Unit = {},
+    onSwipeUpForHintChange: (Boolean) -> Unit = {},
     onQuickEmojiBarChange: (Boolean) -> Unit = {},
     onLongPressDelayChange: (Int) -> Unit = {},
+    onSpacebarCursorSensitivityChange: (Float) -> Unit = {},
     onAutoCorrectChange: (Boolean) -> Unit,
     onAutoCapChange: (Boolean) -> Unit,
     onDoubleSpacePeriodChange: (Boolean) -> Unit,
@@ -94,9 +102,11 @@ fun LunaCompanionScreen(
     onKeyPopupChange: (Boolean) -> Unit,
     onHapticEnabledChange: (Boolean) -> Unit,
     onHapticStrengthChange: (Int) -> Unit,
+    onHapticProfileChange: (HapticProfile) -> Unit = {},
     onAddCustomWord: (String) -> Unit,
     onRemoveCustomWord: (String) -> Unit,
     onKeyboardHeightScaleChange: (Float) -> Unit = {},
+    onKeyboardBottomPaddingChange: (Int) -> Unit = {},
     onOneHandedModeChange: (OneHandedMode) -> Unit = {},
     onAddTextShortcut: (String, String) -> Unit = { _, _ -> },
     onRemoveTextShortcut: (String) -> Unit = {},
@@ -106,6 +116,11 @@ fun LunaCompanionScreen(
     onCustomBackgroundDimChange: (Float) -> Unit = {},
     onCustomKeyAlphaChange: (Float) -> Unit = {},
     onCustomTextAlphaChange: (Float) -> Unit = {},
+    onCustomBackgroundScaleChange: (Float) -> Unit = {},
+    onCustomBackgroundOffsetXChange: (Float) -> Unit = {},
+    onCustomBackgroundOffsetYChange: (Float) -> Unit = {},
+    onCustomVideoFitModeChange: (CustomVideoFitMode) -> Unit = {},
+    onApplyFramingPreset: (Float, Float, Float, CustomVideoFitMode) -> Unit = { _, _, _, _ -> },
     onCustomVideoAudioEnabledChange: (Boolean) -> Unit = {},
     onCustomVideoVolumeChange: (Float) -> Unit = {},
     onKeySoundEnabledChange: (Boolean) -> Unit = {},
@@ -115,7 +130,17 @@ fun LunaCompanionScreen(
     onIncognitoModeChange: (Boolean) -> Unit = {},
     onImportBackupJson: (String, (Boolean) -> Unit) -> Unit = { _, _ -> },
     onResetVisualDefaults: () -> Unit = {},
-    onApplyBundledWallpaper: (BundledVideoWallpaper) -> Unit = {},
+    onResetWordsTyped: () -> Unit = {},
+    vaultVideos: List<VaultVideoItem> = WallpaperVaultCatalog.builtInVideos,
+    vaultMetadata: Map<String, VaultVideoMetadata> = emptyMap(),
+    vaultDownloadProgress: Map<String, Int> = emptyMap(),
+    vaultErrors: Map<String, String> = emptyMap(),
+    isProbingVaultOrientations: Boolean = false,
+    onApplyVaultVideo: (VaultVideoItem) -> Unit = {},
+    onDownloadAllVaultVideos: () -> Unit = {},
+    onProbeVaultOrientations: () -> Unit = {},
+    onDeleteCachedVaultVideo: (VaultVideoItem) -> Unit = {},
+    onAddCustomVaultUrl: (String, String, (String) -> Unit) -> Unit = { _, _, _ -> },
 ) {
     val colorScheme = MaterialTheme.colorScheme
 
@@ -295,6 +320,7 @@ fun LunaCompanionScreen(
                                     onThemeModeChange = onThemeModeChange,
                                     onFontStyleChange = onFontStyleChange,
                                     onKeyShapeStyleChange = onKeyShapeStyleChange,
+                                    onKeyBorderGlowChange = onKeyBorderGlowChange,
                                     onKeyTapEffectChange = onKeyTapEffectChange,
                                     onAnimationTargetFpsChange = onAnimationTargetFpsChange,
                                     onPickCustomBackgroundUri = onPickCustomBackgroundUri,
@@ -308,21 +334,42 @@ fun LunaCompanionScreen(
                                     onKeySoundVolumeChange = onKeySoundVolumeChange,
                                     onKeySoundProfileChange = onKeySoundProfileChange,
                                     onKeyboardHeightScaleChange = onKeyboardHeightScaleChange,
+                                    onKeyboardBottomPaddingChange = onKeyboardBottomPaddingChange,
                                     onOneHandedModeChange = onOneHandedModeChange,
                                     onShowNumberRowChange = onShowNumberRowChange,
                                     onShowKeyHintsChange = onShowKeyHintsChange,
+                                    onSwipeUpForHintChange = onSwipeUpForHintChange,
                                     onQuickEmojiBarChange = onQuickEmojiBarChange,
                                     onLongPressDelayChange = onLongPressDelayChange,
+                                    onSpacebarCursorSensitivityChange = onSpacebarCursorSensitivityChange,
                                     onKeyPopupChange = onKeyPopupChange,
                                     onHapticEnabledChange = onHapticEnabledChange,
                                     onHapticStrengthChange = onHapticStrengthChange,
+                                    onHapticProfileChange = onHapticProfileChange,
                                     onAutoFullscreenChange = onAutoFullscreenChange,
                                     onToggleIncognito = { onIncognitoModeChange(!preferences.incognitoMode) },
                                     onTestHaptic = onTestHaptic,
                                 )
                                 CompanionTab.WALLPAPER -> WallpaperTab(
                                     preferences = preferences,
-                                    onApplyBundledVideo = onApplyBundledWallpaper,
+                                    vaultVideos = vaultVideos,
+                                    vaultMetadata = vaultMetadata,
+                                    downloadProgress = vaultDownloadProgress,
+                                    vaultErrors = vaultErrors,
+                                    isProbingOrientations = isProbingVaultOrientations,
+                                    onApplyVaultVideo = onApplyVaultVideo,
+                                    onDownloadAllVaultVideos = onDownloadAllVaultVideos,
+                                    onProbeOrientations = onProbeVaultOrientations,
+                                    onDeleteCachedVaultVideo = onDeleteCachedVaultVideo,
+                                    onAddCustomVaultUrl = onAddCustomVaultUrl,
+                                    onClearCustomBackground = onClearCustomBackground,
+                                    onCustomBackgroundScaleChange = onCustomBackgroundScaleChange,
+                                    onCustomBackgroundOffsetXChange = onCustomBackgroundOffsetXChange,
+                                    onCustomBackgroundOffsetYChange = onCustomBackgroundOffsetYChange,
+                                    onCustomVideoFitModeChange = onCustomVideoFitModeChange,
+                                    onApplyFramingPreset = onApplyFramingPreset,
+                                    onCustomBackgroundDimChange = onCustomBackgroundDimChange,
+                                    onCustomVideoAudioEnabledChange = onCustomVideoAudioEnabledChange,
                                     onOpenStudio = { onSelectTab(CompanionTab.STUDIO) },
                                 )
                                 CompanionTab.TYPING -> TypingTab(
@@ -341,6 +388,7 @@ fun LunaCompanionScreen(
                                     onRemoveTextShortcut = onRemoveTextShortcut,
                                     onImportBackupJson = onImportBackupJson,
                                     onResetVisualDefaults = onResetVisualDefaults,
+                                    onResetWordsTyped = onResetWordsTyped,
                                 )
                             }
                         }
