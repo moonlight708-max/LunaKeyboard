@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -40,6 +41,7 @@ import com.example.data.CustomVideoFitMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.FileInputStream
 import kotlin.math.max
 
 data class VideoTransformParams(
@@ -138,6 +140,7 @@ fun CustomMediaBackdrop(
     offsetX: Float = 0f,
     offsetY: Float = 0f,
     videoFitMode: CustomVideoFitMode = CustomVideoFitMode.SMART_CROP,
+    posterPath: String? = null,
     modifier: Modifier = Modifier,
 ) {
     val safeDim = dimAlpha.coerceIn(0.0f, 0.85f)
@@ -218,6 +221,7 @@ fun CustomMediaBackdrop(
                     offsetX = safeOffsetX,
                     offsetY = safeOffsetY,
                     fitMode = videoFitMode,
+                    posterPath = posterPath,
                     modifier = Modifier.matchParentSize(),
                 )
             }
@@ -268,6 +272,7 @@ private fun LoopingVideoBackdrop(
     offsetX: Float,
     offsetY: Float,
     fitMode: CustomVideoFitMode,
+    posterPath: String? = null,
     modifier: Modifier = Modifier,
 ) {
     var activePlayer by remember(videoPath) { mutableStateOf<MediaPlayer?>(null) }
@@ -275,6 +280,19 @@ private fun LoopingVideoBackdrop(
     val framingController = remember(videoPath) { VideoFramingController() }
     val latestVolume by rememberUpdatedState(volume.coerceIn(0f, 1f))
     val lifecycleOwner = LocalLifecycleOwner.current
+
+    val posterBitmap by produceState<ImageBitmap?>(initialValue = null, key1 = posterPath) {
+        value = if (posterPath.isNullOrBlank()) {
+            null
+        } else {
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    val file = File(posterPath)
+                    if (file.exists()) BitmapFactory.decodeFile(file.absolutePath)?.asImageBitmap() else null
+                }.getOrNull()
+            }
+        }
+    }
 
     LaunchedEffect(activePlayer, latestVolume) {
         runCatching {
@@ -380,9 +398,25 @@ private fun LoopingVideoBackdrop(
             modifier = Modifier.matchParentSize(),
         )
 
+        if (isBuffering && posterBitmap != null) {
+            Image(
+                bitmap = posterBitmap!!,
+                contentDescription = null,
+                contentScale = if (fitMode == CustomVideoFitMode.FIT_BLUR) ContentScale.Fit else ContentScale.Crop,
+                modifier = Modifier
+                    .matchParentSize()
+                    .graphicsLayer {
+                        scaleX = zoomScale
+                        scaleY = zoomScale
+                        translationX = -offsetX * size.width * 0.25f * zoomScale
+                        translationY = -offsetY * size.height * 0.25f * zoomScale
+                    },
+            )
+        }
+
         if (isBuffering) {
             CircularProgressIndicator(
-                color = Color.White.copy(alpha = 0.72f),
+                color = Color.White.copy(alpha = 0.85f),
                 strokeWidth = 2.dp,
                 modifier = Modifier
                     .align(Alignment.Center),
@@ -426,7 +460,9 @@ private fun attachVideoListener(
                 if (isRemote) {
                     setDataSource(textureView.context, Uri.parse(videoPath))
                 } else {
-                    setDataSource(videoPath)
+                    FileInputStream(videoPath).use { fis ->
+                        setDataSource(fis.fd)
+                    }
                 }
                 setSurface(surface)
                 isLooping = true
@@ -441,6 +477,12 @@ private fun attachVideoListener(
                         textureView.height.takeIf { it > 0 } ?: height,
                     )
                 }
+                setOnInfoListener { _, what, _ ->
+                    if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) {
+                        onReadyStateChanged(true)
+                    }
+                    false
+                }
                 setOnPreparedListener { prepared ->
                     framingController.videoWidth = prepared.videoWidth
                     framingController.videoHeight = prepared.videoHeight
@@ -451,8 +493,8 @@ private fun attachVideoListener(
                     )
                     val currentVol = volumeProvider().coerceIn(0f, 1f)
                     prepared.setVolume(currentVol, currentVol)
-                    onReadyStateChanged(true)
                     prepared.start()
+                    textureView.postDelayed({ onReadyStateChanged(true) }, 140L)
                 }
                 setOnErrorListener { _, _, _ ->
                     onReadyStateChanged(true)
@@ -488,7 +530,9 @@ private fun attachVideoListener(
             return true
         }
 
-        override fun onSurfaceTextureUpdated(surface: SurfaceTexture) = Unit
+        override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {
+            onReadyStateChanged(true)
+        }
     }
 
     if (textureView.isAvailable) {

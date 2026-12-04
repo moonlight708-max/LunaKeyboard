@@ -241,13 +241,8 @@ object WallpaperVaultRepository {
             )
 
             if (!hasThumb) {
-                val targetTimeUs = when {
-                    duration > 1500L -> 800_000L
-                    duration > 400L -> (duration * 350L)
-                    else -> 0L
-                }
                 val rawFrame = runCatching {
-                    retriever.getFrameAtTime(targetTimeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                    retriever.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
                 }.getOrNull() ?: runCatching { retriever.frameAtTime }.getOrNull()
 
                 if (rawFrame != null && saveScaledThumb(rawFrame, thumbFile)) {
@@ -303,6 +298,7 @@ object WallpaperVaultRepository {
     suspend fun downloadAndCacheVideo(
         context: Context,
         item: VaultVideoItem,
+        maxAutoBytes: Long = MAX_VAULT_VIDEO_BYTES,
         onProgress: (Int) -> Unit = {},
     ): Result<VaultVideoMetadata> = withContext(Dispatchers.IO) {
         runCatching {
@@ -319,8 +315,8 @@ object WallpaperVaultRepository {
                 var redirects = 0
                 while (redirects < 4) {
                     val conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
-                        connectTimeout = 15_000
-                        readTimeout = 30_000
+                        connectTimeout = 10_000
+                        readTimeout = 20_000
                         instanceFollowRedirects = true
                         setRequestProperty("User-Agent", "LunaKeyboard/2.1 Android")
                         setRequestProperty("Accept", "video/mp4,video/*,*/*")
@@ -346,17 +342,20 @@ object WallpaperVaultRepository {
                 }
 
                 val totalBytes = conn.contentLengthLong
+                if (totalBytes > maxAutoBytes) {
+                    error("Clip larger than pre-cache limit")
+                }
                 conn.inputStream.use { input ->
                     FileOutputStream(tempFile).use { output ->
-                        val buffer = ByteArray(16 * 1024)
+                        val buffer = ByteArray(64 * 1024)
                         var downloaded = 0L
                         var lastReportedPct = -1
                         while (true) {
                             val read = input.read(buffer)
                             if (read <= 0) break
                             downloaded += read
-                            if (downloaded > MAX_VAULT_VIDEO_BYTES) {
-                                error("Video exceeds 120 MB limit")
+                            if (downloaded > maxAutoBytes) {
+                                error("Video exceeds size limit")
                             }
                             output.write(buffer, 0, read)
                             if (totalBytes > 0L) {
@@ -385,7 +384,7 @@ object WallpaperVaultRepository {
                     val r = MediaMetadataRetriever()
                     runCatching {
                         r.setDataSource(target.absolutePath)
-                        val frame = r.getFrameAtTime(600_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                        val frame = r.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
                             ?: r.frameAtTime
                         if (frame != null) saveScaledThumb(frame, thumbFile)
                     }

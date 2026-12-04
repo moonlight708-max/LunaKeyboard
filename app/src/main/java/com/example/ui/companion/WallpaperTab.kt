@@ -12,6 +12,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -76,6 +77,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -180,6 +182,14 @@ fun WallpaperTab(
         else -> CustomBackgroundType.NONE
     }
     val hasActivePreview = activeMediaType != CustomBackgroundType.NONE && activeMediaPath.isNotBlank()
+    val activePosterPath = when {
+        previewingVaultVideo != null -> vaultThumbnails[previewingVaultVideo.id]
+        activeMediaPath.isNotBlank() -> {
+            val matchedId = vaultMetadata.entries.firstOrNull { it.value.localPath == activeMediaPath }?.key
+            matchedId?.let { vaultThumbnails[it] }
+        }
+        else -> null
+    }
 
     val filteredVideos = remember(vaultVideos, vaultMetadata, selectedFilter) {
         vaultVideos.filter { item ->
@@ -341,6 +351,7 @@ fun WallpaperTab(
                             offsetX = latestOffsetX,
                             offsetY = latestOffsetY,
                             videoFitMode = preferences.customVideoFitMode,
+                            posterPath = activePosterPath,
                             modifier = Modifier.matchParentSize(),
                         )
                     }
@@ -1327,6 +1338,7 @@ private fun VaultVideoPreviewCard(
                     offsetX = 0f,
                     offsetY = if (orientation == VideoOrientation.PORTRAIT) -0.18f else 0f,
                     videoFitMode = CustomVideoFitMode.SMART_CROP,
+                    posterPath = thumbnailPath,
                     modifier = Modifier.matchParentSize(),
                 )
             } else if (thumbBitmap != null) {
@@ -1334,6 +1346,7 @@ private fun VaultVideoPreviewCard(
                     bitmap = thumbBitmap!!,
                     contentDescription = "${item.title} preview",
                     contentScale = ContentScale.Crop,
+                    alignment = BiasAlignment(0f, -0.25f),
                     modifier = Modifier.matchParentSize(),
                 )
             } else {
@@ -1443,21 +1456,51 @@ private fun VaultVideoPreviewCard(
             }
         }
 
-        // Video Title + Status line
+        // Video Title + Active Badge + Delete Cache Icon
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = item.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = if (isActive) colorScheme.onPrimaryContainer else colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = item.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isActive) colorScheme.onPrimaryContainer else colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (isActive) {
+                        Row(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(colorScheme.primary.copy(alpha = 0.18f))
+                                .padding(horizontal = 8.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.CheckCircle,
+                                contentDescription = "Active",
+                                tint = colorScheme.primary,
+                                modifier = Modifier.size(12.dp),
+                            )
+                            Text(
+                                text = "Active",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = colorScheme.primary,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        }
+                    }
+                }
                 Text(
                     text = when {
                         metadata?.isCached == true -> "${metadata.aspectRatioLabel} • Offline cached"
@@ -1470,6 +1513,21 @@ private fun VaultVideoPreviewCard(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+
+            if (metadata?.isCached == true) {
+                IconButton(
+                    onClick = onDeleteCache,
+                    modifier = Modifier
+                        .size(44.dp)
+                        .testTag("vault_delete_${item.id}"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.DeleteOutline,
+                        contentDescription = "Remove cached video",
+                        tint = colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
 
         if (errorMessage != null) {
@@ -1480,7 +1538,7 @@ private fun VaultVideoPreviewCard(
             )
         }
 
-        // Action Row: Try on Keyboard + Download & Apply + Active/Delete
+        // Action Row: Clean 2-button horizontal layout (never wraps letters vertically)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1488,8 +1546,9 @@ private fun VaultVideoPreviewCard(
         ) {
             OutlinedButton(
                 onClick = onPreviewOnKeyboard,
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                 modifier = Modifier
-                    .heightIn(min = 48.dp)
+                    .heightIn(min = 46.dp)
                     .testTag("vault_preview_keyboard_${item.id}"),
             ) {
                 Icon(
@@ -1497,17 +1556,23 @@ private fun VaultVideoPreviewCard(
                     contentDescription = null,
                     modifier = Modifier.size(16.dp),
                 )
-                Spacer(modifier = Modifier.width(5.dp))
-                Text(if (isPreviewingOnKeyboard) "Stop" else "Try Fit", maxLines = 1)
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = if (isPreviewingOnKeyboard) "Stop" else "Try Fit",
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
 
             if (progressPct != null) {
                 FilledTonalButton(
                     onClick = {},
                     enabled = false,
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                     modifier = Modifier
                         .weight(1f)
-                        .heightIn(min = 48.dp)
+                        .heightIn(min = 46.dp)
                         .testTag("vault_downloading_${item.id}"),
                 ) {
                     CircularProgressIndicator(
@@ -1515,14 +1580,19 @@ private fun VaultVideoPreviewCard(
                         strokeWidth = 2.dp,
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("$progressPct%")
+                    Text(
+                        text = "$progressPct%",
+                        maxLines = 1,
+                        softWrap = false,
+                    )
                 }
             } else if (isActive) {
                 FilledTonalButton(
                     onClick = onApply,
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                     modifier = Modifier
                         .weight(1f)
-                        .heightIn(min = 48.dp)
+                        .heightIn(min = 46.dp)
                         .testTag("vault_apply_${item.id}"),
                 ) {
                     Icon(
@@ -1531,14 +1601,20 @@ private fun VaultVideoPreviewCard(
                         modifier = Modifier.size(17.dp),
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Auto Frame")
+                    Text(
+                        text = "Auto Frame",
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             } else if (metadata?.isCached == true) {
                 Button(
                     onClick = onApply,
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                     modifier = Modifier
                         .weight(1f)
-                        .heightIn(min = 48.dp)
+                        .heightIn(min = 46.dp)
                         .testTag("vault_apply_${item.id}"),
                 ) {
                     Icon(
@@ -1547,14 +1623,20 @@ private fun VaultVideoPreviewCard(
                         modifier = Modifier.size(17.dp),
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Apply")
+                    Text(
+                        text = "Apply",
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             } else {
                 Button(
                     onClick = onApply,
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                     modifier = Modifier
                         .weight(1f)
-                        .heightIn(min = 48.dp)
+                        .heightIn(min = 46.dp)
                         .testTag("vault_apply_${item.id}"),
                 ) {
                     Icon(
@@ -1563,38 +1645,11 @@ private fun VaultVideoPreviewCard(
                         modifier = Modifier.size(17.dp),
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text(if (errorMessage != null) "Retry" else "Download & Apply", maxLines = 1)
-                }
-            }
-
-            if (isActive) {
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(colorScheme.primary.copy(alpha = 0.14f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.CheckCircle,
-                        contentDescription = "Active",
-                        tint = colorScheme.primary,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-            }
-
-            if (metadata?.isCached == true) {
-                IconButton(
-                    onClick = onDeleteCache,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .testTag("vault_delete_${item.id}"),
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.DeleteOutline,
-                        contentDescription = "Remove cached video",
-                        tint = colorScheme.onSurfaceVariant,
+                    Text(
+                        text = if (errorMessage != null) "Retry" else "Download & Apply",
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }

@@ -28,6 +28,7 @@ import com.example.data.WallpaperVaultRepository
 import com.example.dictionary.EnglishDictionary
 import com.example.dictionary.SuggestionResult
 import com.example.ime.HapticHelper
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -39,6 +40,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
 enum class CompanionTab {
     HOME,
@@ -98,6 +101,11 @@ class LunaCompanionViewModel(application: Application) : AndroidViewModel(applic
     private val _dictionaryLoaded = MutableStateFlow(false)
     val dictionaryLoaded: StateFlow<Boolean> = _dictionaryLoaded.asStateFlow()
 
+    private val inFlightDownloads = mutableMapOf<String, Deferred<Result<VaultVideoMetadata>>>()
+    private val userDeletedVaultIds = mutableSetOf<String>()
+    private val backgroundPrecacheSemaphore = Semaphore(2)
+    private var precacheStarted = false
+
     init {
         refreshImeStatus()
         viewModelScope.launch(Dispatchers.IO) {
@@ -121,6 +129,7 @@ class LunaCompanionViewModel(application: Application) : AndroidViewModel(applic
             )
             _vaultMetadata.update { existing -> existing + cached }
             _vaultThumbnails.update { existing -> existing + cachedThumbs }
+            probeRemoteOrientationsIfNeeded(force = false)
         }
     }
 
@@ -128,7 +137,74 @@ class LunaCompanionViewModel(application: Application) : AndroidViewModel(applic
         _selectedTab.value = tab
         if (tab == CompanionTab.WALLPAPER) {
             probeRemoteOrientationsIfNeeded()
+            startBackgroundPrecacheIfNeeded()
         }
+    }
+
+    private fun startBackgroundPrecacheIfNeeded() {
+        if (precacheStarted) return
+        precacheStarted = true
+        val context = getApplication<Application>().applicationContext
+        val maxAutoBytes = 25L * 1024L * 1024L
+        vaultVideos.value.forEach { item ->
+            if (userDeletedVaultIds.contains(item.id)) return@forEach
+            if (_vaultMetadata.value[item.id]?.isCached == true) return@forEach
+            viewModelScope.launch {
+                backgroundPrecacheSemaphore.withPermit {
+                    if (userDeletedVaultIds.contains(item.id)) return@withPermit
+                    if (_vaultMetadata.value[item.id]?.isCached == true) return@withPermit
+                    val deferred = getOrStartDownload(
+                        item = item,
+                        maxAutoBytes = maxAutoBytes,
+                        showProgress = false,
+                    )
+                    val res = deferred.await()
+                    res.onSuccess { meta ->
+                        _vaultMetadata.update { it + (item.id to meta) }
+                        val thumbFile = WallpaperVaultRepository.thumbFileFor(context, item.id)
+                        if (thumbFile.exists()) {
+                            _vaultThumbnails.update { it + (item.id to thumbFile.absolutePath) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun getOrStartDownload(
+        item: VaultVideoItem,
+        maxAutoBytes: Long = 120L * 1024L * 1024L,
+        showProgress: Boolean,
+    ): Deferred<Result<VaultVideoMetadata>> {
+        val context = getApplication<Application>().applicationContext
+        inFlightDownloads[item.id]?.let { existing ->
+            if (existing.isActive) return existing
+        }
+        val deferred = viewModelScope.async {
+            try {
+                if (showProgress) {
+                    _vaultErrors.update { it - item.id }
+                    _vaultDownloadProgress.update { it + (item.id to 1) }
+                }
+                WallpaperVaultRepository.downloadAndCacheVideo(
+                    context = context,
+                    item = item,
+                    maxAutoBytes = maxAutoBytes,
+                    onProgress = { pct ->
+                        if (showProgress) {
+                            _vaultDownloadProgress.update { it + (item.id to pct) }
+                        }
+                    },
+                )
+            } finally {
+                if (showProgress) {
+                    _vaultDownloadProgress.update { it - item.id }
+                }
+                inFlightDownloads.remove(item.id)
+            }
+        }
+        inFlightDownloads[item.id] = deferred
+        return deferred
     }
 
     fun previewVaultVideoOnKeyboard(item: VaultVideoItem?) {
@@ -198,12 +274,14 @@ class LunaCompanionViewModel(application: Application) : AndroidViewModel(applic
 
     fun downloadAndApplyVaultVideo(item: VaultVideoItem) {
         if (_vaultDownloadProgress.value.containsKey(item.id)) return
+        userDeletedVaultIds.remove(item.id)
         val context = getApplication<Application>().applicationContext
 
         val existing = _vaultMetadata.value[item.id]
         val cachedFile = WallpaperVaultRepository.vaultFileFor(context, item.id)
         if (existing?.isCached == true && cachedFile.exists()) {
             viewModelScope.launch {
+                _previewingVaultVideo.value = null
                 applyVaultFileWithRecommendedFraming(cachedFile.absolutePath, existing.orientation)
             }
             return
@@ -213,13 +291,8 @@ class LunaCompanionViewModel(application: Application) : AndroidViewModel(applic
             _vaultErrors.update { it - item.id }
             _vaultDownloadProgress.update { it + (item.id to 1) }
 
-            val result = WallpaperVaultRepository.downloadAndCacheVideo(
-                context = context,
-                item = item,
-                onProgress = { pct ->
-                    _vaultDownloadProgress.update { it + (item.id to pct) }
-                },
-            )
+            val deferred = getOrStartDownload(item = item, showProgress = true)
+            val result = deferred.await()
 
             _vaultDownloadProgress.update { it - item.id }
             result.onSuccess { meta ->
@@ -243,21 +316,13 @@ class LunaCompanionViewModel(application: Application) : AndroidViewModel(applic
 
     fun downloadAllVaultVideos() {
         val items = vaultVideos.value
+        val context = getApplication<Application>().applicationContext
         items.forEach { item ->
+            userDeletedVaultIds.remove(item.id)
             val meta = _vaultMetadata.value[item.id]
             if (meta?.isCached != true && !_vaultDownloadProgress.value.containsKey(item.id)) {
-                val context = getApplication<Application>().applicationContext
                 viewModelScope.launch {
-                    _vaultErrors.update { it - item.id }
-                    _vaultDownloadProgress.update { it + (item.id to 1) }
-                    val res = WallpaperVaultRepository.downloadAndCacheVideo(
-                        context = context,
-                        item = item,
-                        onProgress = { pct ->
-                            _vaultDownloadProgress.update { it + (item.id to pct) }
-                        },
-                    )
-                    _vaultDownloadProgress.update { it - item.id }
+                    val res = getOrStartDownload(item = item, showProgress = true).await()
                     res.onSuccess { downloadedMeta ->
                         _vaultMetadata.update { it + (item.id to downloadedMeta) }
                         val thumbFile = WallpaperVaultRepository.thumbFileFor(context, item.id)
@@ -277,6 +342,7 @@ class LunaCompanionViewModel(application: Application) : AndroidViewModel(applic
     fun deleteCachedVaultVideo(item: VaultVideoItem) {
         val context = getApplication<Application>().applicationContext
         val targetPath = WallpaperVaultRepository.vaultFileFor(context, item.id).absolutePath
+        userDeletedVaultIds.add(item.id)
         viewModelScope.launch {
             if (preferences.value.customBackgroundPath == targetPath) {
                 repository.clearCustomBackground()
