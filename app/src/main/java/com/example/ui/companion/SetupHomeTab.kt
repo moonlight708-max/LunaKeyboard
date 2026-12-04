@@ -10,9 +10,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -21,12 +21,18 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.TextFields
+import androidx.compose.material.icons.filled.Vibration
+import androidx.compose.material.icons.filled.VolumeOff
+import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -36,6 +42,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -43,6 +50,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,14 +60,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.data.CustomBackgroundType
 import com.example.data.KeyboardPreferences
+import com.example.data.LunaThemeMode
 import kotlin.math.roundToInt
 
 @Composable
@@ -72,6 +86,11 @@ fun SetupHomeTab(
     onSandboxTextChange: (String) -> Unit,
     onClearSandbox: () -> Unit,
     onOpenStudio: () -> Unit,
+    onOpenWallpaper: () -> Unit = {},
+    onToggleHaptic: (Boolean) -> Unit = {},
+    onToggleKeySound: (Boolean) -> Unit = {},
+    onToggleIncognito: () -> Unit = {},
+    onReplayWelcome: () -> Unit = {},
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -79,8 +98,18 @@ fun SetupHomeTab(
     ) {
         LunaHeaderCard(
             imeStatus = imeStatus,
-            totalWordsTyped = preferences.totalWordsTyped,
+            preferences = preferences,
             onOpenStudio = onOpenStudio,
+            onOpenWallpaper = onOpenWallpaper,
+            onReplayWelcome = onReplayWelcome,
+        )
+
+        QuickControlsCard(
+            preferences = preferences,
+            onOpenWallpaper = onOpenWallpaper,
+            onToggleHaptic = onToggleHaptic,
+            onToggleKeySound = onToggleKeySound,
+            onToggleIncognito = onToggleIncognito,
         )
 
         ActivationStepperCard(
@@ -100,8 +129,10 @@ fun SetupHomeTab(
 @Composable
 private fun LunaHeaderCard(
     imeStatus: ImeActivationStatus,
-    totalWordsTyped: Int,
+    preferences: KeyboardPreferences,
     onOpenStudio: () -> Unit,
+    onOpenWallpaper: () -> Unit,
+    onReplayWelcome: () -> Unit,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val statusText = when {
@@ -114,6 +145,19 @@ private fun LunaHeaderCard(
         imeStatus.isEnabled -> colorScheme.primary
         else -> Color(0xFFF59E0B)
     }
+    val activeLookSummary = remember(
+        preferences.customBackgroundType,
+        preferences.customBackgroundPath,
+        preferences.themeMode,
+        preferences.animationTargetFps,
+    ) {
+        val themeLabel = formatThemeLabel(preferences.themeMode)
+        when (preferences.customBackgroundType) {
+            CustomBackgroundType.VIDEO -> "Video Wallpaper • ${preferences.animationTargetFps}fps"
+            CustomBackgroundType.IMAGE -> "Photo Backdrop • $themeLabel"
+            CustomBackgroundType.NONE -> "$themeLabel • ${preferences.animationTargetFps}fps"
+        }
+    }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -124,12 +168,20 @@ private fun LunaHeaderCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            colorScheme.primary.copy(alpha = 0.14f),
+                            Color.Transparent,
+                        )
+                    )
+                )
                 .border(
                     width = 1.dp,
                     brush = Brush.linearGradient(
                         colors = listOf(
-                            colorScheme.outline.copy(alpha = 0.45f),
-                            colorScheme.outline.copy(alpha = 0.45f),
+                            colorScheme.primary.copy(alpha = 0.45f),
+                            colorScheme.outline.copy(alpha = 0.40f),
                         )
                     ),
                     shape = RoundedCornerShape(22.dp),
@@ -138,65 +190,64 @@ private fun LunaHeaderCard(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                Image(
-                    painter = painterResource(id = R.drawable.luna_v2_app_icon_1796290636815),
-                    contentDescription = stringResource(R.string.cd_app_icon),
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .size(68.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .border(
-                            width = 1.6.dp,
-                            color = colorScheme.primary.copy(alpha = 0.55f),
-                            shape = RoundedCornerShape(18.dp),
-                        ),
-                )
-
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    Image(
+                        painter = painterResource(id = R.drawable.luna_v2_app_icon_1796290636815),
+                        contentDescription = stringResource(R.string.cd_app_icon),
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(64.dp)
+                            .clip(RoundedCornerShape(18.dp))
+                            .border(
+                                width = 1.6.dp,
+                                color = colorScheme.primary.copy(alpha = 0.6f),
+                                shape = RoundedCornerShape(18.dp),
+                            ),
+                    )
+
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        Text(
-                            text = stringResource(R.string.app_name),
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = colorScheme.onSurface,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Box(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(colorScheme.primary.copy(alpha = 0.18f))
-                                .padding(horizontal = 8.dp, vertical = 2.dp),
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Text(
-                                text = "v2.1",
-                                style = MaterialTheme.typography.labelSmall,
+                                text = stringResource(R.string.app_name),
+                                style = MaterialTheme.typography.titleLarge,
+                                color = colorScheme.onSurface,
                                 fontWeight = FontWeight.Bold,
-                                color = colorScheme.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
+                            Box(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(colorScheme.primary.copy(alpha = 0.18f))
+                                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                            ) {
+                                Text(
+                                    text = "v2.1",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colorScheme.primary,
+                                )
+                            }
                         }
-                    }
-                    Text(
-                        text = stringResource(R.string.app_subtitle),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
+
+                        Text(
+                            text = stringResource(R.string.app_subtitle),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colorScheme.onSurfaceVariant,
+                        )
+
                         Row(
                             modifier = Modifier
                                 .clip(CircleShape)
@@ -219,67 +270,321 @@ private fun LunaHeaderCard(
                             )
                         }
                     }
-                }
-            }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                FeatureHighlightPill("$totalWordsTyped words", Modifier.weight(1f))
-                FeatureHighlightPill(
-                    "5 Tap FX • 10 Sounds",
-                    Modifier.weight(1f),
-                )
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(colorScheme.primaryContainer)
-                        .border(1.dp, colorScheme.primary.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
-                        .clickable(onClick = onOpenStudio)
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
-                        .testTag("hero_studio_shortcut"),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    IconButton(
+                        onClick = onReplayWelcome,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .background(colorScheme.surfaceVariant.copy(alpha = 0.85f))
+                            .testTag("home_replay_welcome_button"),
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.Palette,
-                            contentDescription = null,
-                            tint = colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(14.dp),
-                        )
-                        Text(
-                            text = "Studio",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = colorScheme.onPrimaryContainer,
+                            imageVector = Icons.Filled.AutoAwesome,
+                            contentDescription = "Replay welcome animation",
+                            tint = colorScheme.primary,
+                            modifier = Modifier.size(20.dp),
                         )
                     }
                 }
-            }
+
+                // Active Look & Quick Navigation Bar
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(colorScheme.surfaceVariant.copy(alpha = 0.72f))
+                        .border(1.dp, colorScheme.outline.copy(alpha = 0.3f), RoundedCornerShape(14.dp))
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            text = "ACTIVE LOOK",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.9.sp,
+                            color = colorScheme.primary,
+                        )
+                        Text(
+                            text = activeLookSummary,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .heightIn(min = 38.dp)
+                                .clip(RoundedCornerShape(11.dp))
+                                .background(colorScheme.surface)
+                                .border(1.dp, colorScheme.outline.copy(alpha = 0.45f), RoundedCornerShape(11.dp))
+                                .clickable(onClick = onOpenWallpaper)
+                                .padding(horizontal = 10.dp, vertical = 8.dp)
+                                .testTag("hero_wallpaper_shortcut"),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Wallpaper,
+                                    contentDescription = null,
+                                    tint = colorScheme.primary,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                                Text(
+                                    text = "Wallpaper",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = colorScheme.onSurface,
+                                )
+                            }
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .heightIn(min = 38.dp)
+                                .clip(RoundedCornerShape(11.dp))
+                                .background(colorScheme.primaryContainer)
+                                .border(1.dp, colorScheme.primary.copy(alpha = 0.45f), RoundedCornerShape(11.dp))
+                                .clickable(onClick = onOpenStudio)
+                                .padding(horizontal = 10.dp, vertical = 8.dp)
+                                .testTag("hero_studio_shortcut"),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Palette,
+                                    contentDescription = null,
+                                    tint = colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                                Text(
+                                    text = "Studio",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = colorScheme.onPrimaryContainer,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Compact Stats Trio
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    StatMiniTile(
+                        value = "${preferences.totalWordsTyped}",
+                        label = "Words Typed",
+                        modifier = Modifier.weight(1f),
+                    )
+                    StatMiniTile(
+                        value = "${preferences.textShortcuts.size}",
+                        label = "Shortcuts",
+                        modifier = Modifier.weight(1f),
+                    )
+                    StatMiniTile(
+                        value = "${preferences.customWords.size}",
+                        label = "Custom Words",
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun FeatureHighlightPill(text: String, modifier: Modifier = Modifier) {
+private fun StatMiniTile(
+    value: String,
+    label: String,
+    modifier: Modifier = Modifier,
+) {
     val colorScheme = MaterialTheme.colorScheme
-    Box(
+    Column(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(colorScheme.surfaceVariant)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        contentAlignment = Alignment.Center,
+            .clip(RoundedCornerShape(14.dp))
+            .background(colorScheme.surfaceVariant.copy(alpha = 0.72f))
+            .padding(horizontal = 10.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Text(
-            text = text,
-            style = MaterialTheme.typography.labelMedium,
-            color = colorScheme.onSurfaceVariant,
+            text = value,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = colorScheme.onSurface,
             maxLines = 1,
         )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun QuickControlsCard(
+    preferences: KeyboardPreferences,
+    onOpenWallpaper: () -> Unit,
+    onToggleHaptic: (Boolean) -> Unit,
+    onToggleKeySound: (Boolean) -> Unit,
+    onToggleIncognito: () -> Unit,
+) {
+    val colorScheme = MaterialTheme.colorScheme
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("home_quick_controls_card"),
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(1.dp, colorScheme.outline.copy(alpha = 0.45f), RoundedCornerShape(22.dp))
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = "Quick Controls",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = colorScheme.onSurface,
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                QuickControlTile(
+                    icon = Icons.Filled.Wallpaper,
+                    title = "Video Vault",
+                    subtitle = "5 HD Clips • Fit",
+                    active = preferences.customBackgroundType == CustomBackgroundType.VIDEO,
+                    onClick = onOpenWallpaper,
+                    testTag = "home_quick_wallpaper",
+                    modifier = Modifier.weight(1f),
+                )
+                QuickControlTile(
+                    icon = Icons.Filled.Vibration,
+                    title = "Haptics",
+                    subtitle = if (preferences.hapticEnabled) "ON • Crisp" else "OFF",
+                    active = preferences.hapticEnabled,
+                    onClick = { onToggleHaptic(!preferences.hapticEnabled) },
+                    testTag = "home_toggle_haptic",
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                QuickControlTile(
+                    icon = if (preferences.keySoundEnabled) Icons.Filled.VolumeUp else Icons.Filled.VolumeOff,
+                    title = "Key Sounds",
+                    subtitle = if (preferences.keySoundEnabled) "ON • ${preferences.keySoundProfile.label}" else "OFF",
+                    active = preferences.keySoundEnabled,
+                    onClick = { onToggleKeySound(!preferences.keySoundEnabled) },
+                    testTag = "home_toggle_sound",
+                    modifier = Modifier.weight(1f),
+                )
+                QuickControlTile(
+                    icon = Icons.Filled.Security,
+                    title = "Incognito",
+                    subtitle = if (preferences.incognitoMode) "Private ON" else "Standard",
+                    active = preferences.incognitoMode,
+                    onClick = onToggleIncognito,
+                    testTag = "home_toggle_incognito",
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickControlTile(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    active: Boolean,
+    onClick: () -> Unit,
+    testTag: String,
+    modifier: Modifier = Modifier,
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    Row(
+        modifier = modifier
+            .heightIn(min = 60.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(
+                if (active) colorScheme.primaryContainer.copy(alpha = 0.72f)
+                else colorScheme.surfaceVariant.copy(alpha = 0.72f)
+            )
+            .border(
+                width = if (active) 1.4.dp else 1.dp,
+                color = if (active) colorScheme.primary.copy(alpha = 0.65f) else colorScheme.outline.copy(alpha = 0.3f),
+                shape = RoundedCornerShape(16.dp),
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .testTag(testTag),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(
+                    if (active) colorScheme.primary else colorScheme.surface
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (active) colorScheme.onPrimary else colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = if (active) colorScheme.onPrimaryContainer else colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = if (active) colorScheme.onPrimaryContainer.copy(alpha = 0.8f) else colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
@@ -290,6 +595,8 @@ private fun ActivationStepperCard(
     onShowImePicker: () -> Unit,
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val completedSteps = (if (imeStatus.isEnabled) 1 else 0) +
+        (if (imeStatus.isSelectedAsDefault) 1 else 0)
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -305,20 +612,53 @@ private fun ActivationStepperCard(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Row(
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Icon(
-                    imageVector = Icons.Filled.Keyboard,
-                    contentDescription = null,
-                    tint = colorScheme.primary,
-                )
-                Text(
-                    text = stringResource(R.string.setup_card_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = colorScheme.onSurface,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Keyboard,
+                        contentDescription = null,
+                        tint = colorScheme.primary,
+                    )
+                    Text(
+                        text = stringResource(R.string.setup_card_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colorScheme.onSurface,
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(
+                            if (completedSteps == 2) Color(0x2222C55E) else colorScheme.primaryContainer
+                        )
+                        .padding(horizontal = 9.dp, vertical = 3.dp),
+                ) {
+                    Text(
+                        text = if (completedSteps == 2) "2/2 Ready" else "$completedSteps/2 Done",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = if (completedSteps == 2) Color(0xFF22C55E) else colorScheme.onPrimaryContainer,
+                    )
+                }
             }
+
+            LinearProgressIndicator(
+                progress = { completedSteps / 2f },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(CircleShape),
+                color = if (completedSteps == 2) Color(0xFF22C55E) else colorScheme.primary,
+                trackColor = colorScheme.surfaceVariant,
+                strokeCap = StrokeCap.Round,
+            )
 
             StepTile(
                 stepNumber = "01",
@@ -453,7 +793,7 @@ private fun LiveSandboxCard(
     val charCount = sandboxText.length
     var showClearConfirmDialog by remember { mutableStateOf(false) }
     var sessionStartMs by remember { mutableLongStateOf(0L) }
-    var wpm by remember { mutableStateOf(0) }
+    var wpm by remember { mutableIntStateOf(0) }
 
     if (showClearConfirmDialog) {
         AlertDialog(
@@ -611,8 +951,31 @@ private fun LiveSandboxCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 listOf(
-                    "Try: helo wrld",
-                    "Try: im happy",
+                    "Try: helo wrld" to "helo wrld ",
+                    "Try: im happy" to "im happy ",
+                    "✨ Luna v2.1" to "Luna v2.1 is smooth! ✨ ",
+                ).forEach { (chipLabel, sampleInsert) ->
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(colorScheme.primaryContainer.copy(alpha = 0.55f))
+                            .border(1.dp, colorScheme.primary.copy(alpha = 0.25f), RoundedCornerShape(10.dp))
+                            .clickable {
+                                val now = System.currentTimeMillis()
+                                if (sessionStartMs == 0L) sessionStartMs = now
+                                onSandboxTextChange(sandboxText + sampleInsert)
+                            }
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                    ) {
+                        Text(
+                            text = chipLabel,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Medium,
+                            color = colorScheme.onPrimaryContainer,
+                        )
+                    }
+                }
+                listOf(
                     "Slide Spacebar ◄►",
                     "Long-press E / .",
                 ).forEach { hint ->
@@ -632,4 +995,22 @@ private fun LiveSandboxCard(
             }
         }
     }
+}
+
+private fun formatThemeLabel(mode: LunaThemeMode): String = when (mode) {
+    LunaThemeMode.AUTO -> "Auto"
+    LunaThemeMode.DARK -> "Dark"
+    LunaThemeMode.LIGHT -> "Light"
+    LunaThemeMode.STARLIGHT_PRISM -> "Starlight Prism"
+    LunaThemeMode.FROST_GLACIER -> "Frost Glacier"
+    LunaThemeMode.SUNSET_VAPOR -> "Sunset Vapor"
+    LunaThemeMode.MIDNIGHT_GALAXY -> "Midnight Galaxy"
+    LunaThemeMode.AURORA -> "Aurora"
+    LunaThemeMode.NEBULA -> "Nebula"
+    LunaThemeMode.OCEAN -> "Ocean"
+    LunaThemeMode.SAKURA -> "Sakura"
+    LunaThemeMode.CYBER_NEON -> "Cyber Neon"
+    LunaThemeMode.GOLDEN_ECLIPSE -> "Golden Eclipse"
+    LunaThemeMode.CRIMSON_VELVET -> "Crimson Velvet"
+    LunaThemeMode.EMERALD_MIST -> "Emerald Mist"
 }

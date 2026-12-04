@@ -143,6 +143,7 @@ fun LunaCompanionScreen(
     onDownloadAllVaultVideos: () -> Unit = {},
     onProbeVaultOrientations: () -> Unit = {},
     onDeleteCachedVaultVideo: (VaultVideoItem) -> Unit = {},
+    onReplayWelcome: () -> Unit = {},
 ) {
     val colorScheme = MaterialTheme.colorScheme
 
@@ -315,6 +316,11 @@ fun LunaCompanionScreen(
                                     onSandboxTextChange = onSandboxTextChange,
                                     onClearSandbox = onClearSandbox,
                                     onOpenStudio = { onSelectTab(CompanionTab.STUDIO) },
+                                    onOpenWallpaper = { onSelectTab(CompanionTab.WALLPAPER) },
+                                    onToggleHaptic = onHapticEnabledChange,
+                                    onToggleKeySound = onKeySoundEnabledChange,
+                                    onToggleIncognito = { onIncognitoModeChange(!preferences.incognitoMode) },
+                                    onReplayWelcome = onReplayWelcome,
                                 )
                                 CompanionTab.STUDIO -> StudioTab(
                                     preferences = preferences,

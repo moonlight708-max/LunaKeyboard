@@ -39,9 +39,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.data.CustomBackgroundType
 import com.example.data.CustomVideoFitMode
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.FileInputStream
 import kotlin.math.max
 
 data class VideoTransformParams(
@@ -141,6 +141,7 @@ fun CustomMediaBackdrop(
     offsetY: Float = 0f,
     videoFitMode: CustomVideoFitMode = CustomVideoFitMode.SMART_CROP,
     posterPath: String? = null,
+    onPlaybackError: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val safeDim = dimAlpha.coerceIn(0.0f, 0.85f)
@@ -222,6 +223,7 @@ fun CustomMediaBackdrop(
                     offsetY = safeOffsetY,
                     fitMode = videoFitMode,
                     posterPath = posterPath,
+                    onPlaybackError = onPlaybackError,
                     modifier = Modifier.matchParentSize(),
                 )
             }
@@ -273,13 +275,28 @@ private fun LoopingVideoBackdrop(
     offsetY: Float,
     fitMode: CustomVideoFitMode,
     posterPath: String? = null,
+    onPlaybackError: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var activePlayer by remember(videoPath) { mutableStateOf<MediaPlayer?>(null) }
     var isBuffering by remember(videoPath) { mutableStateOf(true) }
     val framingController = remember(videoPath) { VideoFramingController() }
     val latestVolume by rememberUpdatedState(volume.coerceIn(0f, 1f))
+    val latestOnPlaybackError by rememberUpdatedState(onPlaybackError)
     val lifecycleOwner = LocalLifecycleOwner.current
+
+    val isRemoteUrl = videoPath.startsWith("http://", ignoreCase = true) ||
+        videoPath.startsWith("https://", ignoreCase = true)
+
+    LaunchedEffect(videoPath, isBuffering) {
+        if (isRemoteUrl && isBuffering) {
+            delay(10_000L)
+            if (isBuffering) {
+                isBuffering = false
+                latestOnPlaybackError()
+            }
+        }
+    }
 
     val posterBitmap by produceState<ImageBitmap?>(initialValue = null, key1 = posterPath) {
         value = if (posterPath.isNullOrBlank()) {
@@ -354,6 +371,7 @@ private fun LoopingVideoBackdrop(
                             activePlayer = player
                         },
                         onReadyStateChanged = { ready -> isBuffering = !ready },
+                        onPlaybackError = { latestOnPlaybackError() },
                     )
                 }
             },
@@ -383,6 +401,7 @@ private fun LoopingVideoBackdrop(
                             activePlayer = player
                         },
                         onReadyStateChanged = { ready -> isBuffering = !ready },
+                        onPlaybackError = { latestOnPlaybackError() },
                     )
                 } else {
                     framingController.applyMatrix(textureView)
@@ -432,6 +451,7 @@ private fun attachVideoListener(
     volumeProvider: () -> Float,
     onPlayerCreated: (MediaPlayer?) -> Unit,
     onReadyStateChanged: (Boolean) -> Unit,
+    onPlaybackError: () -> Unit,
 ) {
     var mediaPlayer: MediaPlayer? = null
     var activeSurface: Surface? = null
@@ -443,6 +463,7 @@ private fun attachVideoListener(
             val file = File(videoPath)
             if (!file.exists()) {
                 onReadyStateChanged(true)
+                onPlaybackError()
                 return
             }
         }
@@ -458,14 +479,17 @@ private fun attachVideoListener(
                         .build()
                 )
                 if (isRemote) {
-                    setDataSource(textureView.context, Uri.parse(videoPath))
+                    setDataSource(
+                        textureView.context,
+                        Uri.parse(videoPath),
+                        mapOf("User-Agent" to "LunaKeyboard/2.1 Android"),
+                    )
                 } else {
-                    FileInputStream(videoPath).use { fis ->
-                        setDataSource(fis.fd)
-                    }
+                    setDataSource(videoPath)
                 }
                 setSurface(surface)
                 isLooping = true
+                runCatching { setVideoScalingMode(MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT) }
                 val initialVol = volumeProvider().coerceIn(0f, 1f)
                 setVolume(initialVol, initialVol)
                 setOnVideoSizeChangedListener { _, w, h ->
@@ -498,6 +522,7 @@ private fun attachVideoListener(
                 }
                 setOnErrorListener { _, _, _ ->
                     onReadyStateChanged(true)
+                    onPlaybackError()
                     true
                 }
                 prepareAsync()
@@ -506,6 +531,7 @@ private fun attachVideoListener(
             onPlayerCreated(player)
         }.onFailure {
             onReadyStateChanged(true)
+            onPlaybackError()
         }
     }
 

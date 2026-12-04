@@ -352,6 +352,15 @@ fun WallpaperTab(
                             offsetY = latestOffsetY,
                             videoFitMode = preferences.customVideoFitMode,
                             posterPath = activePosterPath,
+                            onPlaybackError = {
+                                val previewItem = previewingVaultVideo
+                                if (previewItem != null &&
+                                    previewingMeta?.isCached != true &&
+                                    !downloadProgress.containsKey(previewItem.id)
+                                ) {
+                                    onApplyVaultVideo(previewItem)
+                                }
+                            },
                             modifier = Modifier.matchParentSize(),
                         )
                     }
@@ -986,6 +995,14 @@ fun WallpaperTab(
                                 onToggleInlinePlay = {
                                     playingCardId = if (playingCardId == item.id) null else item.id
                                 },
+                                onInlinePlaybackError = {
+                                    if (playingCardId == item.id) {
+                                        playingCardId = null
+                                    }
+                                    if (meta?.isCached != true && !downloadProgress.containsKey(item.id)) {
+                                        onApplyVaultVideo(item)
+                                    }
+                                },
                                 onPreviewOnKeyboard = {
                                     playingCardId = null
                                     onPreviewVaultVideo(if (isPreviewingOnKb) null else item)
@@ -1267,6 +1284,7 @@ private fun VaultVideoPreviewCard(
     isPlayingInline: Boolean,
     isLoadingThumbs: Boolean,
     onToggleInlinePlay: () -> Unit,
+    onInlinePlaybackError: () -> Unit,
     onPreviewOnKeyboard: () -> Unit,
     onApply: () -> Unit,
     onDeleteCache: () -> Unit,
@@ -1339,6 +1357,7 @@ private fun VaultVideoPreviewCard(
                     offsetY = if (orientation == VideoOrientation.PORTRAIT) -0.18f else 0f,
                     videoFitMode = CustomVideoFitMode.SMART_CROP,
                     posterPath = thumbnailPath,
+                    onPlaybackError = onInlinePlaybackError,
                     modifier = Modifier.matchParentSize(),
                 )
             } else if (thumbBitmap != null) {

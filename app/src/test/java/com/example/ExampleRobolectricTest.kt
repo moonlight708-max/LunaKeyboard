@@ -26,6 +26,7 @@ import com.example.dictionary.SuggestionResult
 import com.example.ui.companion.CompanionTab
 import com.example.ui.companion.ImeActivationStatus
 import com.example.ui.companion.LunaCompanionScreen
+import com.example.ui.companion.LunaWelcomeOverlay
 import com.example.ui.theme.LocalBackdropAnimationsEnabled
 import com.example.ui.theme.LunaTheme
 import org.junit.Assert.assertEquals
@@ -114,6 +115,10 @@ class ExampleRobolectricTest {
         assertEquals(0, composeTestRule.onAllNodesWithTag("gift_code_input").fetchSemanticsNodes().size)
         assertEquals(0, composeTestRule.onAllNodesWithTag("theme_christmas_eve").fetchSemanticsNodes().size)
 
+        composeTestRule.onNodeWithTag("home_replay_welcome_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("hero_wallpaper_shortcut").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("home_quick_controls_card").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("home_quick_wallpaper").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("enable_keyboard_button").performScrollTo().assertIsDisplayed()
 
         composeTestRule.onNodeWithTag("nav_studio").performClick()
@@ -187,5 +192,27 @@ class ExampleRobolectricTest {
         assertTrue(backup.contains("\"keyboardBottomPaddingDp\":16"))
         assertTrue(backup.contains("Good morning!"))
         assertTrue(backup.contains("LunaKey"))
+    }
+
+    @Test
+    fun `welcome overlay displays and invokes onFinished when tapped`() {
+        var finished by mutableStateOf(false)
+
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalBackdropAnimationsEnabled provides false) {
+                LunaTheme(themeMode = LunaThemeMode.STARLIGHT_PRISM) {
+                    LunaWelcomeOverlay(
+                        autoDismiss = false,
+                        onFinished = { finished = true },
+                    )
+                }
+            }
+        }
+
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("luna_welcome_overlay").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("welcome_continue_button").assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+        assertTrue(finished)
     }
 }

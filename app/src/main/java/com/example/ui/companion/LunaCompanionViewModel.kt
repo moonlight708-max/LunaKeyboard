@@ -103,7 +103,8 @@ class LunaCompanionViewModel(application: Application) : AndroidViewModel(applic
 
     private val inFlightDownloads = mutableMapOf<String, Deferred<Result<VaultVideoMetadata>>>()
     private val userDeletedVaultIds = mutableSetOf<String>()
-    private val backgroundPrecacheSemaphore = Semaphore(2)
+    private val backgroundPrecacheSemaphore = Semaphore(1)
+    private val remoteProbeSemaphore = Semaphore(2)
     private var precacheStarted = false
 
     init {
@@ -130,6 +131,7 @@ class LunaCompanionViewModel(application: Application) : AndroidViewModel(applic
             _vaultMetadata.update { existing -> existing + cached }
             _vaultThumbnails.update { existing -> existing + cachedThumbs }
             probeRemoteOrientationsIfNeeded(force = false)
+            startBackgroundPrecacheIfNeeded()
         }
     }
 
@@ -145,7 +147,7 @@ class LunaCompanionViewModel(application: Application) : AndroidViewModel(applic
         if (precacheStarted) return
         precacheStarted = true
         val context = getApplication<Application>().applicationContext
-        val maxAutoBytes = 25L * 1024L * 1024L
+        val maxAutoBytes = 65L * 1024L * 1024L
         vaultVideos.value.forEach { item ->
             if (userDeletedVaultIds.contains(item.id)) return@forEach
             if (_vaultMetadata.value[item.id]?.isCached == true) return@forEach
@@ -243,25 +245,27 @@ class LunaCompanionViewModel(application: Application) : AndroidViewModel(applic
                 coroutineScope {
                     needsProbe.map { item ->
                         async {
-                            val (meta, thumbPath) = WallpaperVaultRepository.probeAndExtractThumbnail(context, item)
-                            if (meta != null) {
-                                _vaultMetadata.update { map ->
-                                    val prev = map[item.id]
-                                    val merged = if (prev?.isCached == true && !meta.isCached) {
-                                        prev.copy(
-                                            width = meta.width.takeIf { it > 0 } ?: prev.width,
-                                            height = meta.height.takeIf { it > 0 } ?: prev.height,
-                                            durationMs = meta.durationMs.takeIf { it > 0L } ?: prev.durationMs,
-                                            orientation = if (meta.orientation != VideoOrientation.UNKNOWN) meta.orientation else prev.orientation,
-                                        )
-                                    } else {
-                                        meta
+                            remoteProbeSemaphore.withPermit {
+                                val (meta, thumbPath) = WallpaperVaultRepository.probeAndExtractThumbnail(context, item)
+                                if (meta != null) {
+                                    _vaultMetadata.update { map ->
+                                        val prev = map[item.id]
+                                        val merged = if (prev?.isCached == true && !meta.isCached) {
+                                            prev.copy(
+                                                width = meta.width.takeIf { it > 0 } ?: prev.width,
+                                                height = meta.height.takeIf { it > 0 } ?: prev.height,
+                                                durationMs = meta.durationMs.takeIf { it > 0L } ?: prev.durationMs,
+                                                orientation = if (meta.orientation != VideoOrientation.UNKNOWN) meta.orientation else prev.orientation,
+                                            )
+                                        } else {
+                                            meta
+                                        }
+                                        map + (item.id to merged)
                                     }
-                                    map + (item.id to merged)
                                 }
-                            }
-                            if (!thumbPath.isNullOrBlank()) {
-                                _vaultThumbnails.update { it + (item.id to thumbPath) }
+                                if (!thumbPath.isNullOrBlank()) {
+                                    _vaultThumbnails.update { it + (item.id to thumbPath) }
+                                }
                             }
                         }
                     }.awaitAll()

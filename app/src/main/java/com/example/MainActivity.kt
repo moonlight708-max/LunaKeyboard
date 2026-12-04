@@ -9,16 +9,28 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ui.companion.LunaCompanionScreen
 import com.example.ui.companion.LunaCompanionViewModel
+import com.example.ui.companion.LunaWelcomeOverlay
 import com.example.ui.theme.DisplayRefreshHelper
 import com.example.ui.theme.LunaTheme
 import com.example.ui.theme.effectiveThemeTargetFps
@@ -83,94 +95,113 @@ class MainActivity : ComponentActivity() {
                 onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
             }
 
+            var showWelcomeOverlay by remember { mutableStateOf(true) }
+
             LunaTheme(
                 themeMode = preferences.themeMode,
                 fontStyle = preferences.fontStyle,
             ) {
-                LunaCompanionScreen(
-                    selectedTab = selectedTab,
-                    preferences = preferences,
-                    imeStatus = imeStatus,
-                    sandboxText = sandboxText,
-                    dictionary = viewModel.previewDictionary,
-                    dictionaryLoaded = dictionaryLoaded,
-                    onSelectTab = viewModel::selectTab,
-                    onOpenImeSettings = {
-                        startActivity(
-                            Intent(Settings.ACTION_INPUT_METHOD_SETTINGS).apply {
-                                addFlags(Intent.FLAG_ACTIVITY_NO_HISTORY)
-                            }
+                Box(modifier = Modifier.fillMaxSize()) {
+                    LunaCompanionScreen(
+                        selectedTab = selectedTab,
+                        preferences = preferences,
+                        imeStatus = imeStatus,
+                        sandboxText = sandboxText,
+                        dictionary = viewModel.previewDictionary,
+                        dictionaryLoaded = dictionaryLoaded,
+                        onSelectTab = viewModel::selectTab,
+                        onOpenImeSettings = {
+                            startActivity(
+                                Intent(Settings.ACTION_INPUT_METHOD_SETTINGS).apply {
+                                    addFlags(Intent.FLAG_ACTIVITY_NO_HISTORY)
+                                }
+                            )
+                        },
+                        onShowImePicker = {
+                            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+                            imm?.showInputMethodPicker()
+                        },
+                        onSandboxTextChange = viewModel::updateSandboxText,
+                        onClearSandbox = viewModel::clearSandboxText,
+                        onInspectWord = viewModel::inspectEnglishWord,
+                        onTestHaptic = viewModel::testHapticTap,
+                        onThemeModeChange = viewModel::setThemeMode,
+                        onFontStyleChange = viewModel::setFontStyle,
+                        onKeyShapeStyleChange = viewModel::setKeyShapeStyle,
+                        onKeyBorderGlowChange = viewModel::setKeyBorderGlowEnabled,
+                        onKeyTapEffectChange = viewModel::setKeyTapEffect,
+                        onAnimationTargetFpsChange = viewModel::setAnimationTargetFps,
+                        onPickCustomBackgroundUri = { uri -> viewModel.setCustomBackgroundFromUri(uri) },
+                        onClearCustomBackground = viewModel::clearCustomBackground,
+                        onCustomBackgroundDimChange = viewModel::setCustomBackgroundDim,
+                        onCustomKeyAlphaChange = viewModel::setCustomKeyAlpha,
+                        onCustomTextAlphaChange = viewModel::setCustomTextAlpha,
+                        onCustomBackgroundScaleChange = viewModel::setCustomBackgroundScale,
+                        onCustomBackgroundOffsetXChange = viewModel::setCustomBackgroundOffsetX,
+                        onCustomBackgroundOffsetYChange = viewModel::setCustomBackgroundOffsetY,
+                        onCustomVideoFitModeChange = viewModel::setCustomVideoFitMode,
+                        onApplyFramingPreset = viewModel::applyBackgroundFraming,
+                        onCustomVideoAudioEnabledChange = viewModel::setCustomVideoAudioEnabled,
+                        onCustomVideoVolumeChange = viewModel::setCustomVideoVolume,
+                        onKeySoundEnabledChange = viewModel::setKeySoundEnabled,
+                        onKeySoundVolumeChange = viewModel::setKeySoundVolume,
+                        onKeySoundProfileChange = viewModel::setKeySoundProfile,
+                        onKeyboardHeightScaleChange = viewModel::setKeyboardHeightScale,
+                        onKeyboardBottomPaddingChange = viewModel::setKeyboardBottomPaddingDp,
+                        onOneHandedModeChange = viewModel::setOneHandedMode,
+                        onShowNumberRowChange = viewModel::setShowNumberRow,
+                        onShowKeyHintsChange = viewModel::setShowKeyHints,
+                        onSwipeUpForHintChange = viewModel::setSwipeUpForHintEnabled,
+                        onQuickEmojiBarChange = viewModel::setQuickEmojiBarEnabled,
+                        onLongPressDelayChange = viewModel::setLongPressDelayMs,
+                        onSpacebarCursorSensitivityChange = viewModel::setSpacebarCursorSensitivity,
+                        onAutoCorrectChange = viewModel::setAutoCorrectEnabled,
+                        onAutoCapChange = viewModel::setAutoCapEnabled,
+                        onDoubleSpacePeriodChange = viewModel::setDoubleSpacePeriod,
+                        onAutoSpaceAfterPunctuationChange = viewModel::setAutoSpaceAfterPunctuation,
+                        onSwipeBackspaceDeletesWordChange = viewModel::setSwipeBackspaceDeletesWord,
+                        onIncognitoModeChange = viewModel::setIncognitoMode,
+                        onAutoFullscreenChange = viewModel::setAutoFullscreen,
+                        onKeyPopupChange = viewModel::setKeyPopupEnabled,
+                        onHapticEnabledChange = viewModel::setHapticEnabled,
+                        onHapticStrengthChange = viewModel::setHapticStrengthMs,
+                        onHapticProfileChange = viewModel::setHapticProfile,
+                        onAddCustomWord = viewModel::addCustomWord,
+                        onRemoveCustomWord = viewModel::removeCustomWord,
+                        onAddTextShortcut = viewModel::setTextShortcut,
+                        onRemoveTextShortcut = viewModel::removeTextShortcut,
+                        onImportBackupJson = viewModel::importBackupJson,
+                        onResetVisualDefaults = viewModel::resetVisualDefaults,
+                        onResetWordsTyped = viewModel::resetWordsTyped,
+                        vaultVideos = vaultVideos,
+                        vaultMetadata = vaultMetadata,
+                        vaultThumbnails = vaultThumbnails,
+                        previewingVaultVideo = previewingVaultVideo,
+                        vaultDownloadProgress = vaultDownloadProgress,
+                        vaultErrors = vaultErrors,
+                        isProbingVaultOrientations = isProbingVaultOrientations,
+                        onPreviewVaultVideo = viewModel::previewVaultVideoOnKeyboard,
+                        onApplyVaultVideo = viewModel::downloadAndApplyVaultVideo,
+                        onDownloadAllVaultVideos = viewModel::downloadAllVaultVideos,
+                        onProbeVaultOrientations = { viewModel.probeRemoteOrientationsIfNeeded(force = true) },
+                        onDeleteCachedVaultVideo = viewModel::deleteCachedVaultVideo,
+                        onReplayWelcome = { showWelcomeOverlay = true },
+                    )
+
+                    AnimatedVisibility(
+                        visible = showWelcomeOverlay,
+                        enter = fadeIn(animationSpec = tween(220)),
+                        exit = fadeOut(animationSpec = tween(420)) + scaleOut(
+                            targetScale = 1.04f,
+                            animationSpec = tween(420),
+                        ),
+                    ) {
+                        LunaWelcomeOverlay(
+                            targetFps = effectiveTargetFps,
+                            onFinished = { showWelcomeOverlay = false },
                         )
-                    },
-                    onShowImePicker = {
-                        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
-                        imm?.showInputMethodPicker()
-                    },
-                    onSandboxTextChange = viewModel::updateSandboxText,
-                    onClearSandbox = viewModel::clearSandboxText,
-                    onInspectWord = viewModel::inspectEnglishWord,
-                    onTestHaptic = viewModel::testHapticTap,
-                    onThemeModeChange = viewModel::setThemeMode,
-                    onFontStyleChange = viewModel::setFontStyle,
-                    onKeyShapeStyleChange = viewModel::setKeyShapeStyle,
-                    onKeyBorderGlowChange = viewModel::setKeyBorderGlowEnabled,
-                    onKeyTapEffectChange = viewModel::setKeyTapEffect,
-                    onAnimationTargetFpsChange = viewModel::setAnimationTargetFps,
-                    onPickCustomBackgroundUri = { uri -> viewModel.setCustomBackgroundFromUri(uri) },
-                    onClearCustomBackground = viewModel::clearCustomBackground,
-                    onCustomBackgroundDimChange = viewModel::setCustomBackgroundDim,
-                    onCustomKeyAlphaChange = viewModel::setCustomKeyAlpha,
-                    onCustomTextAlphaChange = viewModel::setCustomTextAlpha,
-                    onCustomBackgroundScaleChange = viewModel::setCustomBackgroundScale,
-                    onCustomBackgroundOffsetXChange = viewModel::setCustomBackgroundOffsetX,
-                    onCustomBackgroundOffsetYChange = viewModel::setCustomBackgroundOffsetY,
-                    onCustomVideoFitModeChange = viewModel::setCustomVideoFitMode,
-                    onApplyFramingPreset = viewModel::applyBackgroundFraming,
-                    onCustomVideoAudioEnabledChange = viewModel::setCustomVideoAudioEnabled,
-                    onCustomVideoVolumeChange = viewModel::setCustomVideoVolume,
-                    onKeySoundEnabledChange = viewModel::setKeySoundEnabled,
-                    onKeySoundVolumeChange = viewModel::setKeySoundVolume,
-                    onKeySoundProfileChange = viewModel::setKeySoundProfile,
-                    onKeyboardHeightScaleChange = viewModel::setKeyboardHeightScale,
-                    onKeyboardBottomPaddingChange = viewModel::setKeyboardBottomPaddingDp,
-                    onOneHandedModeChange = viewModel::setOneHandedMode,
-                    onShowNumberRowChange = viewModel::setShowNumberRow,
-                    onShowKeyHintsChange = viewModel::setShowKeyHints,
-                    onSwipeUpForHintChange = viewModel::setSwipeUpForHintEnabled,
-                    onQuickEmojiBarChange = viewModel::setQuickEmojiBarEnabled,
-                    onLongPressDelayChange = viewModel::setLongPressDelayMs,
-                    onSpacebarCursorSensitivityChange = viewModel::setSpacebarCursorSensitivity,
-                    onAutoCorrectChange = viewModel::setAutoCorrectEnabled,
-                    onAutoCapChange = viewModel::setAutoCapEnabled,
-                    onDoubleSpacePeriodChange = viewModel::setDoubleSpacePeriod,
-                    onAutoSpaceAfterPunctuationChange = viewModel::setAutoSpaceAfterPunctuation,
-                    onSwipeBackspaceDeletesWordChange = viewModel::setSwipeBackspaceDeletesWord,
-                    onIncognitoModeChange = viewModel::setIncognitoMode,
-                    onAutoFullscreenChange = viewModel::setAutoFullscreen,
-                    onKeyPopupChange = viewModel::setKeyPopupEnabled,
-                    onHapticEnabledChange = viewModel::setHapticEnabled,
-                    onHapticStrengthChange = viewModel::setHapticStrengthMs,
-                    onHapticProfileChange = viewModel::setHapticProfile,
-                    onAddCustomWord = viewModel::addCustomWord,
-                    onRemoveCustomWord = viewModel::removeCustomWord,
-                    onAddTextShortcut = viewModel::setTextShortcut,
-                    onRemoveTextShortcut = viewModel::removeTextShortcut,
-                    onImportBackupJson = viewModel::importBackupJson,
-                    onResetVisualDefaults = viewModel::resetVisualDefaults,
-                    onResetWordsTyped = viewModel::resetWordsTyped,
-                    vaultVideos = vaultVideos,
-                    vaultMetadata = vaultMetadata,
-                    vaultThumbnails = vaultThumbnails,
-                    previewingVaultVideo = previewingVaultVideo,
-                    vaultDownloadProgress = vaultDownloadProgress,
-                    vaultErrors = vaultErrors,
-                    isProbingVaultOrientations = isProbingVaultOrientations,
-                    onPreviewVaultVideo = viewModel::previewVaultVideoOnKeyboard,
-                    onApplyVaultVideo = viewModel::downloadAndApplyVaultVideo,
-                    onDownloadAllVaultVideos = viewModel::downloadAllVaultVideos,
-                    onProbeVaultOrientations = { viewModel.probeRemoteOrientationsIfNeeded(force = true) },
-                    onDeleteCachedVaultVideo = viewModel::deleteCachedVaultVideo,
-                )
+                    }
+                }
             }
         }
     }

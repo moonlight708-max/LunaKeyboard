@@ -3,6 +3,7 @@ package com.example.data
 import android.content.Context
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
+import android.os.Build
 import androidx.compose.runtime.Immutable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -207,6 +208,39 @@ object WallpaperVaultRepository {
         }
     }
 
+    private val remoteHeaders = mapOf(
+        "User-Agent" to "LunaKeyboard/2.1 Android",
+        "Accept" to "video/mp4,video/*,*/*",
+    )
+
+    private fun extractBestFrame(retriever: MediaMetadataRetriever, durationMs: Long): Bitmap? {
+        val candidateTimesUs = buildList {
+            if (durationMs > 1200L) add(500_000L)
+            add(0L)
+            if (durationMs > 2500L) add(1_500_000L)
+        }
+        for (timeUs in candidateTimesUs) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                val scaled = runCatching {
+                    retriever.getScaledFrameAtTime(
+                        timeUs,
+                        MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
+                        640,
+                        640,
+                    )
+                }.getOrNull()
+                if (scaled != null) return scaled
+            }
+            val sync = runCatching {
+                retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+            }.getOrNull()
+            if (sync != null) return sync
+        }
+        return runCatching {
+            retriever.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST)
+        }.getOrNull() ?: runCatching { retriever.frameAtTime }.getOrNull()
+    }
+
     suspend fun probeAndExtractThumbnail(
         context: Context,
         item: VaultVideoItem,
@@ -222,7 +256,7 @@ object WallpaperVaultRepository {
             if (localFile.exists() && localFile.length() > 1024L) {
                 retriever.setDataSource(localFile.absolutePath)
             } else {
-                retriever.setDataSource(item.url, emptyMap())
+                retriever.setDataSource(item.url, remoteHeaders)
             }
             val rawW = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
             val rawH = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
@@ -241,10 +275,7 @@ object WallpaperVaultRepository {
             )
 
             if (!hasThumb) {
-                val rawFrame = runCatching {
-                    retriever.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-                }.getOrNull() ?: runCatching { retriever.frameAtTime }.getOrNull()
-
+                val rawFrame = extractBestFrame(retriever, duration)
                 if (rawFrame != null && saveScaledThumb(rawFrame, thumbFile)) {
                     thumbPath = thumbFile.absolutePath
                 }
@@ -342,7 +373,7 @@ object WallpaperVaultRepository {
                 }
 
                 val totalBytes = conn.contentLengthLong
-                if (totalBytes > maxAutoBytes) {
+                if (totalBytes > 0L && totalBytes > maxAutoBytes) {
                     error("Clip larger than pre-cache limit")
                 }
                 conn.inputStream.use { input ->
@@ -384,8 +415,8 @@ object WallpaperVaultRepository {
                     val r = MediaMetadataRetriever()
                     runCatching {
                         r.setDataSource(target.absolutePath)
-                        val frame = r.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-                            ?: r.frameAtTime
+                        val dur = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+                        val frame = extractBestFrame(r, dur)
                         if (frame != null) saveScaledThumb(frame, thumbFile)
                     }
                     runCatching { r.release() }
